@@ -3,6 +3,7 @@ package br.aquiaindacresce.cliente;
 import br.aquiaindacresce.AquiAindaCresce;
 import br.aquiaindacresce.armas.Arma;
 import br.aquiaindacresce.gente.Bicho;
+import br.aquiaindacresce.gente.Fisico;
 import br.aquiaindacresce.gente.Gentes;
 import br.aquiaindacresce.gente.Infectado;
 import br.aquiaindacresce.gente.Sobrevivente;
@@ -19,6 +20,7 @@ import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -49,10 +51,12 @@ public final class Desenhos {
         }, armas);
     }
 
+    private static final ModelLayerLocation GENTE = new ModelLayerLocation(AquiAindaCresce.id("sobrevivente"), "main");
     private static final ModelLayerLocation CAO = new ModelLayerLocation(AquiAindaCresce.id("cao_radioativo"), "main");
     private static final ModelLayerLocation JAVALI = new ModelLayerLocation(AquiAindaCresce.id("javali_mutante"), "main");
 
     private static void modelos(EntityRenderersEvent.RegisterLayerDefinitions e) {
+        e.registerLayerDefinition(GENTE, ModeloDeGente::criar);
         e.registerLayerDefinition(CAO, BichoModel::cao);
         e.registerLayerDefinition(JAVALI, BichoModel::javali);
     }
@@ -70,13 +74,25 @@ public final class Desenhos {
         return r;
     }
 
-    private static final class Gente extends HumanoidMobRenderer<Sobrevivente, PlayerModel<Sobrevivente>> {
-        private static final ResourceLocation[] PELES = peles("sobrevivente", Sobrevivente.PELES);
+    private static final class Gente extends HumanoidMobRenderer<Sobrevivente, ModeloDeGente> {
+        private static final ResourceLocation[][] PELES = new ResourceLocation[Sobrevivente.PELES][];
+
+        static {
+            for (int i = 0; i < PELES.length; i++) PELES[i] = peles("sobrevivente_" + i, i < Sobrevivente.PELE_DE_REI ? 4 : 1);
+        }
 
         Gente(EntityRendererProvider.Context c) {
-            super(c, new PlayerModel<>(c.bakeLayer(ModelLayers.PLAYER), false), 0.5F);
-            addLayer(new HumanoidArmorLayer<>(this, new HumanoidArmorModel<>(c.bakeLayer(ModelLayers.PLAYER_INNER_ARMOR)),
-                    new HumanoidArmorModel<>(c.bakeLayer(ModelLayers.PLAYER_OUTER_ARMOR)), c.getModelManager()));
+            super(c, new ModeloDeGente(c.bakeLayer(GENTE)), 0.5F);
+            addLayer(new HumanoidArmorLayer<>(this, new HumanoidArmorModel<Sobrevivente>(c.bakeLayer(ModelLayers.PLAYER_INNER_ARMOR)),
+                    new HumanoidArmorModel<Sobrevivente>(c.bakeLayer(ModelLayers.PLAYER_OUTER_ARMOR)), c.getModelManager()) {
+                @Override
+                protected void setPartVisibility(HumanoidArmorModel<Sobrevivente> m, EquipmentSlot onde) {
+                    super.setPartVisibility(m, onde);
+                    // Manga e calça não aparecem no membro que falta.
+                    m.leftArm.visible &= !model.leftArm.skipDraw;
+                    m.leftLeg.visible &= !model.leftLeg.skipDraw;
+                }
+            });
         }
 
         @Override
@@ -84,12 +100,20 @@ public final class Desenhos {
             boolean arma = s.getMainHandItem().getItem() instanceof Arma;
             model.rightArmPose = arma ? s.isAggressive() ? HumanoidModel.ArmPose.BOW_AND_ARROW : HumanoidModel.ArmPose.ITEM
                     : s.getMainHandItem().isEmpty() ? HumanoidModel.ArmPose.EMPTY : HumanoidModel.ArmPose.ITEM;
+            model.vestir(s);
             super.render(s, giro, parcial, pilha, luzes, luz);
         }
 
         @Override
+        protected void scale(Sobrevivente s, PoseStack p, float parcial) {
+            if (s.fisico() == Fisico.BRUTAMONTES) p.scale(1.16F, 1, 1.16F);
+            if (s.fisico() == Fisico.MAGRELO) p.scale(0.84F, 1, 0.84F);
+        }
+
+        @Override
         public ResourceLocation getTextureLocation(Sobrevivente s) {
-            return PELES[Math.floorMod(s.pele(), PELES.length)];
+            ResourceLocation[] p = PELES[Math.floorMod(s.pele(), PELES.length)];
+            return p[Math.floorMod(s.jeito(), p.length)];
         }
     }
 

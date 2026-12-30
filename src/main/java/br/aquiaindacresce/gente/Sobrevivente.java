@@ -53,7 +53,11 @@ import net.minecraft.world.level.block.Blocks;
 /** Toda pessoa da ilha que não é jogador. O {@link Papel} decide como ela age. */
 public final class Sobrevivente extends PathfinderMob {
     private static final EntityDataAccessor<Integer> PELE = SynchedEntityData.defineId(Sobrevivente.class, EntityDataSerializers.INT);
-    public static final int PELES = 8;
+    private static final EntityDataAccessor<Integer> FISICO = SynchedEntityData.defineId(Sobrevivente.class, EntityDataSerializers.INT);
+    /** Sorteio de rosto e acessórios: a mesma pessoa é sempre igual. */
+    private static final EntityDataAccessor<Integer> JEITO = SynchedEntityData.defineId(Sobrevivente.class, EntityDataSerializers.INT);
+    /** Um grupo de aparência por reino, mais andarilho, bandido e aliado; depois os cinco reis. */
+    public static final int PELES = 13, PELE_DE_REI = 8;
 
     public Papel papel = Papel.ANDARILHO;
     public String reino = "";
@@ -81,7 +85,9 @@ public final class Sobrevivente extends PathfinderMob {
         reino = r;
         traidor = rendido = ofendido = false;
         var a = getRandom();
-        entityData.set(PELE, switch (r) { case "A" -> 0; case "B" -> 1; case "C" -> 2; case "D" -> 3; case "N" -> 4; default -> p.bandido() ? 6 : p == Papel.ANDARILHO ? 5 : 7; });
+        int grupo = switch (r) { case "A" -> 0; case "B" -> 1; case "C" -> 2; case "D" -> 3; case "N" -> 4; default -> p.bandido() ? 6 : p == Papel.ANDARILHO ? 5 : 7; };
+        entityData.set(PELE, p == Papel.REI ? PELE_DE_REI + Math.min(grupo, 4) : grupo);
+        entityData.set(JEITO, a.nextInt(1 << 20));
         lealdade.medo = 20 + a.nextInt(25);
         lealdade.ambicao = 10 + a.nextInt(55);
         lealdade.fome = 0;
@@ -102,16 +108,36 @@ public final class Sobrevivente extends PathfinderMob {
         setItemSlot(EquipmentSlot.MAINHAND, arma == null ? ItemStack.EMPTY : new ItemStack(arma));
         setDropChance(EquipmentSlot.MAINHAND, 0.05F);
         double vida = switch (p) { case REI -> 90; case COLETOR -> 30; default -> 24; };
-        if (p == Papel.REI) {
-            setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.GOLDEN_HELMET));
-            setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
-            setDropChance(EquipmentSlot.HEAD, 0);
-            setDropChance(EquipmentSlot.CHEST, 0);
-        }
-        getAttribute(Attributes.MAX_HEALTH).setBaseValue(vida);
-        setHealth((float) vida);
+        vidaBase = vida;
+        // A coroa e a couraça do rei fazem parte do corpo dele: protegem como antes, mas aparecem no estilo da ilha.
+        getAttribute(Attributes.ARMOR).setBaseValue(p == Papel.REI ? 8 : 0);
+        vestirCorpo(p == Papel.REI ? switch (r) { case "B" -> Fisico.NORMAL; case "D" -> Fisico.BRACO_DE_METAL; default -> Fisico.BRUTAMONTES; }
+                : Fisico.sortear(a.nextInt(1000)));
+        setHealth(getMaxHealth());
         setCustomName(Component.literal(p == Papel.REI && mundo().reinos.containsKey(r) ? mundo().reinos.get(r).rei
                 : Mundo.nomeNovo(new Random(a.nextLong())) + (p.bandido() ? "" : ", " + p.nome.toLowerCase())));
+    }
+
+    /** Vida do papel, antes do corpo e do treino. */
+    private double vidaBase = 24;
+
+    private void vestirCorpo(Fisico f) {
+        entityData.set(FISICO, f.ordinal());
+        // O rei já tem a vida dele: o corpo grande é só presença.
+        double vida = pele() >= PELE_DE_REI ? vidaBase : vidaBase * f.vida;
+        getAttribute(Attributes.MAX_HEALTH).setBaseValue(Math.round(vida) + treino * 2);
+        getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(2 + f.dano + treino * 0.4);
+        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(f.passo);
+        getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(f.firmeza);
+        getAttribute(Attributes.SCALE).setBaseValue(f.tamanho);
+    }
+
+    public Fisico fisico() {
+        return Fisico.de(entityData.get(FISICO));
+    }
+
+    public int jeito() {
+        return entityData.get(JEITO);
     }
 
     public Mundo mundo() {
@@ -351,8 +377,7 @@ public final class Sobrevivente extends PathfinderMob {
 
     private void treinar() {
         treino++;
-        getAttribute(Attributes.MAX_HEALTH).setBaseValue(24 + treino * 2);
-        getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(2 + treino * 0.4);
+        vestirCorpo(fisico());
         swing(InteractionHand.MAIN_HAND);
         ServerPlayer j = chefe();
         if (j != null && (treino == 5 || treino == 10)) j.sendSystemMessage(Component.literal(nomeCurto() + (treino == 10 ? " virou um soldado de elite" : " está pegando jeito no treino")));
@@ -514,6 +539,8 @@ public final class Sobrevivente extends PathfinderMob {
     protected void defineSynchedData(SynchedEntityData.Builder b) {
         super.defineSynchedData(b);
         b.define(PELE, 5);
+        b.define(FISICO, 0);
+        b.define(JEITO, 0);
     }
 
     @Override
@@ -529,6 +556,9 @@ public final class Sobrevivente extends PathfinderMob {
         t.putBoolean("Construtor", construtor);
         t.putInt("Oficio", oficio);
         t.putInt("Pele", pele());
+        t.putInt("Fisico", entityData.get(FISICO));
+        t.putInt("Jeito", jeito());
+        t.putDouble("VidaBase", vidaBase);
         t.putLong("UltimoDia", ultimoDia);
         if (hasRestriction()) {
             t.putLong("Posto", getRestrictCenter().asLong());
@@ -555,6 +585,12 @@ public final class Sobrevivente extends PathfinderMob {
         construtor = t.getBoolean("Construtor");
         oficio = t.getInt("Oficio");
         entityData.set(PELE, t.getInt("Pele"));
+        // Quem foi salvo antes destas aparências ganha uma fixa, tirada da própria identidade.
+        int sorte = getUUID().hashCode() >>> 4;
+        entityData.set(JEITO, t.contains("Jeito") ? t.getInt("Jeito") : sorte);
+        if (t.contains("VidaBase")) vidaBase = t.getDouble("VidaBase");
+        if (t.contains("Fisico")) entityData.set(FISICO, t.getInt("Fisico"));
+        else vestirCorpo(Fisico.sortear(sorte));
         ultimoDia = t.getLong("UltimoDia");
         if (t.contains("Posto")) restrictTo(BlockPos.of(t.getLong("Posto")), t.getInt("RaioPosto"));
     }

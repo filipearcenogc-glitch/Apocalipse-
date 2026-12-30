@@ -43,6 +43,12 @@ public final class Eventos {
     private static final Map<UUID, Zona> ZONA_ATUAL = new HashMap<>();
     private static final Map<UUID, String> REINO_ATUAL = new HashMap<>();
 
+    /** Gente da ilha sabe andar na horta: não pisoteia a plantação de que precisa. */
+    @SubscribeEvent
+    public static void pisoteou(net.neoforged.neoforge.event.level.BlockEvent.FarmlandTrampleEvent e) {
+        if (e.getEntity() instanceof br.aquiaindacresce.gente.Sobrevivente) e.setCanceled(true);
+    }
+
     /** Todo mundo começa no litoral sul da Zona A. */
     @SubscribeEvent
     public static void pontoInicial(LevelEvent.CreateSpawnPosition e) {
