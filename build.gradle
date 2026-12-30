@@ -25,6 +25,14 @@ sourceSets.main.resources {
     exclude("src/generated/**/.cache") // datagen cache files
 }
 
+// Testes que rodam dentro do jogo. Ficam fora do .jar.
+sourceSets {
+    teste {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
 repositories {
     // Add here additional repositories if required by some of the dependencies below.
 }
@@ -40,6 +48,8 @@ neoForge {
     // Specify the version of NeoForge to use.
     version = project.neo_version
 
+
+    addModdingDependenciesTo(sourceSets.teste)
 
     // This line is optional. Access Transformers are automatically detected
     // accessTransformers = project.files('src/main/resources/META-INF/accesstransformer.cfg')
@@ -62,9 +72,21 @@ neoForge {
         // This run config launches GameTestServer and runs all registered gametests, then exits.
         // By default, the server will crash when no gametests are provided.
         // The gametest system is also enabled by default for other run configs under the /test command.
+        // bash ./gradlew runGameTestServer: testa as mecânicas na ilha de verdade, com jogadores simulados.
         gameTestServer {
             type = "gameTestServer"
-            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            sourceSet = sourceSets.teste
+            gameDirectory = project.file('run/gametest')
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'aac_teste'
+        }
+
+        // bash ./gradlew runFotos: cliente que obedece ao roteiro de run/fotos/roteiro.txt e tira fotos sozinho.
+        fotos {
+            client()
+            sourceSet = sourceSets.teste
+            gameDirectory = project.file('run/fotos')
+            systemProperty 'aac.roteiro', 'roteiro.txt'
+            programArguments.addAll '--width', '1280', '--height', '720'
         }
 
         data {
@@ -99,6 +121,16 @@ neoForge {
         "${mod_id}" {
             sourceSet(sourceSets.main)
         }
+        aac_teste {
+            sourceSet(sourceSets.teste)
+        }
+    }
+
+    // O jogo normal abre só com o mod.
+    runs {
+        client { loadedMods = [mods."${mod_id}"] }
+        server { loadedMods = [mods."${mod_id}"] }
+        data { loadedMods = [mods."${mod_id}"] }
     }
 }
 

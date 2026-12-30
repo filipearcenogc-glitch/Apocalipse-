@@ -2,6 +2,7 @@ package br.aquiaindacresce.jogo;
 
 import br.aquiaindacresce.AquiAindaCresce;
 import br.aquiaindacresce.maquinas.Blocos;
+import br.aquiaindacresce.maquinas.MaquinaBlock;
 import br.aquiaindacresce.mundo.Ilha;
 import br.aquiaindacresce.mundo.Zona;
 import br.aquiaindacresce.poder.Estado;
@@ -27,6 +28,8 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
@@ -72,6 +75,12 @@ public final class Eventos {
         if (!(e.getLevel() instanceof ServerLevel n) || !e.getState().is(Blocos.TRONO.get()) || e.getPlayer().isCreative() || !Fogueiras.naIlha(n)) return;
         Reino r = Estado.de(n.getServer()).em(e.getPos().getX(), e.getPos().getZ());
         if (r != null && (!r.novo() || !r.dono.equals(e.getPlayer().getStringUUID()))) e.setCanceled(true);
+    }
+
+    /** Agachado com item na mão o jogo pula o bloco; nas máquinas isso serve para abastecer com a pilha inteira. */
+    @SubscribeEvent
+    public static void abasteceu(PlayerInteractEvent.RightClickBlock e) {
+        if (e.getEntity().isShiftKeyDown() && e.getLevel().getBlockState(e.getPos()).getBlock() instanceof MaquinaBlock m && m.tipo.aceita(e.getItemStack())) e.setUseBlock(TriState.TRUE);
     }
 
     @SubscribeEvent

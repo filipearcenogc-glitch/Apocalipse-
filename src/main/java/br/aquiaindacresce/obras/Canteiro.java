@@ -65,8 +65,12 @@ public final class Canteiro {
     /** Devolve false quando faltou material. */
     public static boolean assentar(ServerLevel n, Mundo m, Reino r, Obra o, Planta.Peca q, Sobrevivente quem) {
         BlockPos b = new BlockPos(q.x(), q.y(), q.z());
-        // Espera alguém sair da frente em vez de enterrar a pessoa.
-        if (!q.abrir() && !n.getEntitiesOfClass(LivingEntity.class, new AABB(b), e -> e != quem && e.isAlive()).isEmpty()) return true;
+        // Ninguém é enterrado: jogador é avisado e a obra espera; bicho e gente parada sobem no bloco novo.
+        List<LivingEntity> naFrente = q.abrir() ? List.of() : n.getEntitiesOfClass(LivingEntity.class, new AABB(b), e -> e != quem && e.isAlive() && !e.isSpectator());
+        for (LivingEntity e : naFrente) if (e instanceof ServerPlayer j) {
+            j.displayClientMessage(Component.literal("Você está em cima da obra: saia da frente").withStyle(ChatFormatting.YELLOW), true);
+            return true;
+        }
         if (!q.abrir() && o.pagos % Planta.BLOCOS_POR_UNIDADE == 0 && !r.gastar(o.material(), 1)) return false;
         if (q.abrir()) n.destroyBlock(b, true);
         else {
@@ -74,6 +78,7 @@ public final class Canteiro {
             BlockState s = GeradorDaIlha.estado(q.bloco());
             n.setBlock(b, s, 3);
             n.playSound(null, b, s.getSoundType().getPlaceSound(), SoundSource.BLOCKS, 0.8F, 0.9F);
+            for (LivingEntity e : naFrente) e.teleportTo(e.getX(), b.getY() + 1, e.getZ());
             if (quem.getBoundingBox().intersects(new AABB(b))) quem.teleportTo(quem.getX(), b.getY() + 1, quem.getZ());
         }
         quem.swing(InteractionHand.MAIN_HAND);

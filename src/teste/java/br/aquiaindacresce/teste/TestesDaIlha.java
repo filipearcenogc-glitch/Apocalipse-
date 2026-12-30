@@ -1,0 +1,847 @@
+package br.aquiaindacresce.teste;
+
+import static br.aquiaindacresce.teste.Cenario.arena;
+import static br.aquiaindacresce.teste.Cenario.chao;
+import static br.aquiaindacresce.teste.Cenario.comecar;
+import static br.aquiaindacresce.teste.Cenario.gente;
+import static br.aquiaindacresce.teste.Cenario.igual;
+import static br.aquiaindacresce.teste.Cenario.ok;
+import static br.aquiaindacresce.teste.Cenario.por;
+
+import br.aquiaindacresce.AquiAindaCresce;
+import br.aquiaindacresce.armas.Arma;
+import br.aquiaindacresce.armas.Armas;
+import br.aquiaindacresce.corpo.Corpo;
+import br.aquiaindacresce.corpo.Itens;
+import br.aquiaindacresce.corpo.Medidores;
+import br.aquiaindacresce.gente.Diversos;
+import br.aquiaindacresce.gente.Gentes;
+import br.aquiaindacresce.gente.Infectado;
+import br.aquiaindacresce.gente.Jardim;
+import br.aquiaindacresce.gente.Papel;
+import br.aquiaindacresce.gente.Pedagio;
+import br.aquiaindacresce.gente.Sobrevivente;
+import br.aquiaindacresce.jogo.Fogueiras;
+import br.aquiaindacresce.maquinas.Blocos;
+import br.aquiaindacresce.mundo.Ilha;
+import br.aquiaindacresce.obras.Obra;
+import br.aquiaindacresce.obras.Planta;
+import br.aquiaindacresce.obras.Projeto;
+import br.aquiaindacresce.poder.Ideologia;
+import br.aquiaindacresce.poder.Mundo;
+import br.aquiaindacresce.poder.Reino;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.SingleRecipeInput;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+/** As mecânicas do TAREFA.md, uma por uma. Cada teste roda sozinho, porque a política da ilha é uma só. */
+@GameTestHolder("aac_teste")
+@PrefixGameTestTemplate(false)
+public final class TestesDaIlha {
+    private static final int X = 1200, Z = 700;
+    private static final String V = "vazio";
+
+    private static BlockPos palco(ServerLevel n, int r) {
+        BlockPos p = new BlockPos(X, 80, Z);
+        arena(n, p, r);
+        return p;
+    }
+
+    private static Boneco jogador(ServerLevel n, String nome, BlockPos p) {
+        return Boneco.entrar(n, nome, p.getX() + 0.5, p.getY(), p.getZ() + 0.5);
+    }
+
+    private static ItemStack garrafaDoRio() {
+        return PotionContents.createItemStack(Items.POTION, Potions.WATER);
+    }
+
+    // ------------------------------------------------------------ corpo
+
+    @GameTest(template = V, batch = "sede", timeoutTicks = 1200)
+    public static void sede(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        comecar(h);
+        Boneco j = jogador(n, "Sedento", palco(n, 6));
+        Medidores m = Corpo.de(j);
+        float[] antes = new float[1];
+        h.startSequence().thenExecuteAfter(100, () -> {
+            ok(m.sede < 20, "a sede devia cair sozinha");
+            m.sede = 0;
+            antes[0] = j.getHealth();
+        }).thenExecuteAfter(200, () -> {
+            ok(j.getHealth() < antes[0], "sede zerada devia ferir");
+            j.setHealth(20);
+            m.sede = 5;
+            j.segurar(Itens.AGUA_LIMPA.get(), 1);
+            j.usarItem();
+        }).thenExecuteAfter(50, () -> {
+            ok(m.sede > 13 && m.sede <= 14, "água limpa devia dar 9 de sede, ficou em " + m.sede);
+            ok(m.radiacao == 0, "água limpa não irradia");
+            ok(j.getMainHandItem().is(Items.GLASS_BOTTLE), "devia sobrar a garrafa");
+            m.sede = 5;
+            j.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, garrafaDoRio());
+            j.usarItem();
+        }).thenExecuteAfter(50, () -> {
+            ok(m.sede > 9 && m.sede <= 10, "água do rio devia dar 5, ficou em " + m.sede);
+            ok(m.radiacao > 4, "água do rio devia irradiar");
+        }).thenSucceed();
+    }
+
+    @GameTest(template = V, batch = "frio", timeoutTicks = 3000)
+    public static void frioECasaco(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        comecar(h);
+        int x = -1000, z = -1500;
+        BlockPos p = new BlockPos(x, chao(x, z) + 3, z);
+        arena(n, p, 6);
+        Boneco j = jogador(n, "Friorento", p);
+        Medidores m = Corpo.de(j);
+        float[] c = new float[1];
+        h.startSequence().thenExecute(() -> m.calor = 60).thenExecuteAfter(200, () -> {
+            ok(m.calor < 58, "neve de dia sem roupa devia esfriar, está em " + m.calor);
+            j.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Itens.CASACO.get()));
+            c[0] = m.calor;
+        }).thenExecuteAfter(200, () -> {
+            ok(m.calor > c[0] + 5, "de casaco, de dia, devia esquentar");
+            n.setDayTime(18000);
+            m.calor = c[0] = 60;
+        }).thenExecuteAfter(200, () -> {
+            ok(m.calor < c[0], "só o casaco não aguenta a noite na neve");
+            j.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Itens.GORRO.get()));
+            j.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Itens.CALCA.get()));
+            j.setItemSlot(EquipmentSlot.FEET, new ItemStack(Itens.BOTAS.get()));
+            c[0] = m.calor;
+        }).thenExecuteAfter(200, () -> {
+            ok(m.calor > c[0] + 5, "o conjunto completo aguenta a noite na neve");
+            for (EquipmentSlot s : new EquipmentSlot[] {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) j.setItemSlot(s, ItemStack.EMPTY);
+            n.setBlock(p.offset(2, 0, 0), Blocks.CAMPFIRE.defaultBlockState(), 3);
+            m.calor = 20;
+        }).thenExecuteAfter(200, () -> {
+            ok(m.calor > 50, "a fogueira devia aquecer rápido");
+            n.removeBlock(p.offset(2, 0, 0), false);
+            m.calor = 0;
+            j.setHealth(20);
+        }).thenExecuteAfter(100, () -> ok(j.getHealth() < 20, "congelado devia perder vida")).thenSucceed();
+    }
+
+    @GameTest(template = V, batch = "radiacao", timeoutTicks = 2000)
+    public static void radiacaoMascaraEIodo(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        comecar(h);
+        int x = 480, z = -50;
+        BlockPos p = new BlockPos(x, chao(x, z) + 3, z);
+        arena(n, p, 6);
+        Boneco j = jogador(n, "Irradiado", p);
+        Medidores m = Corpo.de(j);
+        float[] sem = new float[1];
+        h.startSequence().thenExecute(() -> m.radiacao = 0).thenExecuteAfter(400, () -> {
+            sem[0] = m.radiacao;
+            ok(sem[0] > 1.5, "o Núcleo devia irradiar, ficou em " + sem[0]);
+            j.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Itens.MASCARA.get()));
+            m.radiacao = 0;
+        }).thenExecuteAfter(400, () -> {
+            ok(m.radiacao > 0 && m.radiacao < sem[0] * 0.3, "a máscara devia barrar 80%: " + m.radiacao + " contra " + sem[0]);
+            m.radiacao = 80;
+        }).thenExecuteAfter(40, () -> {
+            igual((int) j.getMaxHealth(), 14, "vida máxima com 80 de radiação");
+            j.segurar(Itens.IODO.get(), 1);
+            j.usarItem();
+        }).thenExecuteAfter(60, () -> {
+            ok(m.radiacao < 47, "o iodo devia tirar 35, ficou em " + m.radiacao);
+            igual((int) j.getMaxHealth(), 18, "a vida máxima devia voltar aos poucos");
+        }).thenSucceed();
+    }
+
+    @GameTest(template = V, batch = "cura", timeoutTicks = 2000)
+    public static void cura(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        comecar(h);
+        Boneco j = jogador(n, "Ferido", palco(n, 6));
+        float[] v = new float[1];
+        h.startSequence().thenExecute(() -> j.setHealth(8)).thenExecuteAfter(400, () -> {
+            ok(j.getHealth() > 9, "alimentado e aquecido devia curar, está em " + j.getHealth());
+            j.setHealth(8);
+            Fogueiras.marcarCombate(j);
+        }).thenExecuteAfter(200, () -> {
+            igual(j.getHealth(), 8F, "em combate não cura");
+            j.segurar(Itens.BANDAGEM.get(), 1);
+            j.usarItem();
+        }).thenExecuteAfter(50, () -> ok(j.getHealth() >= 12, "bandagem devia curar 4")).thenSucceed();
+    }
+
+    @GameTest(template = V, batch = "fervida", timeoutTicks = 1500)
+    public static void aguaFervida(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        comecar(h);
+        BlockPos p = palco(n, 6), f = p.offset(2, 0, 0);
+        Boneco j = jogador(n, "Cozinheiro", p);
+        n.setBlock(f, Blocks.CAMPFIRE.defaultBlockState(), 3);
+        var rm = n.getRecipeManager();
+        ok(rm.getRecipeFor(RecipeType.SMELTING, new SingleRecipeInput(garrafaDoRio()), n).map(r -> r.value().getResultItem(n.registryAccess()).is(Itens.AGUA_LIMPA.get())).orElse(false), "fornalha devia ferver água");
+        ok(rm.getRecipeFor(RecipeType.SMOKING, new SingleRecipeInput(garrafaDoRio()), n).isPresent(), "defumador devia ferver água");
+        ok(rm.getRecipeFor(RecipeType.CRAFTING, CraftingInput.of(2, 1, List.of(garrafaDoRio(), new ItemStack(Itens.FILTRO.get()))), n).isPresent(), "filtro devia limpar água");
+        h.startSequence().thenExecuteAfter(2, () -> {
+            j.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, garrafaDoRio());
+            j.usarBloco(f);
+            ok(j.getMainHandItem().isEmpty(), "a garrafa devia ir para a fogueira");
+        }).thenExecuteAfter(620, () -> ok(j.tem(Itens.AGUA_LIMPA.get()) + n.getEntitiesOfClass(ItemEntity.class, new AABB(f).inflate(4), i -> i.getItem().is(Itens.AGUA_LIMPA.get())).size() > 0, "a fogueira devia soltar água limpa")).thenSucceed();
+    }
+
+    // ------------------------------------------------------------ fogueiras
+
+    @GameTest(template = V, batch = "fogueiras", timeoutTicks = 800)
+    public static void fogueiras(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        comecar(h);
+        Ilha.Fogueira a = Ilha.FOGUEIRAS.get(0), b = Ilha.FOGUEIRAS.get(1);
+        BlockPos pa = new BlockPos(a.x(), Ilha.alturaFogueira(a) + 1, a.z()), pb = new BlockPos(b.x(), Ilha.alturaFogueira(b) + 1, b.z());
+        Boneco j = jogador(n, "Viajante", pa.south(2));
+        h.startSequence().thenExecuteAfter(2, () -> {
+            for (Ilha.Fogueira f : Ilha.FOGUEIRAS) {
+                Cenario.carregar(n, f.x(), f.z(), 1);
+                ok(n.getBlockState(new BlockPos(f.x(), Ilha.alturaFogueira(f) + 1, f.z())).is(AquiAindaCresce.FOGUEIRA.get()), "falta a fogueira de " + f.nome());
+            }
+            j.usarBloco(pa);
+            ok(Fogueiras.conhece(j, a), "clicar devia descobrir");
+            ok(!j.temBotao(b.nome()), "fogueira não descoberta não pode mostrar o nome");
+            j.containerMenu.clicked(1, 0, net.minecraft.world.inventory.ClickType.PICKUP, j);
+            ok(j.distanceToSqr(Vec3.atCenterOf(pa)) < 30, "não pode viajar para fogueira desconhecida");
+            j.closeContainer();
+            j.ir(pb.getX() + 0.5, pb.getY(), pb.getZ() + 2.5);
+            j.usarBloco(pb);
+            Fogueiras.marcarCombate(j);
+            j.clicar(a.nome());
+            ok(j.distanceToSqr(Vec3.atCenterOf(pb)) < 30, "em combate não viaja");
+            ok(!j.lido.isEmpty(), "devia avisar do combate");
+        }).thenExecuteAfter(250, () -> {
+            j.usarBloco(pb);
+            j.clicar(a.nome());
+            ok(j.distanceToSqr(Vec3.atCenterOf(pa)) < 30, "devia ter viajado");
+            BlockPos pes = j.blockPosition();
+            ok(n.getBlockState(pes).getCollisionShape(n, pes).isEmpty() && n.getBlockState(pes.above()).getCollisionShape(n, pes.above()).isEmpty(), "chegou dentro de um bloco");
+        }).thenSucceed();
+    }
+
+    // ------------------------------------------------------------ armas e energia
+
+    @GameTest(template = V, batch = "armas", timeoutTicks = 2000)
+    public static void armas(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        comecar(h);
+        BlockPos p = palco(n, 14);
+        Boneco j = jogador(n, "Atirador", p);
+        GameTestSequence s = h.startSequence();
+        for (var arma : List.of(Armas.PISTOLA, Armas.METRALHADORA, Armas.ESPINGARDA, Armas.FUZIL, Armas.PRECISAO)) {
+            Infectado[] alvo = new Infectado[1];
+            Arma a = arma.get();
+            String nome = a.toString();
+            s.thenExecuteAfter(5, () -> {
+                j.getInventory().clearContent();
+                j.segurar(a, 1);
+                j.usarItem();
+                igual(Arma.balas(j.getMainHandItem()), 0, nome + " sem munição");
+                ok(j.leu("Sem munição"), "devia avisar que falta munição");
+                j.dar(a.municao.get(), a.f.pente() + 3);
+            }).thenExecuteAfter(30, () -> {
+                j.usarItem();
+                igual(Arma.balas(j.getMainHandItem()), a.f.pente(), nome + " recarregada");
+                igual(j.tem(a.municao.get()), 3, nome + ": munição que sobra no bolso");
+            }).thenExecuteAfter(80, () -> {
+                alvo[0] = por(n, Gentes.INFECTADO.get(), p.getX() + 0.5, p.getY(), p.getZ() + 6.5);
+                alvo[0].setNoAi(true);
+                j.setHealth(20);
+            }).thenExecuteAfter(3, () -> {
+                float vida = alvo[0].getHealth();
+                j.olhar(alvo[0]);
+                j.usarItem();
+                igual(Arma.balas(j.getMainHandItem()), a.f.pente() - 1, nome + " depois do tiro");
+                ok(alvo[0].getHealth() < vida, nome + " devia ferir a 6 blocos");
+                alvo[0].discard();
+            });
+        }
+        s.thenSucceed();
+    }
+
+    @GameTest(template = V, batch = "energia", timeoutTicks = 2000)
+    public static void maquinasSoComEnergia(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        comecar(h);
+        BlockPos p = palco(n, 14);
+        Boneco j = jogador(n, "Eletricista", p);
+        BlockPos ger = p.offset(-3, 0, -3), fab = ger.east(2), tor = ger.east(4), cer = ger.east(6);
+        Infectado[] z = new Infectado[2];
+        h.startSequence().thenExecuteAfter(2, () -> {
+            Object[][] l = {{ger, Blocos.GERADOR.get()}, {ger.east(), Blocos.CABO.get()}, {fab, Blocos.FABRICA.get()}, {fab.east(), Blocos.CABO.get()}, {tor, Blocos.TORRETA.get()}, {tor.east(), Blocos.CABO.get()}, {cer, Blocos.CERCA.get()}};
+            for (Object[] o : l) {
+                j.segurar((net.minecraft.world.level.block.Block) o[1], 1);
+                j.usarBloco(((BlockPos) o[0]).below());
+                ok(n.getBlockState((BlockPos) o[0]).is((net.minecraft.world.level.block.Block) o[1]), "não colocou " + o[1]);
+            }
+            j.setShiftKeyDown(true);
+            j.segurar(Items.GUNPOWDER, 2);
+            j.usarBloco(fab);
+            ok(j.getMainHandItem().isEmpty(), "agachado devia pôr a pilha inteira");
+            j.segurar(Items.COPPER_INGOT, 2);
+            j.usarBloco(fab);
+            j.segurar(AquiAindaCresce.RETALHO.get(), 2);
+            j.usarBloco(fab);
+            j.segurar(Armas.LEVE.get(), 20);
+            j.setShiftKeyDown(false);
+            j.usarBloco(tor);
+            ok(j.getMainHandItem().isEmpty(), "a torreta devia guardar as balas");
+            z[0] = por(n, Gentes.INFECTADO.get(), tor.getX() + 0.5, tor.getY(), tor.getZ() - 6.5);
+            z[1] = por(n, Gentes.INFECTADO.get(), cer.getX() + 0.5, cer.getY(), cer.getZ() + 1.1);
+            z[0].setNoAi(true);
+            z[1].setNoAi(true);
+        }).thenExecuteAfter(200, () -> {
+            igual(z[0].getHealth(), z[0].getMaxHealth(), "torreta sem energia não atira");
+            igual(z[1].getHealth(), z[1].getMaxHealth(), "cerca sem energia não fere");
+            j.segurar(Items.AIR, 0);
+            j.usarBloco(fab);
+            ok(j.leu("SEM ENERGIA") && j.leu("Pronta: 0"), "fábrica sem energia não produz: " + j.lido);
+            j.segurar(Items.COAL, 5);
+            j.usarBloco(ger);
+        }).thenExecuteAfter(400, () -> {
+            ok(z[0].isDeadOrDying() || z[0].getHealth() < z[0].getMaxHealth(), "torreta ligada devia atirar");
+            ok(z[1].isDeadOrDying() || z[1].getHealth() < z[1].getMaxHealth(), "cerca ligada devia ferir");
+            ok(n.getBlockState(fab).getValue(BlockStateProperties.LIT), "a fábrica devia estar acesa");
+            j.segurar(Items.AIR, 0);
+            j.usarBloco(fab);
+            igual(j.tem(Armas.LEVE.get()), 20, "a fábrica devia render 10 por carga");
+        }).thenSucceed();
+    }
+
+    // ------------------------------------------------------------ pedágio
+
+    @GameTest(template = V, batch = "pedagio", timeoutTicks = 800)
+    public static void pedagio(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        int y = 0;
+        Cenario.carregar(n, 1910, -685, 3);
+        for (int k = 90; k > 60 && y == 0; k--) if (!n.getBlockState(new BlockPos(1910, k, -685)).getCollisionShape(n, new BlockPos(1910, k, -685)).isEmpty()) y = k + 1;
+        ok(y > 60, "a ponte não existe");
+        int alt = y;
+        Sobrevivente c = gente(n, Papel.COBRADOR, "A", 1908.5, alt, -684.5);
+        c.setNoAi(true);
+        Boneco bom = Boneco.entrar(n, "Pagador", 1910.5, alt, -664.5), mau = Boneco.entrar(n, "Penetra", 1910.5, alt, -663.5);
+        h.startSequence().thenExecuteAfter(40, () -> {
+            ok(bom.leu("Pedágio à frente"), "devia avisar antes do meio");
+            bom.dar(Armas.FICHA.get(), 7);
+            bom.falarCom(c);
+            bom.clicar("Pagar");
+            igual(bom.tem(Armas.FICHA.get()), 2, "o pedágio custa " + Pedagio.PRECO);
+            bom.ir(1910.5, alt, -684.5);
+        }).thenExecuteAfter(40, () -> {
+            ok(!m.hostil("A", bom.getStringUUID()), "quem pagou não pode virar alvo");
+            mau.ir(1910.5, alt, -684.5);
+        }).thenExecuteAfter(40, () -> {
+            ok(m.hostil("A", mau.getStringUUID()), "quem furou devia virar alvo");
+            ok(mau.leu("furou o pedágio"), "o cobrador devia gritar");
+            ok(c.inimigo(mau) && !c.inimigo(bom), "o cobrador mira só em quem furou");
+        }).thenSucceed();
+    }
+
+    // ------------------------------------------------------------ gente
+
+    @GameTest(template = V, batch = "recrutar", timeoutTicks = 4000)
+    public static void recrutarOrdensETreino(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        comecar(h);
+        BlockPos p = palco(n, 14);
+        Boneco j = jogador(n, "Chefe", p);
+        Sobrevivente s = gente(n, Papel.ANDARILHO, "", p.getX() + 2.5, p.getY(), p.getZ() + 0.5);
+        double[] onde = new double[2];
+        h.startSequence().thenExecuteAfter(5, () -> {
+            j.falarCom(s);
+            j.clicar("Recrutar com comida");
+            igual(s.papel, Papel.ANDARILHO, "sem ração não recruta");
+            j.dar(Itens.RACAO.get(), 4);
+            j.falarCom(s);
+            j.clicar("Recrutar com comida");
+            igual(s.papel, Papel.ALIADO, "devia virar aliado");
+            igual(j.tem(Itens.RACAO.get()), 1, "custa 3 rações");
+            j.segurar(Armas.TACO.get(), 1);
+            j.falarCom(s);
+            ok(s.getMainHandItem().is(Armas.TACO.get()), "devia pegar a arma");
+            j.getInventory().clearContent();
+            j.ir(p.getX() + 12.5, p.getY(), p.getZ() + 12.5);
+        }).thenExecuteAfter(160, () -> {
+            ok(s.distanceTo(j) < 7, "devia seguir o chefe, está a " + s.distanceTo(j));
+            j.falarCom(s);
+            j.clicar("Guarde este lugar");
+            onde[0] = s.getX();
+            onde[1] = s.getZ();
+            j.ir(p.getX() - 12.5, p.getY(), p.getZ() - 12.5);
+        }).thenExecuteAfter(300, () -> {
+            ok(Math.hypot(s.getX() - onde[0], s.getZ() - onde[1]) < 9, "quem guarda não sai do lugar");
+            j.falarCom(s);
+            j.clicar("Patrulhe");
+            ok(!s.seguindo && s.getRestrictRadius() > 20, "patrulha circula mais longe");
+            j.falarCom(s);
+            j.clicar("Guarde este lugar");
+            n.setBlock(s.blockPosition().offset(3, 0, 0), Blocos.BONECO.get().defaultBlockState(), 3);
+        }).thenExecuteAfter(2500, () -> {
+            ok(s.treino >= 1, "perto do boneco devia treinar");
+            ok(s.getMaxHealth() > 24, "treino devia dar mais vida");
+            CompoundTag t = new CompoundTag();
+            s.addAdditionalSaveData(t);
+            Sobrevivente c = Gentes.SOBREVIVENTE.get().create(n);
+            c.readAdditionalSaveData(t);
+            ok(c.papel == Papel.ALIADO && j.getUUID().equals(c.senhor) && c.treino == s.treino, "o aliado devia sobreviver ao salvar");
+        }).thenSucceed();
+    }
+
+    @GameTest(template = V, batch = "prisao", timeoutTicks = 600)
+    public static void prenderESoltar(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        comecar(h);
+        BlockPos p = palco(n, 10);
+        Boneco j = jogador(n, "Carcereiro", p);
+        Sobrevivente s = gente(n, Papel.SOLDADO, "B", p.getX() + 2.5, p.getY(), p.getZ() + 0.5);
+        h.startSequence().thenExecuteAfter(5, () -> {
+            j.segurar(Diversos.ALGEMA.get(), 1);
+            j.falarCom(s);
+            ok(s.papel == Papel.SOLDADO && j.leu("força para resistir"), "inteiro ele resiste");
+            s.setHealth(4);
+            j.falarCom(s);
+            igual(s.papel, Papel.PRISIONEIRO, "ferido devia ser preso");
+            ok(j.getMainHandItem().isEmpty(), "gasta a algema");
+            j.falarCom(s);
+            j.clicar("Deixar preso");
+            ok(!s.seguindo, "devia ficar");
+            j.falarCom(s);
+            j.clicar("Interrogar");
+            j.falarCom(s);
+            j.clicar("Soltar");
+            igual(s.papel, Papel.ANDARILHO, "solto vira andarilho");
+            ok(s.senhor == null, "solto não tem dono");
+        }).thenSucceed();
+    }
+
+    // ------------------------------------------------------------ poder
+
+    private static Reino fundar(ServerLevel n, Boneco j, BlockPos p) {
+        j.segurar(Blocos.TRONO.get(), 1);
+        j.usarBloco(p.below());
+        return br.aquiaindacresce.poder.Estado.de(n.getServer()).reinoDe(j.getStringUUID());
+    }
+
+    @GameTest(template = V, batch = "fundar", timeoutTicks = 600)
+    public static void fundarReino(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        BlockPos p = palco(n, 10);
+        Boneco j = jogador(n, "Fundador", p), o = jogador(n, "Vizinho", p.south(3));
+        h.startSequence().thenExecuteAfter(5, () -> {
+            Reino r = fundar(n, j, p.east(3));
+            ok(r != null, "o trono devia fundar um reino: " + j.lido);
+            igual(m.reinos.size(), 6, "seis reinos");
+            ok(fundar(n, o, p.west(3)) == null && n.getBlockState(p.west(3)).isAir(), "não pode fundar colado em outro");
+            j.segurar(Items.AIR, 0);
+            j.dar(Itens.RACAO.get(), 3);
+            j.usarBloco(p.east(3));
+            int antes = r.comida;
+            j.clicar("Guardar comida");
+            igual(r.comida, antes + 24, "comida no celeiro");
+            Ideologia i = r.ideologia;
+            j.clicar("Regime");
+            ok(r.ideologia != i, "o regime devia mudar");
+            o.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            o.usarBloco(p.east(3));
+            ok(o.leu("Só há um jeito de sentar nele") && o.containerMenu == o.inventoryMenu, "trono alheio não abre");
+            Mundo c = Mundo.ler(m.salvar());
+            igual(c.salvar(), m.salvar(), "salvar e abrir");
+            n.destroyBlock(p.east(3), false);
+            ok(m.reinoDe(j.getStringUUID()) == null, "sem trono não há reino");
+        }).thenSucceed();
+    }
+
+    private static BlockPos salaDoRei(ServerLevel n, Reino r) {
+        Cenario.carregar(n, r.x, r.z, (r.raio >> 4) + 2);
+        return new BlockPos(r.x, r.y + 1, r.z - 3);
+    }
+
+    @GameTest(template = V, batch = "tomar", timeoutTicks = 1200)
+    public static void matarReiETomarOTrono(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        GameTestSequence s = h.startSequence();
+        List<Boneco> js = new ArrayList<>();
+        for (String id : List.of("A", "B", "C", "D", "N")) {
+            Reino r = m.reinos.get(id);
+            s.thenExecute(() -> {
+                BlockPos sala = salaDoRei(n, r);
+                js.forEach(Boneco::sair);
+                js.clear();
+                js.add(jogador(n, "Regicida" + id, sala.south(5)));
+                js.get(0).setInvulnerable(true);
+                Cenario.povoar = true;
+            }).thenExecuteAfter(100, () -> {
+                Cenario.povoar = false;
+                Boneco j = js.get(0);
+                BlockPos sala = salaDoRei(n, r), trono = null;
+                List<Sobrevivente> reis = n.getEntitiesOfClass(Sobrevivente.class, new AABB(sala).inflate(20), x -> x.papel == Papel.REI);
+                igual(reis.size(), 1, "reis em " + r.nome);
+                Sobrevivente rei = reis.get(0);
+                ok(!rei.isInWall(), "o rei de " + r.nome + " nasceu dentro da parede");
+                ok(n.getEntitiesOfClass(Sobrevivente.class, new AABB(sala).inflate(90), x -> x.papel == Papel.COMERCIANTE).size() == 1, "falta o comerciante de " + r.nome);
+                ok(n.getEntitiesOfClass(Sobrevivente.class, new AABB(sala).inflate(90), x -> x.papel == Papel.SOLDADO).size() > 1, "faltam soldados em " + r.nome);
+                for (BlockPos q : BlockPos.betweenClosed(sala.offset(-12, -3, -12), sala.offset(12, 12, 12))) if (n.getBlockState(q).is(Blocos.TRONO.get())) trono = q.immutable();
+                ok(trono != null, "falta o trono de " + r.nome);
+                String nome = rei.getName().getString();
+                igual(nome, r.rei, "nome do rei");
+                rei.hurt(n.damageSources().playerAttack(j), 1000);
+                ok(rei.isDeadOrDying(), "o rei devia morrer");
+                igual(r.dono, j.getStringUUID(), "o trono devia mudar de dono em " + r.nome);
+                ok(n.getEntitiesOfClass(ItemEntity.class, rei.getBoundingBox().inflate(6), i -> i.getItem().is(Diversos.PEDACO_DE_MAPA.get())).size() == 1, "rei devia deixar um pedaço de mapa");
+                j.segurar(Items.AIR, 0);
+                j.usarBloco(trono);
+                ok(j.temBotao("Regime"), "o novo dono devia governar pelo trono de " + r.nome);
+                j.closeContainer();
+                j.gameMode.destroyBlock(trono);
+                ok(n.getBlockState(trono).is(Blocos.TRONO.get()), "trono original não quebra");
+            });
+        }
+        s.thenSucceed();
+    }
+
+    @GameTest(template = V, batch = "alianca", timeoutTicks = 600)
+    public static void guerraAliancaETraicao(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        BlockPos p = palco(n, 10);
+        Boneco j = jogador(n, "Diplomata", p);
+        String id = j.getStringUUID(), eu = Mundo.chave(id);
+        Sobrevivente a = gente(n, Papel.REI, "A", p.getX() + 2.5, p.getY(), p.getZ() + 0.5), b = gente(n, Papel.REI, "B", p.getX() - 2.5, p.getY(), p.getZ() + 0.5);
+        h.startSequence().thenExecuteAfter(5, () -> {
+            j.falarCom(a);
+            j.clicar("Propor aliança");
+            ok(m.relacao("A", eu) == 0 && j.leu("Aliança com um fraco?"), "fraco não faz aliança");
+            j.dar(Armas.FICHA.get(), 10);
+            j.falarCom(a);
+            j.clicar("Oferecer tributo");
+            igual(m.respeito(id, "A"), 12, "respeito pelo tributo");
+            m.fama(id).forca = 60;
+            j.falarCom(a);
+            j.clicar("Propor aliança");
+            igual(m.relacao("A", eu), 1, "aliança");
+            j.falarCom(a);
+            j.clicar("Trair");
+            igual(m.relacao("A", eu), -1, "guerra depois da traição");
+            ok(m.hostil("A", id) && a.inimigo(j), "os traídos atacam");
+            ok(!m.aliar("A", eu) && m.recusaAlianca("A", id).contains("segunda chance"), "aliança nunca mais");
+            j.falarCom(b);
+            j.clicar("Declarar guerra");
+            igual(m.relacao("B", eu), -1, "guerra declarada");
+            ok(!m.seTrairam("B", eu), "guerra sem aliança não é traição");
+        }).thenSucceed();
+    }
+
+    @GameTest(template = V, batch = "traido", timeoutTicks = 1500)
+    public static void aliadoTraiEReiMortoPerdeOReino(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        BlockPos p = palco(n, 12);
+        Boneco j = jogador(n, "Rei", p);
+        Sobrevivente s = gente(n, Papel.ANDARILHO, "", p.getX() + 3.5, p.getY(), p.getZ() + 0.5);
+        Reino[] r = new Reino[1];
+        h.startSequence().thenExecuteAfter(5, () -> {
+            r[0] = fundar(n, j, p.east(5));
+            r[0].comida = 0;
+            s.virarAliado(j);
+            igual(r[0].forca, 1, "aliado vira força");
+            s.lealdade.ambicao = 100;
+            s.lealdade.fome = 100;
+            s.lealdade.medo = 0;
+            j.setHealth(20);
+        }).thenWaitUntil(() -> {
+            // Cada virada de dia é uma chance; ninguém aguenta muitas com fome.
+            if (!s.traidor) n.setDayTime(n.getDayTime() + 24000);
+            ok(s.traidor || s.papel == Papel.SAQUEADOR, "ainda leal");
+        }).thenExecute(() -> {
+            ok(s.traidor && j.leu("se voltou contra você"), "perto do chefe a traição é na cara");
+            ok(s.inimigo(j), "o traidor mira no chefe");
+        }).thenWaitUntil(() -> ok(j.getHealth() < j.getMaxHealth() || j.isDeadOrDying(), "o traidor devia atacar")).thenExecute(() -> {
+            if (!j.isDeadOrDying()) j.hurt(n.damageSources().mobAttack(s), 1000);
+            ok(j.isDeadOrDying(), "o rei devia morrer");
+            ok(m.reinoDe(j.getStringUUID()) == null, "rei morto perde o reino");
+            igual(r[0].rei, s.nomeCurto(), "quem matou assume");
+            ok(m.hostil(r[0].id, j.getStringUUID()), "o reino perdido é inimigo");
+        }).thenSucceed();
+    }
+
+    @GameTest(template = V, batch = "jogadores", timeoutTicks = 14000)
+    public static void entreJogadores(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        BlockPos p = palco(n, 12);
+        Boneco a = jogador(n, "Ana", p), b = jogador(n, "Bruno", p.south(2));
+        String ka = Mundo.chave(a.getStringUUID()), kb = Mundo.chave(b.getStringUUID());
+        h.startSequence().thenExecuteAfter(70, () -> {
+            a.falarCom(b);
+            a.clicar("Propor aliança");
+            igual(m.relacao(ka, kb), 0, "aliança só com os dois");
+            b.falarCom(a);
+            b.clicar("Aceitar aliança");
+            igual(m.relacao(ka, kb), 1, "aliados");
+            a.falarCom(b);
+            a.clicar("Exigir tributo");
+            b.dar(Armas.FICHA.get(), 25);
+            b.getInventory().selected = 8;
+            b.falarCom(a);
+            b.clicar("Pagar 20");
+            igual(a.tem(Armas.FICHA.get()), 20, "tributo recebido");
+            a.getInventory().selected = 8;
+            a.falarCom(b);
+            a.clicar("Trair");
+            igual(m.relacao(ka, kb), -1, "guerra");
+            b.falarCom(a);
+            b.clicar("Propor aliança");
+            ok(b.leu("não existe segunda chance"), "traiu, acabou");
+            a.segurar(Diversos.ALGEMA.get(), 1);
+            a.falarCom(b);
+            ok(a.leu("força para resistir"), "inteiro não se prende");
+            b.setHealth(5);
+            a.falarCom(b);
+            ok(br.aquiaindacresce.gente.EntreJogadores.cativo(b), "devia prender");
+            b.ir(p.getX() + 11, p.getY(), p.getZ() + 11);
+        }).thenExecuteAfter(30, () -> {
+            ok(b.distanceTo(a) < 10, "o cativo não se afasta");
+            a.falarCom(b);
+            a.clicar("resgate");
+            b.dar(Armas.FICHA.get(), 20);
+            b.falarCom(a);
+            b.clicar("Pagar 20");
+            ok(!br.aquiaindacresce.gente.EntreJogadores.cativo(b), "pagou, saiu");
+            b.setHealth(5);
+            a.segurar(Diversos.ALGEMA.get(), 1);
+            a.falarCom(b);
+            ok(br.aquiaindacresce.gente.EntreJogadores.cativo(b), "preso de novo");
+        }).thenExecuteAfter(12100, () -> ok(!br.aquiaindacresce.gente.EntreJogadores.cativo(b), "em 10 minutos escapa")).thenSucceed();
+    }
+
+    // ------------------------------------------------------------ obras
+
+    /** Quantas peças da planta ficaram diferentes do desenho. */
+    private static int erradas(ServerLevel n, Obra o, StringBuilder quais) {
+        java.util.Map<BlockPos, Planta.Peca> fim = new java.util.LinkedHashMap<>();
+        for (Planta.Peca q : Planta.desenhar(o)) if (!q.abrir()) fim.put(new BlockPos(q.x(), q.y(), q.z()), q);
+        int e = 0;
+        for (var k : fim.entrySet()) {
+            var quero = br.aquiaindacresce.geracao.GeradorDaIlha.estado(k.getValue().bloco()).getBlock();
+            var tem = n.getBlockState(k.getKey()).getBlock();
+            if (tem == quero) continue;
+            e++;
+            if (e <= 6) quais.append(k.getKey().subtract(new BlockPos(o.x, o.y, o.z)).toShortString()).append(" ").append(tem).append(" em vez de ").append(quero).append("; ");
+        }
+        return e;
+    }
+
+    private static void obra(GameTestHelper h, Projeto projeto, String menu, int trabalhadores) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        // Cada obra tem o seu terreno.
+        final int X = 1080 + projeto.ordinal() * 60, Z = 820;
+        Cenario.carregar(n, X, Z, 5);
+        BlockPos t = new BlockPos(X, chao(X, Z), Z);
+        n.setBlock(t, Blocks.AIR.defaultBlockState(), 3);
+        Boneco j = jogador(n, "Mestre", t.south(2));
+        List<Sobrevivente> g = new ArrayList<>();
+        Reino[] r = new Reino[1];
+        Obra[] o = new Obra[1];
+        boolean[] trono = new boolean[1];
+        h.startSequence().thenExecuteAfter(5, () -> {
+            r[0] = fundar(n, j, t);
+            ok(r[0] != null, "não fundou: " + j.lido);
+            for (int i = 0; i < trabalhadores; i++) {
+                int x = X + 3 + i * 2, z = Z + 4;
+                Sobrevivente s = gente(n, Papel.ANDARILHO, "", x + 0.5, n.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z + 0.5);
+                s.virarAliado(j);
+                g.add(s);
+            }
+            if (projeto != Projeto.MURALHA) j.ir(X + 0.5, chao(X, Z + 16), Z + 16.5);
+        }).thenExecuteAfter(40, () -> {
+            j.segurar(Items.AIR, 0);
+            j.falarCom(g.get(0));
+            j.clicar("Construir");
+            ok(j.temBotao("Muralha"), "o aliado devia abrir as obras");
+            j.clicar(menu);
+            if (projeto == Projeto.MURALHA) j.clicar("pequena");
+            j.clicar(projeto.nome);
+            o[0] = m.obraDe(r[0].id);
+            ok(o[0] != null, "a obra devia entrar na fila: " + j.lido);
+            igual(o[0].projeto, projeto, "projeto");
+            // Só um punhado de material: tem que parar no meio.
+            j.dar(projeto == Projeto.PRISAO ? Items.IRON_INGOT : Items.SPRUCE_LOG, 3);
+            j.usarBloco(t);
+            ok(j.containerMenu != j.inventoryMenu || j.distanceToSqr(Vec3.atCenterOf(t)) > 60, "trono não abriu");
+            j.closeContainer();
+            j.falarCom(g.get(0));
+            j.clicar("Ver as obras");
+            j.clicar("Entregar material");
+            igual(j.tem(Items.SPRUCE_LOG) + j.tem(Items.IRON_INGOT), 0, "material entregue");
+            j.clicar("Pôr todos");
+        }).thenExecuteAfter(1, () -> {
+            // Uma vaca parada no terreno não pode travar a obra.
+            if (projeto != Projeto.MURALHA) por(n, net.minecraft.world.entity.EntityType.COW, o[0].x + 2.5, o[0].y + 1, o[0].z - 1.5).setNoAi(true);
+        }).thenWaitUntil(() -> ok(j.leu("Sem material não tem"), "devia parar e avisar, feito " + o[0].feito + " pagos " + o[0].pagos + " em " + g.get(0).position())).thenExecute(() -> {
+            igual(o[0].pagos, 48, "12 de material pagam 48 blocos");
+            trono[0] = true;
+        }).thenExecuteAfter(100, () -> {
+            igual(o[0].pagos, 48, "sem material a obra fica parada");
+            r[0].madeira = r[0].metal = 2000;
+            j.ir(X - 12.5, chao(X - 13, Z), Z + 0.5);
+        }).thenWaitUntil(() -> {
+            j.setHealth(20);
+            Corpo.de(j).sede = 20;
+            n.setDayTime(6000);
+            ok(j.leu("Obra pronta"), "obra parada em " + o[0].feito + " de " + Planta.desenhar(o[0]).size() + ", construtor em " + g.get(0).position() + " preso=" + g.get(0).isInWall() + " alvo=" + g.get(0).getTarget());
+        }).thenExecute(() -> {
+            StringBuilder q = new StringBuilder();
+            int e = erradas(n, o[0], q), total = (int) Planta.desenhar(o[0]).stream().filter(x -> !x.abrir()).count();
+            System.out.println("[obra] " + o[0].nome() + ": " + e + " de " + total + " diferentes. " + q);
+            ok(e <= total / 50, e + " blocos fora do desenho: " + q);
+            for (Sobrevivente s : g) ok(s.isAlive() && !s.isInWall(), "construtor morto ou emparedado em " + s.position());
+            if (projeto == Projeto.CASA) igual(r[0].casas, 1, "casas");
+            if (projeto == Projeto.HORTA) igual(r[0].hortas, 1, "hortas");
+            if (projeto == Projeto.MURALHA) igual(r[0].muralha, 1, "muralha");
+        }).thenSucceed();
+    }
+
+    @GameTest(template = V, batch = "obra_casa", timeoutTicks = 20000)
+    public static void obraCasa(GameTestHelper h) {
+        obra(h, Projeto.CASA, "Casa", 2);
+    }
+
+    @GameTest(template = V, batch = "obra_torre", timeoutTicks = 20000)
+    public static void obraTorre(GameTestHelper h) {
+        obra(h, Projeto.TORRE, "Torre", 2);
+    }
+
+    @GameTest(template = V, batch = "obra_horta", timeoutTicks = 20000)
+    public static void obraHorta(GameTestHelper h) {
+        obra(h, Projeto.HORTA, "Horta", 2);
+    }
+
+    @GameTest(template = V, batch = "obra_prisao", timeoutTicks = 20000)
+    public static void obraPrisao(GameTestHelper h) {
+        obra(h, Projeto.PRISAO, "Prisão", 2);
+    }
+
+    @GameTest(template = V, batch = "obra_campo", timeoutTicks = 20000)
+    public static void obraCampo(GameTestHelper h) {
+        obra(h, Projeto.CAMPO, "Campo", 2);
+    }
+
+    @GameTest(template = V, batch = "obra_muralha", timeoutTicks = 40000)
+    public static void obraMuralha(GameTestHelper h) {
+        obra(h, Projeto.MURALHA, "Muralha", 5);
+    }
+
+    // ------------------------------------------------------------ final e dados
+
+    @GameTest(template = V, batch = "mapa", timeoutTicks = 600)
+    public static void quatroPedacosLevamAoJardim(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        comecar(h);
+        int y = chao(Ilha.JARDIM_X + 60, Ilha.JARDIM_Z);
+        Boneco j = Boneco.entrar(n, "Achador", Ilha.JARDIM_X + 60, y + 1, Ilha.JARDIM_Z);
+        ItemStack q = new ItemStack(Diversos.PEDACO_DE_MAPA.get());
+        ok(n.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, CraftingInput.of(3, 1, List.of(q, q, q)), n).isEmpty(), "três pedaços não bastam");
+        var mapa = n.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, CraftingInput.of(2, 2, List.of(q, q, q, q)), n);
+        ok(mapa.isPresent(), "quatro pedaços deviam formar o mapa");
+        h.startSequence().thenExecuteAfter(5, () -> {
+            j.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, mapa.get().value().getResultItem(n.registryAccess()).copy());
+            j.usarItem();
+            ok(j.leu("60 blocos para oeste"), "o mapa devia apontar para o jardim: " + j.lido);
+            ok(!Jardim.dentro(j.getX(), j.getZ()), "ainda fora");
+            j.ir(Ilha.JARDIM_X + 3, chao(Ilha.JARDIM_X, Ilha.JARDIM_Z) + 1, Ilha.JARDIM_Z + 3);
+            Corpo.de(j).radiacao = 10;
+        }).thenExecuteAfter(60, () -> {
+            igual(j.tem(Diversos.SEMENTE.get()), 2, "sementes do jardim");
+            ok(j.leu("encontrou o lugar onde ainda cresce"), "o rádio devia anunciar");
+            ok(Corpo.de(j).radiacao < 10, "o jardim não irradia");
+        }).thenSucceed();
+    }
+
+    @GameTest(template = V, batch = "dados", timeoutTicks = 200)
+    public static void receitasESaques(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        comecar(h);
+        long receitas = n.getRecipeManager().getRecipes().stream().filter(r -> r.id().getNamespace().equals(AquiAindaCresce.ID)).count();
+        igual(receitas, 39L, "receitas carregadas");
+        for (var r : n.getRecipeManager().getRecipes()) if (r.id().getNamespace().equals(AquiAindaCresce.ID)) ok(!r.value().getResultItem(n.registryAccess()).isEmpty(), "receita vazia " + r.id());
+        for (String s : List.of("carro", "ruina", "reino", "nucleo")) {
+            var t = n.getServer().reloadableRegistries().getLootTable(ResourceKey.create(Registries.LOOT_TABLE, AquiAindaCresce.id("chests/" + s)));
+            int itens = 0, balas = 0;
+            for (int i = 0; i < 200; i++) for (ItemStack k : t.getRandomItems(new LootParams.Builder(n).withParameter(LootContextParams.ORIGIN, Vec3.ZERO).create(LootContextParamSets.CHEST))) {
+                itens++;
+                if (k.is(Armas.LEVE.get()) || k.is(Armas.PESADA.get()) || k.is(Armas.CARTUCHO.get())) balas += k.getCount();
+            }
+            System.out.println("[saque] " + s + ": " + itens / 200.0 + " itens e " + balas / 200.0 + " balas por baú");
+            ok(itens > 200, "baú de " + s + " vazio");
+        }
+        h.succeed();
+    }
+
+    /** Fica por último: a ilha viva, com gente e bicho nascendo, por alguns dias. */
+    @GameTest(template = V, batch = "vida", timeoutTicks = 8000)
+    public static void ilhaViva(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        comecar(h);
+        List<Boneco> l = new ArrayList<>();
+        int[][] onde = {{1230, 1230}, {-1900, 300}, {-600, -1700}, {480, -200}};
+        for (int[] o : onde) {
+            Boneco j = Boneco.entrar(n, "Morador" + l.size(), o[0] + 0.5, n.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, o[0], o[1]), o[1] + 0.5);
+            j.ir(o[0] + 0.5, n.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, o[0], o[1]), o[1] + 0.5);
+            j.setInvulnerable(true);
+            Cenario.carregar(n, o[0], o[1], 4);
+            l.add(j);
+        }
+        Cenario.povoar = true;
+        Cenario.nascidos = 0;
+        h.startSequence().thenExecuteFor(6000, () -> {
+            if (n.getGameTime() % 5 == 0) n.setDayTime(n.getDayTime() + 60);
+        }).thenExecute(() -> {
+            int inf = 0, bicho = 0, gente = 0, outros = 0;
+            for (var e : n.getAllEntities()) {
+                if (e instanceof Infectado) inf++;
+                else if (e instanceof br.aquiaindacresce.gente.Bicho) bicho++;
+                else if (e instanceof Sobrevivente) gente++;
+                else if (e instanceof net.minecraft.world.entity.monster.Monster) outros++;
+            }
+            System.out.println("[vida] infectados " + inf + ", bichos " + bicho + ", gente viva " + gente + " de " + Cenario.nascidos + " que apareceram, mobs comuns " + outros);
+            ok(inf > 0 && Cenario.nascidos > 0, "a ilha devia ter gente e infectados");
+            igual(outros, 0, "mobs comuns na ilha");
+            Cenario.povoar = false;
+        }).thenSucceed();
+    }
+}

@@ -1,0 +1,8 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="All Rights Reserved"
+[[mods]]
+modId="aac_teste"
+version="1"
+displayName="Aqui Ainda Cresce: testes"
+description="Só para desenvolvimento. Nunca vai no .jar."
