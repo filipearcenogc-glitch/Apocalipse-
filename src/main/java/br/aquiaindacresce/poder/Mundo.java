@@ -34,6 +34,8 @@ public final class Mundo {
     /** Jogador → reino ao qual jurou servir. */
     public final Map<String, String> servos = new LinkedHashMap<>();
     public final List<Obra> obras = new ArrayList<>();
+    /** Vaga de quem morreu ou foi embora → tempo de jogo em que outro ocupa o lugar. */
+    public final Map<String, Long> vagas = new LinkedHashMap<>();
     public long ultimoDia = -1;
     private int contador;
 
@@ -382,6 +384,7 @@ public final class Mundo {
         respeito.forEach((k, v) -> l.add("resp\t" + k + "\t" + v));
         famas.forEach((k, f) -> l.add("fama\t" + k + "\t" + limpo(f.nome) + "\t" + f.forca + "\t" + f.crueldade));
         servos.forEach((k, v) -> l.add("servo\t" + k + "\t" + v));
+        vagas.forEach((k, v) -> l.add("vaga\t" + k + "\t" + v));
         return l;
     }
 
@@ -422,6 +425,7 @@ public final class Mundo {
                     f.forca = Integer.parseInt(c[3]);
                     f.crueldade = Integer.parseInt(c[4]);
                 }
+                case "vaga" -> m.vagas.put(c[1], Long.parseLong(c[2]));
                 case "servo" -> m.servos.put(c[1], c[2]);
                 default -> { }
             }

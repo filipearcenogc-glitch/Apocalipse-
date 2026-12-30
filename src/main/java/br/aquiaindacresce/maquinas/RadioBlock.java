@@ -39,6 +39,11 @@ public final class RadioBlock extends Block {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState s, Level n, BlockPos p, Player j, BlockHitResult alvo) {
+        br.aquiaindacresce.mundo.Lugares.Lugar l = br.aquiaindacresce.mundo.Lugares.em(p.getX(), p.getZ());
+        if (l != null && l.tipo() == br.aquiaindacresce.mundo.Lugares.Tipo.TORRE && br.aquiaindacresce.jogo.Fogueiras.naIlha(n) && j instanceof net.minecraft.server.level.ServerPlayer s2) {
+            br.aquiaindacresce.gente.Socorro.torre(s2, l);
+            return InteractionResult.CONSUME;
+        }
         if (!n.isClientSide) {
             n.removeBlock(p, false);
             n.playSound(null, p, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 1, 0.6F);

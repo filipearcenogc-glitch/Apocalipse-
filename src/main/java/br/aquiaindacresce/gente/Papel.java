@@ -2,7 +2,9 @@ package br.aquiaindacresce.gente;
 
 public enum Papel {
     SOLDADO("Soldado"), REI("Rei"), COBRADOR("Cobrador"), COMERCIANTE("Comerciante"), ANDARILHO("Andarilho"), SAQUEADOR("Saqueador"), COLETOR("Coletor"),
-    ALIADO("Aliado"), PRISIONEIRO("Prisioneiro");
+    ALIADO("Aliado"), PRISIONEIRO("Prisioneiro"),
+    // Quem mora nos acampamentos.
+    LIDER("Líder"), MEDICO("Médico"), ARMEIRO("Armeiro"), CACADOR("Caçador"), VIGIA("Vigia"), DESERTOR("Desertor"), CHEFE("Chefe do bando"), REFEM("Refém"), PERDIDO("Perdido");
 
     public final String nome;
 
@@ -11,10 +13,14 @@ public enum Papel {
     }
 
     public boolean bandido() {
-        return this == SAQUEADOR || this == COLETOR;
+        return this == SAQUEADOR || this == COLETOR || this == CHEFE;
     }
 
     public boolean deReino() {
         return this == SOLDADO || this == REI || this == COBRADOR || this == COMERCIANTE;
+    }
+
+    public boolean pacato() {
+        return this == PRISIONEIRO || this == COMERCIANTE || this == MEDICO || this == REFEM || this == PERDIDO;
     }
 }

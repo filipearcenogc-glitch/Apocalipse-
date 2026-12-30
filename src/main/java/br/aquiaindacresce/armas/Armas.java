@@ -8,7 +8,12 @@ import java.util.function.Supplier;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.world.entity.EquipmentSlotGroup;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.Tiers;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -35,13 +40,47 @@ public final class Armas {
     public static final DeferredItem<Arma> FUZIL = arma("fuzil", new Arma.Ficha(8, 60, 5, 24, 55, 1, 0.02, 1.4F, 1.3F), PESADA);
     public static final DeferredItem<Arma> PRECISAO = arma("rifle_de_precisao", new Arma.Ficha(20, 110, 32, 5, 60, 1, 0.002, 6, 0.8F), PESADA);
 
+    /** Munição que já existe no jogo ou que só uma arma usa. */
+    public static final DeferredItem<Item> GASOLINA = ITENS.registerSimpleItem("galao_de_gasolina");
+    public static final DeferredItem<Item> DARDO = ITENS.registerSimpleItem("dardo_toxico");
+
+    public static final DeferredItem<Arma> REVOLVER = arma("revolver", new Arma.Ficha(9, 45, 12, 6, 45, 1, 0.01, 3, 1.2F), LEVE);
+    public static final DeferredItem<Arma> SERRADA = arma("cano_serrado", new Arma.Ficha(3.4F, 11, 8, 2, 35, 10, 0.13, 8, 0.8F), CARTUCHO);
+    public static final DeferredItem<Arma> CARABINA = arma("carabina", new Arma.Ficha(12, 80, 16, 8, 50, 1, 0.006, 3, 1.1F), PESADA);
+    public static final DeferredItem<Arma> PESADONA = arma("metralhadora_pesada", new Arma.Ficha(7, 60, 3, 60, 110, 1, 0.045, 1.3F, 1.0F), PESADA);
+    public static final DeferredItem<Arma> PREGADOR = arma("pistola_de_pregos", new Arma.Ficha(3.5F, 24, 4, 20, 35, 1, 0.03, 0.5F, 1.8F, Arma.Efeito.PREGO), () -> Items.IRON_NUGGET);
+    public static final DeferredItem<Arma> BESTA = arma("besta_de_sucata", new Arma.Ficha(14, 50, 24, 1, 24, 1, 0.006, 1, 0.9F, Arma.Efeito.FLECHA), () -> Items.ARROW);
+
+    // Uma para cada rei. Não têm receita: só saem da mão deles.
+    public static final DeferredItem<Arma> MOEDA = arma("revolver_do_barao", new Arma.Ficha(16, 60, 9, 6, 35, 1, 0.006, 3, 1.4F, Arma.Efeito.OURO), LEVE);
+    public static final DeferredItem<Arma> ARAPUCA = arma("besta_da_arapuca", new Arma.Ficha(24, 75, 18, 3, 40, 1, 0.003, 1.5F, 0.7F, Arma.Efeito.CACA), () -> Items.ARROW);
+    public static final DeferredItem<Arma> FORNALHA = arma("lanca_chamas_da_fornalha", new Arma.Ficha(2.6F, 12, 3, 50, 60, 3, 0.1, 0.2F, 0.7F, Arma.Efeito.FOGO), GASOLINA);
+    public static final DeferredItem<Arma> LOBO = arma("rifle_magnetico_do_lobo", new Arma.Ficha(26, 120, 26, 6, 60, 1, 0.001, 5, 1.7F, Arma.Efeito.IMA), PESADA);
+    public static final DeferredItem<Arma> PROFESSOR = arma("injetor_do_professor", new Arma.Ficha(8, 45, 10, 8, 45, 1, 0.012, 1, 0.8F, Arma.Efeito.TOXICO), DARDO);
+
+    public static final DeferredItem<Bomba> GRANADA = ITENS.register("granada", () -> new Bomba(new Item.Properties().stacksTo(8), false));
+    public static final DeferredItem<Bomba> MOLOTOV = ITENS.register("coquetel_molotov", () -> new Bomba(new Item.Properties().stacksTo(8), true));
+
+    public static final DeferredItem<SwordItem> PE_DE_CABRA = corte("pe_de_cabra", 3, -2.2F, 400);
+    public static final DeferredItem<AxeItem> MACHADO = ITENS.register("machado_de_incendio", () -> new AxeItem(Tiers.IRON, new Item.Properties().durability(380).attributes(AxeItem.createAttributes(Tiers.IRON, 6, -3))));
+    public static final DeferredItem<SwordItem> MARRETA = corte("marreta", 9, -3.3F, 360);
+    public static final DeferredItem<SwordItem> LANCA = ITENS.register("lanca_de_sucata", () -> new SwordItem(Tiers.STONE, new Item.Properties().durability(260).attributes(
+            SwordItem.createAttributes(Tiers.STONE, 4, -2.7F).withModifierAdded(Attributes.ENTITY_INTERACTION_RANGE,
+                    new AttributeModifier(AquiAindaCresce.id("lanca"), 1.75, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND))));
+    public static final DeferredItem<SwordItem> MOTOSSERRA = corte("motosserra", 4, -0.8F, 700);
+
     public static final DeferredItem<SwordItem> FACA = corte("faca", 2, -1.6F, 180);
     public static final DeferredItem<SwordItem> TACO = corte("taco_com_pregos", 4, -2.8F, 160);
     public static final DeferredItem<SwordItem> FACAO = corte("facao", 5, -2.5F, 320);
 
     public static void carregar() {}
 
-    private static DeferredItem<Arma> arma(String nome, Arma.Ficha f, DeferredItem<Item> municao) {
+    /** A arma que é só daquele rei. */
+    public static Arma doRei(String reino) {
+        return (switch (reino) { case "A" -> MOEDA; case "B" -> ARAPUCA; case "C" -> FORNALHA; case "D" -> LOBO; case "N" -> PROFESSOR; default -> PESADONA; }).get();
+    }
+
+    private static DeferredItem<Arma> arma(String nome, Arma.Ficha f, Supplier<Item> municao) {
         return ITENS.register(nome, () -> new Arma(new Item.Properties().stacksTo(1), f, municao));
     }
 

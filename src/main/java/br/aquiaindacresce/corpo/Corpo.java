@@ -85,6 +85,7 @@ public final class Corpo {
             j.getInventory().add(new ItemStack(Itens.RACAO.get(), 3));
             j.getInventory().add(new ItemStack(Itens.BANDAGEM.get(), 1));
             j.getInventory().add(new ItemStack(br.aquiaindacresce.armas.Armas.FACA.get()));
+            j.getInventory().add(new ItemStack(Itens.MANUAL.get()));
         }
         enviar(j);
     }
@@ -149,11 +150,12 @@ public final class Corpo {
         if (j.getItemBySlot(EquipmentSlot.HEAD).is(Itens.GORRO.get())) g += 1;
         if (j.getItemBySlot(EquipmentSlot.LEGS).is(Itens.CALCA.get())) g += 1;
         if (j.getItemBySlot(EquipmentSlot.FEET).is(Itens.BOTAS.get())) g += 1;
+        for (Itens.Conjunto c : Itens.CONJUNTOS) if (c.calor() > 0) g += (int) Math.round(Itens.vestidas(j, c) * 1.25 * c.calor());
         return g;
     }
 
     private static double filtro(ServerPlayer j) {
-        return j.getItemBySlot(EquipmentSlot.HEAD).is(Itens.MASCARA.get()) ? 0.8 : 0;
+        return j.getItemBySlot(EquipmentSlot.HEAD).is(Itens.MASCARA.get()) ? 0.8 : Itens.vestidas(j, Itens.OSSOS) * 0.1;
     }
 
     private static void sintomas(ServerPlayer j, Medidores m) {

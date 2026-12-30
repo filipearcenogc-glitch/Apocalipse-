@@ -1,52 +1,113 @@
 package br.aquiaindacresce.gente;
 
 import br.aquiaindacresce.AquiAindaCresce;
-import br.aquiaindacresce.jogo.Fogueiras;
 import br.aquiaindacresce.maquinas.Blocos;
 import br.aquiaindacresce.maquinas.Muralhas;
 import br.aquiaindacresce.mundo.Ilha;
+import br.aquiaindacresce.mundo.Lugares;
+import br.aquiaindacresce.mundo.Ruido;
 import br.aquiaindacresce.mundo.Zona;
+import br.aquiaindacresce.poder.Estado;
 import br.aquiaindacresce.poder.Mundo;
 import br.aquiaindacresce.poder.Reino;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
-import net.minecraft.ChatFormatting;
+import java.util.Map;
+import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.phys.AABB;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 
-/** Povoa a ilha em volta dos jogadores. Longe deles, tudo vira conta no {@link Mundo}. */
+/** Põe cada pessoa e cada bicho no lugar que é só dele. Quem morre deixa a vaga aberta por um tempo; ninguém aparece do nada. */
+@EventBusSubscriber(modid = AquiAindaCresce.ID)
 public final class Populacao {
     private Populacao() {}
+
+    private static final String VAGA = "AacVaga";
+    private static final int MINUTO = 1200, DIA = 24000;
 
     /** Guardas fixos fora dos reinos: pontes e cidades do caminho. */
     private record Posto(String reino, Papel papel, int x, int z, int quantos, int raio) {}
 
     private static final List<Posto> POSTOS = List.of(
-            new Posto("A", Papel.COBRADOR, 1910, -685, 4, 7), new Posto("A", Papel.COBRADOR, -30, 1610, 4, 7),
-            new Posto("B", Papel.SOLDADO, -1880, -640, 8, 40), new Posto("N", Papel.SOLDADO, 0, -925, 9, 40));
+            new Posto("A", Papel.COBRADOR, 1910, -685, 4, 5), new Posto("A", Papel.COBRADOR, -30, 1610, 4, 5),
+            new Posto("B", Papel.SOLDADO, -1880, -640, 8, 34), new Posto("N", Papel.SOLDADO, 0, -925, 9, 34));
+
+    private static Map<String, Entity> vivos = Map.of();
+
+    /** Vazio para quem não tem lugar fixo. */
+    static String vaga(Entity e) {
+        return e.getPersistentData().getString(VAGA);
+    }
+
+    /** Foi recrutado, preso ou expulso: o lugar dele fica vazio por uns dias. */
+    static void desocupar(Entity e) {
+        String v = vaga(e);
+        if (v.isEmpty() || !(e.level() instanceof ServerLevel n)) return;
+        e.getPersistentData().remove(VAGA);
+        Estado.de(n.getServer()).vagas.put(v, n.getGameTime() + espera(v, e));
+    }
+
+    private static long espera(String v, Entity e) {
+        return switch (v.charAt(0)) {
+            case 'r' -> v.endsWith("rei") ? 0 : v.endsWith("loja") ? DIA / 2 : 8 * MINUTO;
+            case 'p' -> 10 * MINUTO;
+            case 'l' -> e instanceof Sobrevivente ? 3 * DIA : DIA;
+            default -> DIA / 2;
+        };
+    }
+
+    @SubscribeEvent
+    public static void morreu(LivingDeathEvent e) {
+        if (e.getEntity().level().isClientSide) return;
+        if (e.getEntity() instanceof Sobrevivente s && s.papel == Papel.CHEFE && s.lugar() != null) Missoes.covilCaiu(s, Sobrevivente.culpado(e.getSource()));
+        String v = vaga(e.getEntity());
+        if (v.isEmpty()) return;
+        // A marca continua no corpo, para ele não ser salvo; só a vaga é que abre.
+        ServerLevel n = (ServerLevel) e.getEntity().level();
+        Estado.de(n.getServer()).vagas.put(v, n.getGameTime() + espera(v, e.getEntity()));
+    }
+
+    /** O chefe deste covil está morto e ninguém tomou o lugar dele ainda. */
+    public static boolean limpo(ServerLevel n, Mundo m, Lugares.Lugar l) {
+        return m.vagas.getOrDefault("l:" + l.id() + ":0", 0L) > n.getGameTime();
+    }
 
     static void segundo(ServerLevel n, Mundo m) {
         List<ServerPlayer> js = n.players();
         if (js.isEmpty()) return;
+        Map<String, Entity> v = new HashMap<>();
+        for (Entity e : n.getAllEntities()) {
+            String k = vaga(e);
+            if (!k.isEmpty() && e.isAlive()) v.put(k, e);
+        }
+        vivos = v;
         for (Reino r : m.reinos.values()) if (perto(js, r.x, r.z, r.raio + 80)) guarnicao(n, m, r);
-        for (Posto p : POSTOS) if (perto(js, p.x, p.z, p.raio + 70)) posto(n, m, p);
+        for (int i = 0; i < POSTOS.size(); i++) if (perto(js, POSTOS.get(i).x, POSTOS.get(i).z, POSTOS.get(i).raio + 80)) posto(n, m, POSTOS.get(i), i);
         for (ServerPlayer j : js) {
             Pedagio.vigiar(j);
             Jardim.vigiar(j, m);
-            if (!j.isSpectator() && n.getRandom().nextInt(5) == 0) selvagens(n, m, j);
+            br.aquiaindacresce.jogo.Mapas.segundo(j, m);
+            Missoes.segundo(j);
+            Socorro.segundo(j);
+            if (j.isSpectator()) continue;
+            for (Lugares.Lugar l : Lugares.aoRedor(j.getX(), j.getZ(), 115)) moradores(n, m, l);
+            tocas(n, m, j);
         }
+        if (n.getGameTime() % DIA < 20) m.vagas.entrySet().removeIf(x -> x.getKey().charAt(0) != 'l' && x.getValue() < n.getGameTime());
     }
 
     private static boolean perto(List<ServerPlayer> js, double x, double z, double d) {
@@ -72,125 +133,166 @@ public final class Populacao {
     private static BlockPos chao(ServerLevel n, int x, int z) {
         if (!n.hasChunk(x >> 4, z >> 4)) return null;
         BlockPos b = new BlockPos(x, n.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
-        return n.getFluidState(b.below()).isEmpty() && n.getBlockState(b).getCollisionShape(n, b).isEmpty() && n.getBlockState(b.above()).getCollisionShape(n, b.above()).isEmpty() ? b : null;
+        return cabe(n, b) ? b : null;
     }
+
+    private static boolean cabe(ServerLevel n, BlockPos b) {
+        return n.getFluidState(b).isEmpty() && n.getFluidState(b.below()).isEmpty() && n.getBlockState(b).getCollisionShape(n, b).isEmpty() && n.getBlockState(b.above()).getCollisionShape(n, b.above()).isEmpty()
+                && n.getBlockState(b.below()).isFaceSturdy(n, b.below(), net.minecraft.core.Direction.UP) && !n.getBlockState(b.below()).is(BlockTags.LEAVES);
+    }
+
+    /** O pé mais próximo do ponto marcado, sempre na mesma ordem: quem volta, volta ao mesmo lugar. */
+    static BlockPos achar(ServerLevel n, int x, int y, int z) {
+        for (int r = 0; r <= 4; r++) for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
+            if (Math.max(Math.abs(dx), Math.abs(dz)) != r || !n.hasChunk(x + dx >> 4, z + dz >> 4)) continue;
+            for (int k = 0; k < 9; k++) {
+                BlockPos b = new BlockPos(x + dx, y + ((k & 1) == 0 ? -k / 2 : (k + 1) / 2), z + dz);
+                if (cabe(n, b)) return b;
+            }
+        }
+        return null;
+    }
+
+    /** Põe alguém na vaga, se ela estiver aberta. Nulo quando não é a hora ou não há lugar. */
+    private static <T extends Mob> T ocupar(ServerLevel n, Mundo m, String chave, int x, int y, int z, int raio, int distancia, EntityType<T> tipo, Consumer<T> preparo) {
+        long antes = m.vagas.getOrDefault(chave, 0L);
+        if (vivos.containsKey(chave) || antes > n.getGameTime() || !n.isPositionEntityTicking(new BlockPos(x, y, z))) return null;
+        // Substituto não surge na cara de ninguém.
+        if (distancia > 0 && n.getNearestPlayer(x, y, z, distancia, false) != null) return null;
+        BlockPos b = achar(n, x, y, z);
+        T e = b == null ? null : tipo.create(n);
+        if (e == null) return null;
+        e.getPersistentData().putString(VAGA, chave);
+        // Nome, rosto e arma saem da vaga: a mesma pessoa volta igual. Se ela morreu, quem vem depois é outra.
+        e.getRandom().setSeed(chave.hashCode() * 31L + antes);
+        e.moveTo(b.getX() + 0.5, b.getY(), b.getZ() + 0.5, e.getRandom().nextFloat() * 360, 0);
+        preparo.accept(e);
+        e.getRandom().setSeed(n.getRandom().nextLong());
+        e.restrictTo(b, raio);
+        n.addFreshEntity(e);
+        vivos.put(chave, e);
+        return e;
+    }
+
+    // ---------------------------------------------------------------- reinos
 
     private static void guarnicao(ServerLevel n, Mundo m, Reino r) {
         Muralhas.avancar(n, r);
         // Reino fundado por jogador só tem os aliados que ele juntou.
         if (r.novo() && r.deJogador()) return;
-        RandomSource a = n.getRandom();
-        AABB area = new AABB(r.x - r.raio, r.y - 20, r.z - r.raio, r.x + r.raio, r.y + 40, r.z + r.raio).inflate(24);
-        List<Sobrevivente> gente = n.getEntitiesOfClass(Sobrevivente.class, area, s -> s.reino.equals(r.id) && s.papel != Papel.PRISIONEIRO);
-        boolean rei = false, loja = false;
-        int soldados = 0;
-        for (Sobrevivente s : gente) {
-            if (s.papel == Papel.REI && r.deJogador()) s.soltar(Papel.ANDARILHO);
-            rei |= s.papel == Papel.REI;
-            loja |= s.papel == Papel.COMERCIANTE;
-            if (s.papel == Papel.SOLDADO) soldados++;
-        }
+        String c = "r:" + r.id + ":";
+        if (r.deJogador() && vivos.get(c + "rei") instanceof Sobrevivente s) s.soltar(Papel.ANDARILHO);
         // Reino nascido de um bando também precisa de um trono para ser tomado.
         BlockPos assento = new BlockPos(r.x, r.y, r.z);
         if (r.novo() && n.isLoaded(assento) && !n.getBlockState(assento).is(Blocos.TRONO.get())) n.setBlock(assento, Blocos.TRONO.get().defaultBlockState(), 3);
-        BlockPos sala = new BlockPos(r.x, r.y + 1, r.z - (r.novo() ? -2 : 3));
-        if (!rei && !r.deJogador() && n.hasChunk(r.x >> 4, r.z >> 4)) {
-            Sobrevivente s = criarEm(n, r.novo() ? n.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, sala) : sala, Papel.REI, r.id);
-            if (s != null) s.restrictTo(sala, 4);
-        }
-        if (!loja && !r.novo() && n.hasChunk(r.x >> 4, (r.z + 18) >> 4)) {
-            Sobrevivente s = criar(n, r.x + 6, r.z + 16, Papel.COMERCIANTE, r.id);
-            if (s != null) s.restrictTo(s.blockPosition(), 2);
-        }
-        if (soldados < Math.min(13, r.forca)) {
-            int x = r.x + a.nextInt(2 * r.raio - 10) - r.raio + 5, z = r.z + a.nextInt(2 * r.raio - 10) - r.raio + 5;
-            BlockPos b = chao(n, x, z);
-            // Nada de nascer em telhado nem na cara do jogador.
-            if (b == null || Math.abs(b.getY() - r.y - 1) > (r.novo() ? 12 : 1) || n.getNearestPlayer(x, b.getY(), z, 14, false) != null) return;
-            Sobrevivente s = criarEm(n, b, Papel.SOLDADO, r.id);
-            if (s != null) s.restrictTo(soldados < 3 ? sala.offset(a.nextInt(7) - 3, 0, 5) : new BlockPos(r.x, r.y + 1, r.z), soldados < 3 ? 6 : r.raio - 4);
+        EntityType<Sobrevivente> gente = Gentes.SOBREVIVENTE.get();
+        if (!r.deJogador()) ocupar(n, m, c + "rei", r.x, r.y + (r.novo() ? 0 : 1), r.z + (r.novo() ? 2 : -3), 4, 0, gente, s -> s.preparar(Papel.REI, r.id));
+        if (!r.novo()) ocupar(n, m, c + "loja", r.x + 6, r.y + 1, r.z + 16, 2, 0, gente, s -> s.preparar(Papel.COMERCIANTE, r.id));
+        List<int[]> postos = postos(r);
+        for (int i = 0; i < Math.min(postos.size(), r.forca); i++) {
+            int[] p = postos.get(i);
+            boolean primeira = !m.vagas.containsKey(c + i);
+            ocupar(n, m, c + i, r.x + p[0], r.y + (r.novo() ? 0 : 1), r.z + p[1], i < 3 ? 5 : 9, primeira ? 0 : 14, gente, s -> s.preparar(Papel.SOLDADO, r.id));
         }
     }
 
-    private static void posto(ServerLevel n, Mundo m, Posto p) {
+    private static List<int[]> postos(Reino r) {
+        for (Ilha.Sitio s : Ilha.SITIOS) if (!r.novo() && s.tipo() == Ilha.Tipo.REINO && s.x() == r.x && s.z() == r.z) return br.aquiaindacresce.mundo.Reinos.postos(s);
+        List<int[]> l = new ArrayList<>();
+        for (int i = 0; i < 9; i++) l.add(new int[] {(int) Math.round(Math.cos(i * 0.7) * (6 + i % 3 * 4)), (int) Math.round(Math.sin(i * 0.7) * (6 + i % 3 * 4))});
+        return l;
+    }
+
+    private static void posto(ServerLevel n, Mundo m, Posto p, int qual) {
         Reino r = m.reinos.get(p.reino);
-        if (r == null || r.forca < 3 || n.getRandom().nextInt(3) != 0) return;
-        AABB area = new AABB(p.x - p.raio, 50, p.z - p.raio, p.x + p.raio, 110, p.z + p.raio).inflate(20);
-        if (n.getEntitiesOfClass(Sobrevivente.class, area, s -> s.reino.equals(p.reino) && s.papel == p.papel).size() >= p.quantos) return;
-        int e = Math.min(p.raio, p.papel == Papel.COBRADOR ? 5 : p.raio);
-        int x = p.x + n.getRandom().nextInt(2 * e + 1) - e, z = p.z + n.getRandom().nextInt(2 * e + 1) - e;
-        if (n.getNearestPlayer(x, 72, z, 18, false) != null) return;
-        BlockPos b = chao(n, x, z);
-        if (b == null || b.getY() > 74) return;
-        Sobrevivente s = criarEm(n, b, p.papel, p.reino);
-        if (s != null) s.restrictTo(b, p.papel == Papel.COBRADOR ? 5 : 16);
+        if (r == null || r.forca < 3) return;
+        for (int i = 0; i < p.quantos; i++) {
+            double a = i * 6.283 / p.quantos + 0.5, d = p.papel == Papel.COBRADOR ? 3.5 : 12 + i % 3 * (p.raio - 14) / 2.0;
+            int x = p.x + (int) Math.round(Math.cos(a) * d), z = p.z + (int) Math.round(Math.sin(a) * d);
+            int y = p.papel == Papel.COBRADOR ? n.hasChunk(x >> 4, z >> 4) ? n.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) : 66 : Ilha.altura(x, z) + 1;
+            ocupar(n, m, "p:" + qual + ":" + i, x, y, z, p.papel == Papel.COBRADOR ? 5 : 12, m.vagas.containsKey("p:" + qual + ":" + i) ? 16 : 0, Gentes.SOBREVIVENTE.get(), s -> s.preparar(p.papel, p.reino));
+        }
     }
 
-    private static void selvagens(ServerLevel n, Mundo m, ServerPlayer j) {
-        if (n.getDifficulty() == Difficulty.PEACEFUL) return;
-        RandomSource a = n.getRandom();
-        Zona zona = Ilha.zona(j.getX(), j.getZ());
-        if (zona == Zona.MAR || m.em(j.getX(), j.getZ()) != null || Jardim.dentro(j.getX(), j.getZ())) return;
-        boolean noite = !n.isDay(), fogo = noite && fogueiraPerto(n, j);
-        double ang = a.nextDouble() * Math.PI * 2, d = 26 + a.nextInt(24);
-        int x = (int) (j.getX() + Math.cos(ang) * d), z = (int) (j.getZ() + Math.sin(ang) * d);
-        if (Ilha.costa(x, z) < 8 || m.em(x, z) != null || Jardim.dentro(x, z)) return;
-        BlockPos b = chao(n, x, z);
-        if (b == null) return;
+    // ---------------------------------------------------------------- acampamentos e ruínas
 
-        int limite = switch (zona) { case A -> 2; case B -> 3; case C, D -> 4; default -> 9; };
-        for (Ilha.Sitio s : Ilha.SITIOS) if (s.tipo() == Ilha.Tipo.CIDADE && Math.hypot(j.getX() - s.x(), j.getZ() - s.z()) < s.raio() + 20) limite += 4;
-        if (noite) limite = limite * 2 + 1;
-        if (fogo) limite += 4;
-        AABB volta = j.getBoundingBox().inflate(64, 40, 64);
-        if (n.getEntitiesOfClass(Monster.class, volta).size() < limite) {
-            int s = a.nextInt(100);
-            boolean brabo = zona == Zona.NUCLEO;
-            Mob bicho;
-            if (s < (brabo ? 14 : zona == Zona.B ? 12 : 3)) bicho = Gentes.JAVALI.get().create(n);
-            else if (s < (brabo ? 38 : zona == Zona.A ? 12 : 26)) bicho = Gentes.CAO.get().create(n);
-            else bicho = Gentes.INFECTADO.get().create(n);
-            if (bicho != null) {
-                int grupo = bicho instanceof Bicho c && !c.ehJavali() ? 2 + a.nextInt(2) : 1;
-                for (int i = 0; i < grupo; i++) {
-                    Mob q = i == 0 ? bicho : Gentes.CAO.get().create(n);
-                    if (q == null) continue;
-                    q.moveTo(b.getX() + 0.5 + i * 0.6, b.getY(), b.getZ() + 0.5, a.nextFloat() * 360, 0);
-                    if (q instanceof Infectado z2) z2.preparar(a.nextInt(100) < (brabo ? 25 : 12) ? 1 : a.nextInt(100) < (brabo ? 20 : 6) ? 2 : 0);
-                    n.addFreshEntity(q);
-                    if (fogo && a.nextInt(2) == 0) q.setTarget(j);
+    private static void moradores(ServerLevel n, Mundo m, Lugares.Lugar l) {
+        List<Lugares.Vaga> v = Lugares.vagas(l);
+        for (int i = 0; i < v.size(); i++) {
+            Lugares.Vaga q = v.get(i);
+            String chave = "l:" + l.id() + ":" + i;
+            int y = q.y() != Integer.MIN_VALUE ? q.y() : l.tipo() == Lugares.Tipo.NAVIO || l.tipo() == Lugares.Tipo.BATALHA || l.tipo() == Lugares.Tipo.CASAS ? Ilha.altura(q.x(), q.z()) + 1 : l.y() + 1;
+            int longe = m.vagas.containsKey(chave) ? 24 : 0;
+            // Um covil sem chefe fica vazio até outro chegar.
+            if (l.tipo().bandido() && i > 0 && limpo(n, m, l)) continue;
+            if (selvagem(n, m, chave, q.papel(), q.x(), y, q.z(), q.raio(), longe, l.zona())) continue;
+            Papel p = Papel.valueOf(q.papel());
+            ocupar(n, m, chave, q.x(), y, q.z(), q.raio(), longe, Gentes.SOBREVIVENTE.get(), s -> s.preparar(p, l.tipo().amigo() ? "L" + l.id() : ""));
+        }
+        // De vez em quando sobrou um bicho saudável numa fazenda. Um só, para sempre.
+        String cria = "l:" + l.id() + ":cria";
+        if (l.tipo() == Lugares.Tipo.FAZENDA && l.id() % 3 == 0 && !m.vagas.containsKey(cria) && n.isPositionEntityTicking(new BlockPos(l.x(), l.y(), l.z()))) {
+            Mob b = List.of(EntityType.CHICKEN, EntityType.PIG, EntityType.SHEEP, EntityType.COW).get(l.id() / 3 % 4).create(n);
+            BlockPos onde = achar(n, l.x() + 2, l.y() + 1, l.z() + 3);
+            if (b == null || onde == null) return;
+            b.moveTo(onde.getX() + 0.5, onde.getY(), onde.getZ() + 0.5, 0, 0);
+            b.setPersistenceRequired();
+            if (n.addFreshEntity(b)) m.vagas.put(cria, Long.MAX_VALUE);
+        }
+    }
+
+    /** Devolve false quando a espécie não é bicho nem infectado. */
+    private static boolean selvagem(ServerLevel n, Mundo m, String chave, String especie, int x, int y, int z, int raio, int longe, Zona zona) {
+        boolean paz = n.getDifficulty() == Difficulty.PEACEFUL;
+        switch (especie) {
+            case "INFECTADO" -> {
+                if (paz) return true;
+                ocupar(n, m, chave, x, y, z, raio, longe, Gentes.INFECTADO.get(), i -> {
+                    int a = i.getRandom().nextInt(100), b = zona == Zona.NUCLEO ? 25 : 12;
+                    i.preparar(a < b ? 1 : a < b * 1.7 ? 2 : 0);
+                });
+            }
+            case "CAO", "JAVALI" -> {
+                if (!paz) ocupar(n, m, chave, x, y, z, raio, longe, especie.equals("CAO") ? Gentes.CAO.get() : Gentes.JAVALI.get(), b -> { });
+            }
+            default -> {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // ---------------------------------------------------------------- tocas
+
+    private static final int MALHA = 50;
+
+    /** Entre um lugar e outro há tocas, sempre as mesmas. Algumas só acordam à noite. */
+    private static void tocas(ServerLevel n, Mundo m, ServerPlayer j) {
+        boolean noite = !n.isDay();
+        for (int gx = Math.floorDiv(j.getBlockX() - 72, MALHA); gx <= Math.floorDiv(j.getBlockX() + 72, MALHA); gx++)
+            for (int gz = Math.floorDiv(j.getBlockZ() - 72, MALHA); gz <= Math.floorDiv(j.getBlockZ() + 72, MALHA); gz++) {
+                int x = gx * MALHA + (int) (Ruido.acaso(gx, gz, 400) * MALHA), z = gz * MALHA + (int) (Ruido.acaso(gx, gz, 401) * MALHA);
+                if (Math.hypot(x - j.getX(), z - j.getZ()) > 78) continue;
+                Zona zona = Ilha.zona(x, z);
+                double sorte = Ruido.acaso(gx, gz, 402), dia = switch (zona) { case MAR -> 0; case A -> 0.3; case B -> 0.42; case C, D -> 0.5; default -> 0.95; };
+                if (dia == 0 || sorte > dia * 2.1 || Ilha.costa(x, z) < 8 || m.em(x, z) != null || Jardim.dentro(x, z) || Lugares.em(x, z) != null || Math.hypot(x - Ilha.INICIO_X, z - Ilha.INICIO_Z) < 48) continue;
+                boolean noturna = sorte > dia;
+                double e = Ruido.acaso(gx, gz, 403);
+                boolean brabo = zona == Zona.NUCLEO;
+                String especie = e < (brabo ? 0.14 : zona == Zona.B ? 0.14 : 0.04) ? "JAVALI" : e < (brabo ? 0.38 : zona == Zona.A ? 0.14 : 0.3) ? "CAO" : "INFECTADO";
+                int quantos = especie.equals("CAO") ? 2 + (gx + gz & 1) : especie.equals("INFECTADO") && (brabo || noturna) ? 2 : 1;
+                for (int i = 0; i < quantos; i++) {
+                    String chave = (noturna ? "n:" : "t:") + gx + ":" + gz + ":" + i;
+                    if (!noturna || noite) selvagem(n, m, chave, especie, x + i * 2, Ilha.altura(x + i * 2, z) + 1, z + i, 20, 20, zona);
+                    else if (vivos.get(chave) instanceof Mob b && b.getTarget() == null && n.getNearestPlayer(b, 24) == null) b.discard();
                 }
             }
-        }
-
-        // Uma vez a cada vários minutos passa alguém.
-        int g = a.nextInt(1000);
-        if (n.getEntitiesOfClass(Sobrevivente.class, volta, s -> s.papel.bandido() || s.papel == Papel.ANDARILHO).size() < 4) {
-            if (g < (fogo ? 40 : 12)) bando(n, b, Papel.SAQUEADOR, 2 + a.nextInt(3));
-            else if (g < (fogo ? 46 : 17) && noite) emboscada(n, j, b);
-            else if (g < 75 && zona != Zona.NUCLEO) criarEm(n, b, Papel.ANDARILHO, "");
-        }
-        // Bicho saudável solto é quase um milagre.
-        if (g == 999 && (zona == Zona.A || zona == Zona.B) && n.getEntitiesOfClass(Animal.class, volta).isEmpty()) {
-            Mob v = List.of(EntityType.CHICKEN, EntityType.PIG, EntityType.SHEEP, EntityType.COW).get(a.nextInt(4)).create(n);
-            if (v != null) {
-                v.moveTo(b.getX() + 0.5, b.getY(), b.getZ() + 0.5, 0, 0);
-                v.setPersistenceRequired();
-                n.addFreshEntity(v);
+        // Fogo aceso no escuro se vê de longe.
+        if (noite && n.getRandom().nextInt(6) == 0 && fogueiraPerto(n, j))
+            for (Monster b : n.getEntitiesOfClass(Monster.class, j.getBoundingBox().inflate(54, 20, 54))) if (b.getTarget() == null && n.getRandom().nextInt(3) == 0) {
+                b.clearRestriction();
+                b.setTarget(j);
             }
-        }
-    }
-
-    private static void bando(ServerLevel n, BlockPos b, Papel p, int quantos) {
-        for (int i = 0; i < quantos; i++) criar(n, b.getX() + n.getRandom().nextInt(7) - 3, b.getZ() + n.getRandom().nextInt(7) - 3, p, "");
-    }
-
-    /** Um rádio velho pedindo socorro, e gente escondida em volta. */
-    private static void emboscada(ServerLevel n, ServerPlayer j, BlockPos b) {
-        n.setBlock(b, Blocos.RADIO.get().defaultBlockState(), 3);
-        bando(n, b.offset(9, 0, 6), Papel.COLETOR, 2);
-        bando(n, b.offset(-8, 0, 7), Papel.COLETOR, 1 + n.getRandom().nextInt(2));
-        j.sendSystemMessage(Component.literal("Voz distante: ").withStyle(ChatFormatting.DARK_GRAY).append(Component.literal("\"Moço... me ajuda... eu tô com frio...\"").withStyle(ChatFormatting.ITALIC)));
     }
 
     private static boolean fogueiraPerto(ServerLevel n, ServerPlayer j) {

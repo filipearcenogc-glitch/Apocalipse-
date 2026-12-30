@@ -33,14 +33,14 @@ public final class MenuDeObras {
         List<Botao> b = new ArrayList<>();
         int gente = construtores(j).size();
         Obra atual = m.obraDe(r.id);
-        b.add(botao(Items.PAPER, 1, "Canteiro de " + r.nome, null, "Construtores aqui: " + gente, "Madeira: " + r.madeira, "Sucata: " + r.sucata, "Metal: " + r.metal,
+        b.add(botao("Canteiro de " + r.nome, null, "Construtores aqui: " + gente, "Madeira: " + r.madeira, "Sucata: " + r.sucata, "Metal: " + r.metal,
                 atual == null ? "Nenhuma obra em andamento" : "Fazendo: " + atual.nome() + ", " + 100L * atual.feito / Math.max(1, Canteiro.planta(atual).size()) + "%",
                 "Na fila: " + m.obras.stream().filter(o -> o.reino.equals(r.id)).count() + " de " + Canteiro.FILA));
-        b.add(botao(Items.CHEST, 1, "Entregar material", p -> {
+        b.add(botao("Entregar material", p -> {
             entregar(p, r);
             abrir(p, r);
         }, "Leva do seu bolso: troncos, tábuas, retalhos,", "blocos de sucata, chapas e ferro", "Tronco e barra de ferro valem 4"));
-        b.add(botao(Items.IRON_SHOVEL, Math.max(1, gente), "Pôr todos para trabalhar", p -> {
+        b.add(botao("Pôr todos para trabalhar", p -> {
             int n = 0;
             for (Sobrevivente s : aliados(p)) {
                 s.construtor = true;
@@ -52,33 +52,23 @@ public final class MenuDeObras {
         }, "Mais gente, obra mais rápida"));
         for (Projeto t : Projeto.values()) {
             if (t == Projeto.MURALHA) {
-                if (r.novo()) b.add(botao(Items.STONE_BRICK_WALL, 1, "Muralha", p -> tamanhoDaMuralha(p, r), t.descricao));
-            } else b.add(botao(icone(t), 1, t.nome, p -> nivel(p, r, t, 0), t.descricao, "Fica onde você está de pé"));
+                if (r.novo()) b.add(botao("Muralha", p -> tamanhoDaMuralha(p, r), t.descricao));
+            } else b.add(botao(t.nome, p -> nivel(p, r, t, 0), t.descricao, "Fica onde você está de pé"));
         }
-        if (atual != null) b.add(botao(Items.BARRIER, 1, "Cancelar obra atual", p -> {
+        if (atual != null) b.add(botao("Cancelar obra atual", p -> {
             m.obras.remove(atual);
             abrir(p, r);
         }, "O que já foi feito fica de pé"));
-        MenuDeBotoes.abrir(j, "Obras", b);
-    }
-
-    private static Item icone(Projeto t) {
-        return switch (t) {
-            case TORRE -> Items.LADDER;
-            case CASA -> Items.OAK_DOOR;
-            case HORTA -> Items.WHEAT;
-            case PRISAO -> Items.IRON_BARS;
-            default -> Items.TARGET;
-        };
+        MenuDeBotoes.abrir(j, "Obras", "O que vamos levantar?", b);
     }
 
     private static void tamanhoDaMuralha(ServerPlayer j, Reino r) {
         List<Botao> b = new ArrayList<>();
         for (int i = 0; i < 3; i++) {
             int t = TAMANHOS[i];
-            b.add(botao(Items.STONE_BRICK_WALL, i + 1, "Muralha " + NOMES[i], p -> nivel(p, r, Projeto.MURALHA, t), (2 * t + 1) + " x " + (2 * t + 1) + " blocos em volta do trono"));
+            b.add(botao("Muralha " + NOMES[i], p -> nivel(p, r, Projeto.MURALHA, t), (2 * t + 1) + " x " + (2 * t + 1) + " blocos em volta do trono"));
         }
-        MenuDeBotoes.abrir(j, "Tamanho", b);
+        MenuDeBotoes.abrir(j, "Muralha", "De que tamanho?", b);
     }
 
     private static void nivel(ServerPlayer j, Reino r, Projeto t, int tamanho) {
@@ -88,10 +78,10 @@ public final class MenuDeObras {
             Obra o = t == Projeto.MURALHA ? new Obra(r.id, t, i, tamanho, r.x, r.y, r.z)
                     : new Obra(r.id, t, i, 0, j.getBlockX(), j.getBlockY() - 1, j.getBlockZ());
             int blocos = (int) Planta.desenhar(o).stream().filter(q -> !q.abrir()).count();
-            b.add(botao(i == 0 && o.material() == Material.MADEIRA ? Items.SPRUCE_LOG : o.material() == Material.SUCATA ? AquiAindaCresce.SUCATA.get() : AquiAindaCresce.CHAPA.get(), 1, o.nome(),
+            b.add(botao(o.nome(),
                     p -> encomendar(p, r, o), "Até " + (blocos + 3) / 4 + " de " + o.material().nome, "Cerca de " + Math.max(1, blocos * 24 / 20 / 60 / gente) + " min com " + gente + " trabalhando"));
         }
-        MenuDeBotoes.abrir(j, t.nome, b);
+        MenuDeBotoes.abrir(j, t.nome, "Com que material?", b);
     }
 
     private static void encomendar(ServerPlayer j, Reino r, Obra o) {

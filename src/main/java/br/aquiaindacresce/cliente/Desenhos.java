@@ -38,6 +38,7 @@ public final class Desenhos {
         bus.addListener(Desenhos::modelos);
         bus.addListener(Desenhos::desenhistas);
         bus.addListener(Desenhos::maos);
+        Teclas.ligar(bus);
     }
 
     /** O jogador aponta a arma de fogo para onde olha; correndo, ele a leva abaixada. */
@@ -64,6 +65,7 @@ public final class Desenhos {
     private static void desenhistas(EntityRenderersEvent.RegisterRenderers e) {
         e.registerEntityRenderer(Gentes.SOBREVIVENTE.get(), Gente::new);
         e.registerEntityRenderer(Gentes.INFECTADO.get(), Doente::new);
+        e.registerEntityRenderer(Gentes.ARREMESSO.get(), net.minecraft.client.renderer.entity.ThrownItemRenderer::new);
         e.registerEntityRenderer(Gentes.CAO.get(), c -> new Animal(c, CAO, "cao_radioativo", 0.4F));
         e.registerEntityRenderer(Gentes.JAVALI.get(), c -> new Animal(c, JAVALI, "javali_mutante", 0.8F));
     }

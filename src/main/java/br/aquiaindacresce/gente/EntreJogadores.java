@@ -74,15 +74,15 @@ public final class EntreJogadores {
         Fama f = m.fama(o.getStringUUID());
         Cativeiro c = CATIVOS.get(o.getUUID());
         List<Botao> b = new ArrayList<>();
-        b.add(botao(Items.PLAYER_HEAD, 1, nome(o), null, f.titulo(), dele == null ? "Sem reino" : "Manda em " + dele.nome, rel == 1 ? "Aliado" : rel == -1 ? "Em guerra" : "Nem aliado nem inimigo"));
+        b.add(botao(nome(o), null, f.titulo(), dele == null ? "Sem reino" : "Manda em " + dele.nome, rel == 1 ? "Aliado" : rel == -1 ? "Em guerra" : "Nem aliado nem inimigo"));
         if (c != null && c.carcereiro.equals(j.getUUID())) {
-            b.add(botao(Armas.FICHA.get(), 20, "Exigir 20 fichas de resgate", p -> {
+            b.add(botao("Exigir 20 fichas de resgate", p -> {
                 COBRANCAS.put(p.getUUID(), o.getUUID());
                 dizer(o, nome(p) + " quer 20 fichas pela sua liberdade. Clique nele para pagar.", ChatFormatting.YELLOW);
             }));
-            b.add(botao(Items.OAK_DOOR, 1, "Soltar", p -> soltar(o, nome(p) + " soltou você")));
+            b.add(botao("Soltar", p -> soltar(o, nome(p) + " soltou você")));
         }
-        if (j.getUUID().equals(COBRANCAS.get(o.getUUID()))) b.add(botao(Armas.FICHA.get(), 20, "Pagar 20 fichas", p -> {
+        if (j.getUUID().equals(COBRANCAS.get(o.getUUID()))) b.add(botao("Pagar 20 fichas", p -> {
             if (!Bolso.tirar(p, Armas.FICHA.get(), 20)) {
                 dizer(p, "Você não tem 20 fichas", ChatFormatting.RED);
                 return;
@@ -93,13 +93,13 @@ public final class EntreJogadores {
             Cativeiro meu = CATIVOS.get(p.getUUID());
             if (meu != null && meu.carcereiro.equals(o.getUUID())) soltar(p, "Você comprou sua liberdade");
         }));
-        else if (c == null) b.add(botao(Armas.FICHA.get(), 20, "Exigir tributo", p -> {
+        else if (c == null) b.add(botao("Exigir tributo", p -> {
             COBRANCAS.put(p.getUUID(), o.getUUID());
             dizer(o, nome(p) + " exige 20 fichas. Clique nele para pagar, ou aguente.", ChatFormatting.YELLOW);
         }, "Ele decide se paga ou se briga"));
-        if (rel != 1) b.add(botao(Items.WHITE_BANNER, 1, j.getUUID().equals(PROPOSTAS.get(o.getUUID())) ? "Aceitar aliança" : "Propor aliança", p -> aliar(p, o, m, eu, ele),
+        if (rel != 1) b.add(botao(j.getUUID().equals(PROPOSTAS.get(o.getUUID())) ? "Aceitar aliança" : "Propor aliança", p -> aliar(p, o, m, eu, ele),
                 m.seTrairam(eu, ele) ? "Vocês já se traíram. Não tem volta" : "Os soldados de vocês param de se atacar"));
-        if (dele != null && m.reinoDe(j.getStringUUID()) == null) b.add(botao(Items.LEATHER_HELMET, 1, "Jurar servir", p -> {
+        if (dele != null && m.reinoDe(j.getStringUUID()) == null) b.add(botao("Jurar servir", p -> {
             if (m.seTrairam(dele.id, eu)) {
                 dizer(p, "Traidor não serve ninguém", ChatFormatting.RED);
                 return;
@@ -107,7 +107,7 @@ public final class EntreJogadores {
             m.servos.put(p.getStringUUID(), dele.id);
             Poder.anunciar(p.server, nome(p) + " agora serve " + dele.nome);
         }, "Entra e sai livre, e recebe por dia"));
-        if (rel != -1) b.add(botao(Items.TNT, 1, rel == 1 ? "Trair" : "Declarar guerra", p -> {
+        if (rel != -1) b.add(botao(rel == 1 ? "Trair" : "Declarar guerra", p -> {
             boolean traiu = m.guerrear(eu, ele);
             Reino meu = m.reinoDe(p.getStringUUID());
             if (meu != null && dele != null) m.guerrear(meu.id, dele.id);
@@ -119,7 +119,7 @@ public final class EntreJogadores {
             m.fama(p.getStringUUID()).mudar(3, traiu ? 10 : 0);
             Poder.anunciar(p.server, nome(p) + (traiu ? " traiu " : " declarou guerra a ") + nome(o));
         }, rel == 1 ? "Nunca mais haverá aliança" : "Aliados e soldados vão atirar"));
-        MenuDeBotoes.abrir(j, nome(o), b);
+        MenuDeBotoes.abrir(j, o, nome(o), rel == 1 ? "Vocês estão do mesmo lado. Por enquanto." : rel == -1 ? "Vocês estão em guerra." : "Um sobrevivente como você. Confiar ou não é problema seu.", b);
     }
 
     private static void aliar(ServerPlayer j, ServerPlayer o, Mundo m, String eu, String ele) {

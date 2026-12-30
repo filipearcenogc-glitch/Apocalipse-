@@ -55,6 +55,7 @@ public final class Infectado extends Monster {
     protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
         goalSelector.addGoal(2, new MeleeAttackGoal(this, 1, false));
+        goalSelector.addGoal(5, new net.minecraft.world.entity.ai.goal.MoveTowardsRestrictionGoal(this, 0.9));
         goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 0.8));
         goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 8));
         goalSelector.addGoal(8, new RandomLookAroundGoal(this));
@@ -77,6 +78,16 @@ public final class Infectado extends Monster {
         n.sendParticles(ParticleTypes.SNEEZE, getX(), getY() + 1, getZ(), 90, 1.8, 1, 1.8, 0.05);
         n.playSound(null, blockPosition(), SoundEvents.SLIME_SQUISH, getSoundSource(), 1.4F, 0.5F);
         for (ServerPlayer j : n.getEntitiesOfClass(ServerPlayer.class, getBoundingBox().inflate(4))) if (!j.isCreative()) Corpo.de(j).irradiar(12);
+    }
+
+    @Override
+    public boolean removeWhenFarAway(double d) {
+        return Populacao.vaga(this).isEmpty();
+    }
+
+    @Override
+    public boolean shouldBeSaved() {
+        return super.shouldBeSaved() && Populacao.vaga(this).isEmpty();
     }
 
     @Override

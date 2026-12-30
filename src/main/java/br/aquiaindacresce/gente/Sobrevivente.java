@@ -57,7 +57,7 @@ public final class Sobrevivente extends PathfinderMob {
     /** Sorteio de rosto e acessórios: a mesma pessoa é sempre igual. */
     private static final EntityDataAccessor<Integer> JEITO = SynchedEntityData.defineId(Sobrevivente.class, EntityDataSerializers.INT);
     /** Um grupo de aparência por reino, mais andarilho, bandido e aliado; depois os cinco reis. */
-    public static final int PELES = 13, PELE_DE_REI = 8;
+    public static final int PELES = 16, PELE_DE_REI = 8;
 
     public Papel papel = Papel.ANDARILHO;
     public String reino = "";
@@ -85,37 +85,50 @@ public final class Sobrevivente extends PathfinderMob {
         reino = r;
         traidor = rendido = ofendido = false;
         var a = getRandom();
-        int grupo = switch (r) { case "A" -> 0; case "B" -> 1; case "C" -> 2; case "D" -> 3; case "N" -> 4; default -> p.bandido() ? 6 : p == Papel.ANDARILHO ? 5 : 7; };
+        int grupo = switch (r) { case "A" -> 0; case "B" -> 1; case "C" -> 2; case "D" -> 3; case "N" -> 4; default -> p.bandido() ? 6 : p == Papel.ANDARILHO || p == Papel.PERDIDO || p == Papel.REFEM || p == Papel.LIDER ? 5 : p == Papel.MEDICO ? PELE_DE_REI + 5 : p == Papel.CACADOR ? PELE_DE_REI + 6 : p == Papel.DESERTOR ? PELE_DE_REI + 7 : 7; };
         entityData.set(PELE, p == Papel.REI ? PELE_DE_REI + Math.min(grupo, 4) : grupo);
         entityData.set(JEITO, a.nextInt(1 << 20));
         lealdade.medo = 20 + a.nextInt(25);
         lealdade.ambicao = 10 + a.nextInt(55);
         lealdade.fome = 0;
         Item arma = switch (p) {
-            case REI -> Armas.FUZIL.get();
-            case COMERCIANTE -> null;
-            case ANDARILHO -> a.nextInt(3) == 0 ? Armas.FACA.get() : null;
-            case SAQUEADOR -> a.nextInt(4) == 0 ? Armas.PISTOLA.get() : a.nextBoolean() ? Armas.TACO.get() : Armas.FACA.get();
-            case COLETOR -> a.nextInt(3) == 0 ? Armas.ESPINGARDA.get() : Armas.FACAO.get();
+            case REI -> Armas.doRei(r);
+            case COMERCIANTE, MEDICO, REFEM, PERDIDO -> null;
+            case ANDARILHO -> um(a, null, null, Armas.FACA.get(), Armas.PE_DE_CABRA.get());
+            case SAQUEADOR -> um(a, Armas.PISTOLA.get(), Armas.TACO.get(), Armas.FACA.get(), Armas.MACHADO.get(), Armas.PE_DE_CABRA.get(), Armas.LANCA.get(), Armas.REVOLVER.get());
+            case COLETOR -> um(a, Armas.ESPINGARDA.get(), Armas.FACAO.get(), Armas.FACAO.get(), Armas.SERRADA.get());
+            case CHEFE -> um(a, Armas.PESADONA.get(), Armas.SERRADA.get(), Armas.MOTOSSERRA.get(), Armas.MARRETA.get());
+            case LIDER -> Armas.REVOLVER.get();
+            case ARMEIRO -> Armas.MARRETA.get();
+            case CACADOR -> um(a, Armas.BESTA.get(), Armas.CARABINA.get(), Armas.LANCA.get());
+            case VIGIA -> um(a, Armas.ESPINGARDA.get(), Armas.CARABINA.get(), Armas.PISTOLA.get());
+            case DESERTOR -> um(a, Armas.FUZIL.get(), Armas.CARABINA.get());
+            // Cada reino luta do seu jeito.
             default -> switch (r) {
-                case "A" -> a.nextBoolean() ? Armas.PISTOLA.get() : Armas.TACO.get();
-                case "B" -> a.nextBoolean() ? Armas.PRECISAO.get() : Armas.FACA.get();
-                case "C" -> a.nextBoolean() ? Armas.ESPINGARDA.get() : Armas.FACAO.get();
-                case "D" -> a.nextBoolean() ? Armas.METRALHADORA.get() : Armas.FUZIL.get();
-                default -> a.nextBoolean() ? Armas.ESPINGARDA.get() : Armas.FACAO.get();
+                case "A" -> um(a, Armas.PISTOLA.get(), Armas.REVOLVER.get(), Armas.PE_DE_CABRA.get());
+                case "B" -> um(a, Armas.BESTA.get(), Armas.BESTA.get(), Armas.LANCA.get(), Armas.PRECISAO.get());
+                case "C" -> um(a, Armas.SERRADA.get(), Armas.PREGADOR.get(), Armas.MARRETA.get(), Armas.MACHADO.get());
+                case "D" -> um(a, Armas.METRALHADORA.get(), Armas.FUZIL.get(), Armas.CARABINA.get());
+                default -> um(a, Armas.FACAO.get(), Armas.MOTOSSERRA.get(), Armas.ESPINGARDA.get());
             };
         };
         setItemSlot(EquipmentSlot.MAINHAND, arma == null ? ItemStack.EMPTY : new ItemStack(arma));
-        setDropChance(EquipmentSlot.MAINHAND, 0.05F);
-        double vida = switch (p) { case REI -> 90; case COLETOR -> 30; default -> 24; };
+        // A arma do rei sempre fica para quem o derrubou.
+        setDropChance(EquipmentSlot.MAINHAND, p == Papel.REI && r.length() == 1 ? 2 : p == Papel.CHEFE ? 0.3F : 0.05F);
+        double vida = switch (p) { case REI -> 90; case CHEFE -> 60; case COLETOR, LIDER, DESERTOR -> 30; default -> 24; };
         vidaBase = vida;
         // A coroa e a couraça do rei fazem parte do corpo dele: protegem como antes, mas aparecem no estilo da ilha.
         getAttribute(Attributes.ARMOR).setBaseValue(p == Papel.REI ? 8 : 0);
         vestirCorpo(p == Papel.REI ? switch (r) { case "B" -> Fisico.NORMAL; case "D" -> Fisico.BRACO_DE_METAL; default -> Fisico.BRUTAMONTES; }
+                : p == Papel.CHEFE ? Fisico.BRUTAMONTES
                 : Fisico.sortear(a.nextInt(1000)));
         setHealth(getMaxHealth());
         setCustomName(Component.literal(p == Papel.REI && mundo().reinos.containsKey(r) ? mundo().reinos.get(r).rei
                 : Mundo.nomeNovo(new Random(a.nextLong())) + (p.bandido() ? "" : ", " + p.nome.toLowerCase())));
+    }
+
+    private static Item um(net.minecraft.util.RandomSource a, Item... l) {
+        return l[a.nextInt(l.length)];
     }
 
     /** Vida do papel, antes do corpo e do treino. */
@@ -124,7 +137,7 @@ public final class Sobrevivente extends PathfinderMob {
     private void vestirCorpo(Fisico f) {
         entityData.set(FISICO, f.ordinal());
         // O rei já tem a vida dele: o corpo grande é só presença.
-        double vida = pele() >= PELE_DE_REI ? vidaBase : vidaBase * f.vida;
+        double vida = papel == Papel.REI ? vidaBase : vidaBase * f.vida;
         getAttribute(Attributes.MAX_HEALTH).setBaseValue(Math.round(vida) + treino * 2);
         getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(2 + f.dano + treino * 0.4);
         getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(f.passo);
@@ -140,6 +153,17 @@ public final class Sobrevivente extends PathfinderMob {
         return entityData.get(JEITO);
     }
 
+    /** Reino "L12" é o acampamento do lugar 12. */
+    public boolean doAcampamento() {
+        return reino.startsWith("L");
+    }
+
+    /** O lugar onde esta pessoa mora, ou nulo. */
+    public br.aquiaindacresce.mundo.Lugares.Lugar lugar() {
+        String v = Populacao.vaga(this);
+        return v.startsWith("l:") ? br.aquiaindacresce.mundo.Lugares.TODOS.get(Integer.parseInt(v.split(":")[1])) : null;
+    }
+
     public Mundo mundo() {
         return Estado.de(getServer());
     }
@@ -153,6 +177,7 @@ public final class Sobrevivente extends PathfinderMob {
     }
 
     public void virarAliado(ServerPlayer j) {
+        Populacao.desocupar(this);
         papel = Papel.ALIADO;
         senhor = j.getUUID();
         reino = "";
@@ -169,6 +194,7 @@ public final class Sobrevivente extends PathfinderMob {
     }
 
     public void prender(ServerPlayer j) {
+        Populacao.desocupar(this);
         papel = Papel.PRISIONEIRO;
         senhor = j.getUUID();
         rendido = false;
@@ -182,6 +208,7 @@ public final class Sobrevivente extends PathfinderMob {
 
     /** Volta a ser um ninguém. */
     public void soltar(Papel p) {
+        Populacao.desocupar(this);
         papel = p;
         senhor = null;
         seguindo = construtor = false;
@@ -196,7 +223,7 @@ public final class Sobrevivente extends PathfinderMob {
     // ---------------------------------------------------------------- quem é inimigo
 
     public boolean podeLutar() {
-        return !rendido && papel != Papel.PRISIONEIRO && papel != Papel.COMERCIANTE;
+        return !rendido && !papel.pacato();
     }
 
     public boolean inimigo(LivingEntity e) {
@@ -209,9 +236,11 @@ public final class Sobrevivente extends PathfinderMob {
             if (traidor) return p.getUUID().equals(senhor);
             if (papel.bandido()) return m.fama(id).forca < 75;
             if (papel == Papel.ALIADO) return !p.getUUID().equals(senhor) && m.relacao(Mundo.chave(senhor.toString()), Mundo.chave(id)) == -1;
+            // Acampamento lembra de quem atirou nele.
+            if (doAcampamento()) return m.respeito(id, reino) <= -20;
             return papel.deReino() && m.hostil(reino, id);
         }
-        if (!(e instanceof Sobrevivente o) || o.papel == Papel.PRISIONEIRO || o.rendido) return false;
+        if (!(e instanceof Sobrevivente o) || o.papel == Papel.PRISIONEIRO || o.papel == Papel.REFEM || o.rendido) return false;
         if (papel.bandido() || o.papel.bandido()) return papel.bandido() != o.papel.bandido();
         if (papel == Papel.ALIADO) return o.papel == Papel.ALIADO ? !senhor.equals(o.senhor) && m.relacao(Mundo.chave(senhor.toString()), Mundo.chave(o.senhor.toString())) == -1
                 : o.papel.deReino() && m.hostil(o.reino, senhor.toString());
@@ -223,7 +252,7 @@ public final class Sobrevivente extends PathfinderMob {
     /** Gente do mesmo lado: não vira alvo e a bala não acerta. */
     public boolean companheiro(LivingEntity e) {
         if (e.getUUID().equals(senhor) && !traidor) return true;
-        return e instanceof Sobrevivente o && (papel.deReino() && o.papel.deReino() && o.reino.equals(reino)
+        return e instanceof Sobrevivente o && (papel.bandido() && o.papel.bandido() || doAcampamento() && reino.equals(o.reino) || papel.deReino() && o.papel.deReino() && o.reino.equals(reino)
                 || papel == Papel.ALIADO && !traidor && senhor != null && senhor.equals(o.senhor) && !o.traidor);
     }
 
@@ -302,7 +331,7 @@ public final class Sobrevivente extends PathfinderMob {
             espera = Math.max(14, a.f.intervalo() + 12) + s.getRandom().nextInt(14);
             s.lookAt(alvo, 60, 60);
             Reino r = s.mundo().reinos.get(s.reino);
-            float dano = (float) (0.45 * (r == null ? 1 : r.ideologia.dano) * (1 + s.treino * 0.06));
+            float dano = (float) ((s.papel == Papel.REI ? 0.7 : 0.45) * (r == null ? 1 : r.ideologia.dano) * (1 + s.treino * 0.06));
             Arma.disparar((ServerLevel) s.level(), s, a.f, dano, 3.2 - s.treino * 0.15);
         }
     }
@@ -458,6 +487,10 @@ public final class Sobrevivente extends PathfinderMob {
                 Poder.anunciar(getServer(), j.getGameProfile().getName() + " traiu " + m.reinos.get(reino).nome);
             } else m.mudarRespeito(id, reino, -25);
         }
+        if (doAcampamento() && !ofendido) {
+            ofendido = true;
+            m.mudarRespeito(id, reino, -25);
+        }
         // Quase morto e com medo, larga a arma.
         if (papel != Papel.REI && podeLutar() && !traidor && getHealth() < getMaxHealth() * 0.3F && m.pesoDoMedo(id) + getRandom().nextInt(60) > 45) {
             rendido = true;
@@ -485,6 +518,12 @@ public final class Sobrevivente extends PathfinderMob {
             spawnAtLocation(new ItemStack(Diversos.PEDACO_DE_MAPA.get()));
             spawnAtLocation(new ItemStack(Armas.PECA.get(), 3));
         } else if (a.nextInt(2) == 0) spawnAtLocation(new ItemStack(Armas.FICHA.get(), 1 + a.nextInt(4)));
+        if (papel == Papel.SOLDADO && a.nextInt(14) == 0) for (Itens.Conjunto c : Itens.CONJUNTOS) if (c.id().equals(switch (reino) { case "A" -> "alfandega"; case "B" -> "cacador"; case "C" -> "forja"; case "D" -> "militar"; case "N" -> "ossos"; default -> ""; }))
+            spawnAtLocation(new ItemStack(c.pecas().get(a.nextInt(4)).get()));
+        if (papel == Papel.CHEFE) {
+            spawnAtLocation(new ItemStack(Armas.FICHA.get(), 12 + a.nextInt(14)));
+            spawnAtLocation(new ItemStack(Armas.PECA.get(), 1 + a.nextInt(2)));
+        }
         // Munição é rara: só às vezes sobra alguma no corpo.
         if (getMainHandItem().getItem() instanceof Arma arma && a.nextInt(papel == Papel.REI ? 1 : 4) == 0)
             spawnAtLocation(new ItemStack(arma.municao.get(), 1 + a.nextInt(papel == Papel.REI ? 12 : 4)));
@@ -496,7 +535,7 @@ public final class Sobrevivente extends PathfinderMob {
         if (mao != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
         if (!(p instanceof ServerPlayer j)) return InteractionResult.SUCCESS;
         ItemStack item = j.getItemInHand(mao);
-        if (item.is(Diversos.ALGEMA.get()) && papel != Papel.REI && papel != Papel.PRISIONEIRO && papel != Papel.ALIADO) {
+        if (item.is(Diversos.ALGEMA.get()) && papel != Papel.REI && papel != Papel.PRISIONEIRO && papel != Papel.REFEM && papel != Papel.PERDIDO && papel != Papel.ALIADO) {
             if (rendido || getHealth() < getMaxHealth() * 0.35F) {
                 item.shrink(1);
                 prender(j);
@@ -520,7 +559,13 @@ public final class Sobrevivente extends PathfinderMob {
 
     @Override
     public boolean removeWhenFarAway(double d) {
-        return papel != Papel.ALIADO && papel != Papel.PRISIONEIRO;
+        return papel != Papel.ALIADO && papel != Papel.PRISIONEIRO && papel != Papel.PERDIDO && Populacao.vaga(this).isEmpty();
+    }
+
+    /** Quem tem lugar fixo não vai para o save: volta ao lugar dele quando alguém se aproxima. */
+    @Override
+    public boolean shouldBeSaved() {
+        return super.shouldBeSaved() && Populacao.vaga(this).isEmpty();
     }
 
     @Override

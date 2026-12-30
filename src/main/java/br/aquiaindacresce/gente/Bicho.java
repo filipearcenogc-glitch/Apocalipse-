@@ -44,6 +44,7 @@ public final class Bicho extends Monster {
         goalSelector.addGoal(0, new FloatGoal(this));
         goalSelector.addGoal(1, new LeapAtTargetGoal(this, 0.4F));
         goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.05, true));
+        goalSelector.addGoal(5, new net.minecraft.world.entity.ai.goal.MoveTowardsRestrictionGoal(this, 0.9));
         goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 0.8));
         goalSelector.addGoal(8, new RandomLookAroundGoal(this));
         targetSelector.addGoal(1, new HurtByTargetGoal(this).setAlertOthers());
@@ -56,6 +57,16 @@ public final class Bicho extends Monster {
         boolean ok = super.doHurtTarget(e);
         if (ok && e instanceof ServerPlayer j) Corpo.de(j).irradiar(3);
         return ok;
+    }
+
+    @Override
+    public boolean removeWhenFarAway(double d) {
+        return Populacao.vaga(this).isEmpty();
+    }
+
+    @Override
+    public boolean shouldBeSaved() {
+        return super.shouldBeSaved() && Populacao.vaga(this).isEmpty();
     }
 
     @Override

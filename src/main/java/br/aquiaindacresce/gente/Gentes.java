@@ -22,6 +22,9 @@ public final class Gentes {
     public static final DeferredHolder<EntityType<?>, EntityType<Bicho>> JAVALI = TIPOS.register("javali_mutante",
             () -> EntityType.Builder.<Bicho>of(Bicho::new, MobCategory.MONSTER).sized(1.2F, 1.4F).clientTrackingRange(8).build("javali_mutante"));
 
+    public static final DeferredHolder<EntityType<?>, EntityType<br.aquiaindacresce.armas.Arremesso>> ARREMESSO = TIPOS.register("arremesso",
+            () -> EntityType.Builder.<br.aquiaindacresce.armas.Arremesso>of(br.aquiaindacresce.armas.Arremesso::new, MobCategory.MISC).sized(0.25F, 0.25F).clientTrackingRange(4).updateInterval(10).build("arremesso"));
+
     public static void atributos(EntityAttributeCreationEvent e) {
         e.put(SOBREVIVENTE.get(), Sobrevivente.atributos().build());
         e.put(INFECTADO.get(), Infectado.atributos().build());

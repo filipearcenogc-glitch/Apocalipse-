@@ -8,8 +8,12 @@ import br.aquiaindacresce.geracao.GeradorDaIlha;
 import br.aquiaindacresce.geracao.BiomasDaIlha;
 import br.aquiaindacresce.gente.Diversos;
 import br.aquiaindacresce.gente.Gentes;
+import br.aquiaindacresce.gente.MenuDeBotoes;
 import br.aquiaindacresce.jogo.FogueiraMundialBlock;
 import br.aquiaindacresce.maquinas.Blocos;
+import br.aquiaindacresce.rede.AbrirConversa;
+import br.aquiaindacresce.rede.Escolha;
+import br.aquiaindacresce.rede.EstadoDoMapa;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -82,8 +86,14 @@ public final class AquiAindaCresce {
         bus.addListener(AquiAindaCresce::rede);
     }
 
+    /** Preenchido pelo cliente, para o servidor não conhecer telas. */
+    public static java.util.function.Consumer<AbrirConversa> mostrarConversa = c -> {};
+
     private static void rede(RegisterPayloadHandlersEvent e) {
-        e.registrar("1").playToClient(EstadoDoCorpo.TIPO, EstadoDoCorpo.CODEC, (dados, contexto) -> EstadoDoCorpo.atual = dados);
+        e.registrar("2").playToClient(EstadoDoCorpo.TIPO, EstadoDoCorpo.CODEC, (dados, contexto) -> EstadoDoCorpo.atual = dados)
+                .playToClient(EstadoDoMapa.TIPO, EstadoDoMapa.CODEC, (dados, contexto) -> EstadoDoMapa.atual = dados)
+                .playToClient(AbrirConversa.TIPO, AbrirConversa.CODEC, (dados, contexto) -> mostrarConversa.accept(dados))
+                .playToServer(Escolha.TIPO, Escolha.CODEC, (dados, contexto) -> MenuDeBotoes.escolheu((net.minecraft.server.level.ServerPlayer) contexto.player(), dados));
     }
 
     public static ResourceLocation id(String caminho) {

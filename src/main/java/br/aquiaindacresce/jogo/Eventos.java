@@ -98,7 +98,11 @@ public final class Eventos {
     @SubscribeEvent
     public static void saiu(PlayerEvent.PlayerLoggedOutEvent e) {
         ZONA_ATUAL.remove(e.getEntity().getUUID());
-        if (e.getEntity() instanceof ServerPlayer j) Fogueiras.esquecer(j);
+        if (e.getEntity() instanceof ServerPlayer j) {
+            Fogueiras.esquecer(j);
+            Mapas.esquecer(j);
+            br.aquiaindacresce.gente.MenuDeBotoes.esquecer(j);
+        }
     }
 
     @SubscribeEvent

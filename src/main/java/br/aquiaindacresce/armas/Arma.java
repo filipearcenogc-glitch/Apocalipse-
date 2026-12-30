@@ -12,11 +12,14 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -33,7 +36,27 @@ import net.minecraft.world.phys.Vec3;
 public final class Arma extends Item {
     public static final ResourceKey<DamageType> BALA = ResourceKey.create(Registries.DAMAGE_TYPE, AquiAindaCresce.id("bala"));
 
-    public record Ficha(float dano, int alcance, int intervalo, int pente, int recarga, int projeteis, double espalha, float coice, float tom) {}
+    /** O que o tiro faz além de ferir. OURO, FOGO, IMA, TOXICO e CACA são as marcas dos cinco reis. */
+    public enum Efeito {
+        BALA(""), PREGO("Barulho baixo"), FLECHA("Silenciosa: não chama ninguém"), OURO("Quem morre por ela paga em fichas"), CACA("Silenciosa. Prende a presa no lugar"),
+        FOGO("Jato de fogo em todos à frente"), IMA("Atravessa corpos e derruba"), TOXICO("Envenena e irradia");
+
+        final String texto;
+
+        Efeito(String texto) {
+            this.texto = texto;
+        }
+
+        boolean silencioso() {
+            return this == FLECHA || this == CACA;
+        }
+    }
+
+    public record Ficha(float dano, int alcance, int intervalo, int pente, int recarga, int projeteis, double espalha, float coice, float tom, Efeito efeito) {
+        public Ficha(float dano, int alcance, int intervalo, int pente, int recarga, int projeteis, double espalha, float coice, float tom) {
+            this(dano, alcance, intervalo, pente, recarga, projeteis, espalha, coice, tom, Efeito.BALA);
+        }
+    }
 
     public final Ficha f;
     public final Supplier<Item> municao;
@@ -90,39 +113,76 @@ public final class Arma extends Item {
         for (int i = 0; i < f.projeteis; i++) {
             double e = f.espalha * imprecisao;
             Vec3 dir = quem.getLookAngle().add(quem.getRandom().nextGaussian() * e, quem.getRandom().nextGaussian() * e, quem.getRandom().nextGaussian() * e).normalize();
-            tiro(nivel, quem, olho, dir, f.alcance, f.dano * multiplicador);
+            tiro(nivel, quem, olho, dir, f.alcance, f.dano * multiplicador, f.efeito);
         }
-        nivel.playSound(null, quem.getX(), quem.getY(), quem.getZ(), SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, SoundSource.PLAYERS, 2.2F, f.tom);
+        SoundEvent som = switch (f.efeito) {
+            case FLECHA, CACA -> SoundEvents.CROSSBOW_SHOOT;
+            case PREGO -> SoundEvents.PISTON_EXTEND;
+            case FOGO -> SoundEvents.FIRECHARGE_USE;
+            case IMA -> SoundEvents.WARDEN_SONIC_BOOM;
+            case TOXICO -> SoundEvents.LLAMA_SPIT;
+            default -> SoundEvents.FIREWORK_ROCKET_LARGE_BLAST;
+        };
+        nivel.playSound(null, quem.getX(), quem.getY(), quem.getZ(), som, SoundSource.PLAYERS, f.efeito == Efeito.BALA || f.efeito == Efeito.OURO ? 2.2F : 0.9F, f.tom);
+        if (f.efeito.silencioso()) return;
         // Barulho chama quem não devia.
-        for (Infectado z : nivel.getEntitiesOfClass(Infectado.class, quem.getBoundingBox().inflate(38, 16, 38))) if (z.getTarget() == null) z.setTarget(quem);
+        int longe = f.efeito == Efeito.PREGO || f.efeito == Efeito.TOXICO || f.efeito == Efeito.FOGO ? 14 : 38;
+        for (Infectado z : nivel.getEntitiesOfClass(Infectado.class, quem.getBoundingBox().inflate(longe, 16, longe))) if (z.getTarget() == null) z.setTarget(quem);
     }
 
-    /** Traça o tiro até o primeiro corpo ou parede. */
     public static void tiro(ServerLevel nivel, Entity quem, Vec3 de, Vec3 dir, double alcance, float dano) {
-        Vec3 ate = de.add(dir.scale(alcance));
-        HitResult parede = nivel.clip(new ClipContext(de, ate, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, quem));
-        if (parede.getType() != HitResult.Type.MISS) ate = parede.getLocation();
-        LivingEntity alvo = null;
-        double perto = de.distanceToSqr(ate);
-        for (LivingEntity e : nivel.getEntitiesOfClass(LivingEntity.class, new AABB(de, ate).inflate(1), x -> x != quem && x.isAlive() && !x.isSpectator() && x != quem.getVehicle()
-                && !(quem instanceof Sobrevivente s && s.companheiro(x)))) {
-            var toque = e.getBoundingBox().inflate(0.15).clip(de, ate);
-            if (toque.isEmpty()) continue;
-            double d = de.distanceToSqr(toque.get());
-            if (d < perto) {
-                perto = d;
-                alvo = e;
-                ate = toque.get();
-            }
-        }
-        if (alvo != null) {
-            boolean cabeca = ate.y > alvo.getY() + alvo.getBbHeight() * 0.8;
+        tiro(nivel, quem, de, dir, alcance, dano, Efeito.BALA);
+    }
+
+    /** Traça o tiro até o primeiro corpo ou parede. O do ímã passa pelos corpos. */
+    public static void tiro(ServerLevel nivel, Entity quem, Vec3 de, Vec3 dir, double alcance, float dano, Efeito efeito) {
+        Vec3 fim = de.add(dir.scale(alcance));
+        HitResult parede = nivel.clip(new ClipContext(de, fim, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, quem));
+        if (parede.getType() != HitResult.Type.MISS) fim = parede.getLocation();
+        Vec3 ate = fim;
+        List<LivingEntity> alvos = nivel.getEntitiesOfClass(LivingEntity.class, new AABB(de, fim).inflate(1), x -> x != quem && x.isAlive() && !x.isSpectator() && x != quem.getVehicle()
+                && !(quem instanceof Sobrevivente s && s.companheiro(x)) && x.getBoundingBox().inflate(0.15).clip(de, ate).isPresent());
+        alvos.sort(java.util.Comparator.comparingDouble(x -> x.getBoundingBox().inflate(0.15).clip(de, ate).get().distanceToSqr(de)));
+        int quantos = efeito == Efeito.IMA ? 5 : efeito == Efeito.FOGO ? 3 : 1;
+        for (LivingEntity alvo : alvos.subList(0, Math.min(quantos, alvos.size()))) {
+            Vec3 toque = alvo.getBoundingBox().inflate(0.15).clip(de, ate).get();
+            if (quantos == 1) fim = toque;
+            boolean cabeca = efeito != Efeito.FOGO && toque.y > alvo.getY() + alvo.getBbHeight() * 0.8;
             alvo.invulnerableTime = 0;
             alvo.hurt(nivel.damageSources().source(BALA, quem), cabeca ? dano * 1.6F : dano);
-            nivel.sendParticles(ParticleTypes.DAMAGE_INDICATOR, ate.x, ate.y, ate.z, 2, 0.1, 0.1, 0.1, 0.1);
-        } else nivel.sendParticles(ParticleTypes.SMOKE, ate.x, ate.y, ate.z, 3, 0.05, 0.05, 0.05, 0.01);
+            nivel.sendParticles(ParticleTypes.DAMAGE_INDICATOR, toque.x, toque.y, toque.z, 2, 0.1, 0.1, 0.1, 0.1);
+            acertou(nivel, quem, alvo, dir, efeito);
+        }
+        if (alvos.isEmpty()) nivel.sendParticles(ParticleTypes.SMOKE, fim.x, fim.y, fim.z, 3, 0.05, 0.05, 0.05, 0.01);
         Vec3 boca = de.add(dir.scale(1.1));
-        nivel.sendParticles(ParticleTypes.SMALL_FLAME, boca.x, boca.y - 0.15, boca.z, 2, 0.02, 0.02, 0.02, 0.01);
+        switch (efeito) {
+            case FLECHA, CACA, PREGO -> rastro(nivel, ParticleTypes.CRIT, boca, dir, Math.min(12, fim.distanceTo(de)), 1.5, 0);
+            case FOGO -> rastro(nivel, ParticleTypes.FLAME, boca, dir, fim.distanceTo(de), 0.6, 0.12);
+            case IMA -> rastro(nivel, ParticleTypes.ELECTRIC_SPARK, boca, dir, fim.distanceTo(de), 0.8, 0.02);
+            case TOXICO -> rastro(nivel, ParticleTypes.SNEEZE, boca, dir, fim.distanceTo(de), 1.2, 0.05);
+            default -> nivel.sendParticles(ParticleTypes.SMALL_FLAME, boca.x, boca.y - 0.15, boca.z, 2, 0.02, 0.02, 0.02, 0.01);
+        }
+    }
+
+    private static void rastro(ServerLevel n, net.minecraft.core.particles.ParticleOptions p, Vec3 de, Vec3 dir, double ate, double passo, double espalha) {
+        for (double d = 0; d < ate; d += passo) n.sendParticles(p, de.x + dir.x * d, de.y - 0.15 + dir.y * d, de.z + dir.z * d, 1, espalha * d * 0.3, espalha * d * 0.3, espalha * d * 0.3, 0);
+    }
+
+    private static void acertou(ServerLevel n, Entity quem, LivingEntity alvo, Vec3 dir, Efeito efeito) {
+        switch (efeito) {
+            case OURO -> {
+                if (!alvo.isAlive()) alvo.spawnAtLocation(new ItemStack(Armas.FICHA.get(), 1 + n.getRandom().nextInt(4)));
+            }
+            case CACA -> alvo.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 80, 5));
+            case FOGO -> alvo.igniteForSeconds(5);
+            case IMA -> alvo.push(dir.x * 1.1, 0.35, dir.z * 1.1);
+            case TOXICO -> {
+                alvo.addEffect(new MobEffectInstance(MobEffects.POISON, 140, 1));
+                alvo.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 140, 0));
+                if (alvo instanceof ServerPlayer j && !j.isCreative()) br.aquiaindacresce.corpo.Corpo.de(j).irradiar(5);
+            }
+            default -> { }
+        }
     }
 
     @Override
@@ -148,6 +208,7 @@ public final class Arma extends Item {
     @Override
     public void appendHoverText(ItemStack a, TooltipContext c, List<Component> l, TooltipFlag t) {
         l.add(Component.literal("Dano " + (f.projeteis > 1 ? f.projeteis + " x " : "") + f.dano + " | Alcance " + f.alcance).withStyle(ChatFormatting.GRAY));
+        if (!f.efeito.texto.isEmpty()) l.add(Component.literal(f.efeito.texto).withStyle(ChatFormatting.GOLD));
         l.add(Component.literal("Pente " + balas(a) + "/" + f.pente + " | Usa ").append(municao.get().getDescription()).withStyle(ChatFormatting.GRAY));
     }
 }
