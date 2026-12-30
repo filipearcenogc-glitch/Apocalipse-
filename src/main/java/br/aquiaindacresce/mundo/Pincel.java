@@ -21,6 +21,10 @@ final class Pincel {
         return new Pincel(p, x(dx, dz), y0 + dy, z(dx, dz), giro + maisGiro, Ruido.hash(x(dx, dz), z(dx, dz), sal));
     }
 
+    int y0() {
+        return y0;
+    }
+
     int x(int dx, int dz) {
         return cx + switch (giro) { case 0 -> dx; case 1 -> -dz; case 2 -> -dx; default -> dz; };
     }

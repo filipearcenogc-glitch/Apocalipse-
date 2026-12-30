@@ -23,7 +23,7 @@ public final class Lugares {
         BUNKER("Bunker", 14, Fumaca.NENHUMA), AVIAO("Avião caído", 28, Fumaca.PRETA), HELICOPTERO("Helicóptero abatido", 11, Fumaca.PRETA),
         BATALHA("Campo de batalha", 30, Fumaca.PRETA), COMBOIO("Comboio emboscado", 20, Fumaca.PRETA), PARQUE("Parquinho", 14, Fumaca.NENHUMA),
         CEMITERIO("Cemitério", 15, Fumaca.NENHUMA), TORRE("Torre de rádio", 9, Fumaca.NENHUMA), MERCADO("Supermercado saqueado", 19, Fumaca.NENHUMA),
-        MOTEL("Motel", 20, Fumaca.NENHUMA), TREM("Trem descarrilado", 26, Fumaca.NENHUMA);
+        MOTEL("Motel", 20, Fumaca.NENHUMA), TREM("Trem descarrilado", 26, Fumaca.NENHUMA), NAVIO("Navio tombado", 28, Fumaca.NENHUMA);
 
         public final String nome;
         public final int raio;
@@ -69,6 +69,9 @@ public final class Lugares {
     private static final String[] LOCAIS = {"São Benedito", "Boa Esperança", "Água Branca", "Monte Alegre", "Santa Rita", "Pedra Funda", "Vale Verde", "Bom Jesus", "Três Marias", "Ipê", "Nova Aurora", "Campo Largo",
         "Serra Negra", "Areia Fina", "Ribeirão", "Alvorada"};
 
+    private static final String[] NAVIOS = {"Cargueiro Santa Bárbara", "Navio Estrela do Sul", "Cargueiro Boa Viagem", "Navio Almirante Rocha", "Cargueiro Netuno", "Navio Dona Aurora", "Cargueiro Mar Calmo",
+        "Navio Tamandaré", "Cargueiro Última Maré", "Navio Iemanjá"};
+
     static {
         int[] usados = new int[Tipo.values().length];
         for (int gz = Math.floorDiv(-2350, PASSO); gz <= Math.floorDiv(2300, PASSO); gz++)
@@ -87,6 +90,30 @@ public final class Lugares {
                     break;
                 }
             }
+    }
+
+    /** Navios vão onde a costa passa, longe uns dos outros, com a frente para a terra. */
+    static {
+        int n = 0;
+        int[][] d = {{0, 1}, {-1, 0}, {0, -1}, {1, 0}};
+        for (int z = -2500; z <= 2500; z += 22) for (int x = -3200; x <= 3200; x += 22) {
+            double c = Ilha.costa(x, z);
+            if (c < -2 || c > 7 || Ilha.distEstrada(x, z) < 45 || Math.hypot(x - Ilha.INICIO_X, z - Ilha.INICIO_Z) < 60) continue;
+            int g = -1;
+            for (int i = 0; i < 4; i++) if (Ilha.costa(x + d[i][0] * 22, z + d[i][1] * 22) > c + 15 && Ilha.costa(x - d[i][0] * 22, z - d[i][1] * 22) < c - 15) g = i;
+            if (g < 0 || Math.abs(Ilha.costa(x + d[g][1] * 22, z + d[g][0] * 22) - c) > 11 || Math.abs(Ilha.costa(x - d[g][1] * 22, z - d[g][0] * 22) - c) > 11) continue;
+            boolean livre = Ilha.altura(x + d[g][0] * 18, z + d[g][1] * 18) < Ilha.NIVEL_MAR + 9;
+            for (Lugar l : TODOS) livre &= Math.hypot(x - l.x, z - l.z) > (l.tipo == Tipo.NAVIO ? 620 : 40 + l.tipo.raio);
+            for (Ilha.Sitio s : Ilha.SITIOS) livre &= Math.max(Math.abs(x - s.x()), Math.abs(z - s.z())) > s.raio() + 45;
+            for (Ilha.Fogueira f : Ilha.FOGUEIRAS) livre &= Math.hypot(x - f.x(), z - f.z()) > 50;
+            for (Ilha.Passagem p : Ilha.PASSAGENS) livre &= x < p.x0() - 45 || x > p.x1() + 45 || z < p.z0() - 45 || z > p.z1() + 45;
+            if (!livre) continue;
+            Zona zona = Ilha.zona(x + d[g][0] * 22, z + d[g][1] * 22);
+            Lugar l = new Lugar(TODOS.size(), Tipo.NAVIO, NAVIOS[n % NAVIOS.length] + (n >= NAVIOS.length ? " " + (n / NAVIOS.length + 1) : ""), zona, x, Ilha.NIVEL_MAR + 2, z, g);
+            n++;
+            TODOS.add(l);
+            CELULAS.computeIfAbsent(chave(Math.floorDiv(x, PASSO), Math.floorDiv(z, PASSO)), k -> new ArrayList<>()).add(l);
+        }
     }
 
     private static long chave(int gx, int gz) {
@@ -215,6 +242,7 @@ public final class Lugares {
                 case TORRE -> por(v, q, l.id % 2 == 0 ? "SAQUEADOR 3 6 5" : inf + " 3 6 5", inf + " -4 6 6");
                 case MERCADO -> por(v, q, inf + " 0 14 8", inf + " 0 0 8", inf + " -9 14 8", inf + " 8 14 8");
                 case MOTEL -> por(v, q, inf + " 0 6 8", inf + " 9 7 8", "SAQUEADOR -9 8 6", "SAQUEADOR -6 9 6");
+                case NAVIO -> por(v, q, inf + " 0 19 9", inf + " -14 18 9", inf + " 13 20 9", inf + " 6 23 9");
                 default -> por(v, q, inf + " 0 8 9", inf + " 12 9 9", inf + " -12 8 9");
             }
             return List.copyOf(v);
@@ -414,6 +442,7 @@ public final class Lugares {
             }
             case MERCADO -> mercado(q, g);
             case MOTEL -> motel(q, g, s);
+            case NAVIO -> Navios.desenhar(q, s);
             default -> trem(q, s);
         }
     }
