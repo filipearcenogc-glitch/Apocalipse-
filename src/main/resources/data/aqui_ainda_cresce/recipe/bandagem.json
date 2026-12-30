@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "TTT"
+  ],
+  "key": {
+    "T": {
+      "item": "aqui_ainda_cresce:trapo"
+    }
+  },
+  "result": {
+    "id": "aqui_ainda_cresce:bandagem",
+    "count": 1
+  }
+}

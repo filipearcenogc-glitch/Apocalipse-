@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cross",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "cross": "aqui_ainda_cresce:block/cerca_eletrica_ligada"
+  }
+}

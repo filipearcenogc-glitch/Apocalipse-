@@ -1,0 +1,142 @@
+package br.aquiaindacresce.obras;
+
+import static br.aquiaindacresce.gente.MenuDeBotoes.botao;
+
+import br.aquiaindacresce.AquiAindaCresce;
+import br.aquiaindacresce.gente.MenuDeBotoes;
+import br.aquiaindacresce.gente.MenuDeBotoes.Botao;
+import br.aquiaindacresce.gente.Papel;
+import br.aquiaindacresce.gente.Sobrevivente;
+import br.aquiaindacresce.mundo.Ilha;
+import br.aquiaindacresce.poder.Estado;
+import br.aquiaindacresce.poder.Mundo;
+import br.aquiaindacresce.poder.Reino;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+
+/** Encomendar, acompanhar e abastecer obras. Abre pela conversa com um aliado ou pelo trono. */
+public final class MenuDeObras {
+    private MenuDeObras() {}
+
+    private static final int[] TAMANHOS = {16, 26, 38};
+    private static final String[] NOMES = {"pequena", "média", "grande"};
+
+    public static void abrir(ServerPlayer j, Reino r) {
+        Mundo m = Estado.de(j.server);
+        List<Botao> b = new ArrayList<>();
+        int gente = construtores(j).size();
+        Obra atual = m.obraDe(r.id);
+        b.add(botao(Items.PAPER, 1, "Canteiro de " + r.nome, null, "Construtores aqui: " + gente, "Madeira: " + r.madeira, "Sucata: " + r.sucata, "Metal: " + r.metal,
+                atual == null ? "Nenhuma obra em andamento" : "Fazendo: " + atual.nome() + ", " + 100L * atual.feito / Math.max(1, Canteiro.planta(atual).size()) + "%",
+                "Na fila: " + m.obras.stream().filter(o -> o.reino.equals(r.id)).count() + " de " + Canteiro.FILA));
+        b.add(botao(Items.CHEST, 1, "Entregar material", p -> {
+            entregar(p, r);
+            abrir(p, r);
+        }, "Leva do seu bolso: troncos, tábuas, retalhos,", "blocos de sucata, chapas e ferro", "Tronco e barra de ferro valem 4"));
+        b.add(botao(Items.IRON_SHOVEL, Math.max(1, gente), "Pôr todos para trabalhar", p -> {
+            int n = 0;
+            for (Sobrevivente s : aliados(p)) {
+                s.construtor = true;
+                s.seguindo = false;
+                s.clearRestriction();
+                n++;
+            }
+            p.sendSystemMessage(Component.literal(n == 0 ? "Você não tem aliados por perto. Recrute andarilhos." : n + " aliados foram para a obra").withStyle(ChatFormatting.YELLOW));
+        }, "Mais gente, obra mais rápida"));
+        for (Projeto t : Projeto.values()) {
+            if (t == Projeto.MURALHA) {
+                if (r.novo()) b.add(botao(Items.STONE_BRICK_WALL, 1, "Muralha", p -> tamanhoDaMuralha(p, r), t.descricao));
+            } else b.add(botao(icone(t), 1, t.nome, p -> nivel(p, r, t, 0), t.descricao, "Fica onde você está de pé"));
+        }
+        if (atual != null) b.add(botao(Items.BARRIER, 1, "Cancelar obra atual", p -> {
+            m.obras.remove(atual);
+            abrir(p, r);
+        }, "O que já foi feito fica de pé"));
+        MenuDeBotoes.abrir(j, "Obras", b);
+    }
+
+    private static Item icone(Projeto t) {
+        return switch (t) {
+            case TORRE -> Items.LADDER;
+            case CASA -> Items.OAK_DOOR;
+            case HORTA -> Items.WHEAT;
+            case PRISAO -> Items.IRON_BARS;
+            default -> Items.TARGET;
+        };
+    }
+
+    private static void tamanhoDaMuralha(ServerPlayer j, Reino r) {
+        List<Botao> b = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            int t = TAMANHOS[i];
+            b.add(botao(Items.STONE_BRICK_WALL, i + 1, "Muralha " + NOMES[i], p -> nivel(p, r, Projeto.MURALHA, t), (2 * t + 1) + " x " + (2 * t + 1) + " blocos em volta do trono"));
+        }
+        MenuDeBotoes.abrir(j, "Tamanho", b);
+    }
+
+    private static void nivel(ServerPlayer j, Reino r, Projeto t, int tamanho) {
+        List<Botao> b = new ArrayList<>();
+        int gente = Math.max(1, construtores(j).size());
+        for (int i = 0; i < (t == Projeto.HORTA || t == Projeto.PRISAO ? 1 : 3); i++) {
+            Obra o = t == Projeto.MURALHA ? new Obra(r.id, t, i, tamanho, r.x, r.y, r.z)
+                    : new Obra(r.id, t, i, 0, j.getBlockX(), j.getBlockY() - 1, j.getBlockZ());
+            int blocos = (int) Planta.desenhar(o).stream().filter(q -> !q.abrir()).count();
+            b.add(botao(i == 0 && o.material() == Material.MADEIRA ? Items.SPRUCE_LOG : o.material() == Material.SUCATA ? AquiAindaCresce.SUCATA.get() : AquiAindaCresce.CHAPA.get(), 1, o.nome(),
+                    p -> encomendar(p, r, o), "Até " + (blocos + 3) / 4 + " de " + o.material().nome, "Cerca de " + Math.max(1, blocos * 24 / 20 / 60 / gente) + " min com " + gente + " trabalhando"));
+        }
+        MenuDeBotoes.abrir(j, t.nome, b);
+    }
+
+    private static void encomendar(ServerPlayer j, Reino r, Obra o) {
+        Mundo m = Estado.de(j.server);
+        String erro = null;
+        if (!r.dono.equals(j.getStringUUID())) erro = "Este reino não é mais seu";
+        else if (m.obras.stream().filter(x -> x.reino.equals(r.id)).count() >= Canteiro.FILA) erro = "A fila está cheia";
+        else if (o.projeto != Projeto.MURALHA && !r.contem(o.x, o.z)) erro = "Fora do seu reino";
+        else if (o.projeto != Projeto.MURALHA && Math.max(Math.abs(o.x - r.x), Math.abs(o.z - r.z)) < 8) erro = "Perto demais do trono";
+        else if (o.projeto != Projeto.MURALHA && Math.abs(o.y - Ilha.altura(o.x, o.z)) > 4) erro = "Escolha um lugar no chão";
+        else for (Obra x : m.obras) if (x.reino.equals(r.id) && x.projeto != Projeto.MURALHA && o.projeto != Projeto.MURALHA && Math.max(Math.abs(o.x - x.x), Math.abs(o.z - x.z)) < 13) erro = "Já tem obra marcada aqui";
+        if (erro != null) {
+            j.displayClientMessage(Component.literal(erro).withStyle(ChatFormatting.RED), true);
+            return;
+        }
+        m.obras.add(o);
+        j.sendSystemMessage(Component.literal(o.nome() + " na fila. " + (construtores(j).isEmpty() ? "Falta gente: fale com um aliado e mande construir." : "Mantenha o canteiro abastecido.")).withStyle(ChatFormatting.GREEN));
+    }
+
+    private static List<Sobrevivente> aliados(ServerPlayer j) {
+        return j.serverLevel().getEntitiesOfClass(Sobrevivente.class, j.getBoundingBox().inflate(70), s -> s.papel == Papel.ALIADO && !s.traidor && j.getUUID().equals(s.senhor));
+    }
+
+    private static List<Sobrevivente> construtores(ServerPlayer j) {
+        return aliados(j).stream().filter(s -> s.construtor).toList();
+    }
+
+    private static void entregar(ServerPlayer j, Reino r) {
+        int mad = 0, suc = 0, met = 0;
+        for (int i = 0; i < j.getInventory().getContainerSize(); i++) {
+            ItemStack s = j.getInventory().getItem(i);
+            int q = s.getCount();
+            if (s.isEmpty()) continue;
+            if (s.is(ItemTags.LOGS)) mad += q * 4;
+            else if (s.is(ItemTags.PLANKS)) mad += q;
+            else if (s.is(AquiAindaCresce.RETALHO.get())) suc += q;
+            else if (s.is(AquiAindaCresce.SUCATA.get().asItem())) suc += q * 4;
+            else if (s.is(Items.IRON_INGOT)) met += q * 4;
+            else if (s.is(AquiAindaCresce.CHAPA.get().asItem())) met += q * 2;
+            else continue;
+            s.shrink(q);
+        }
+        r.madeira += mad;
+        r.sucata += suc;
+        r.metal += met;
+        j.sendSystemMessage(Component.literal(mad + suc + met == 0 ? "Você não tem material" : "Entregue: " + mad + " de madeira, " + suc + " de sucata, " + met + " de metal").withStyle(ChatFormatting.YELLOW));
+    }
+}

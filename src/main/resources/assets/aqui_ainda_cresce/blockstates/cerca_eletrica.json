@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "aqui_ainda_cresce:block/cerca_eletrica"
+    },
+    "lit=true": {
+      "model": "aqui_ainda_cresce:block/cerca_eletrica_ligada"
+    }
+  }
+}

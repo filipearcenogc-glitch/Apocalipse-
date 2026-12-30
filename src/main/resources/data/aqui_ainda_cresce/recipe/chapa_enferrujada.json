@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": {
+      "item": "aqui_ainda_cresce:retalho_de_sucata"
+    }
+  },
+  "result": {
+    "id": "aqui_ainda_cresce:chapa_enferrujada",
+    "count": 4
+  }
+}

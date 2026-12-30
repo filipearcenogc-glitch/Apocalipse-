@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "CPC",
+    "IKI",
+    "CRC"
+  ],
+  "key": {
+    "C": {
+      "item": "aqui_ainda_cresce:chapa_enferrujada"
+    },
+    "P": {
+      "item": "aqui_ainda_cresce:peca_de_arma"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "K": {
+      "item": "minecraft:crafting_table"
+    },
+    "R": {
+      "item": "minecraft:redstone_block"
+    }
+  },
+  "result": {
+    "id": "aqui_ainda_cresce:fabrica_de_municao",
+    "count": 1
+  }
+}

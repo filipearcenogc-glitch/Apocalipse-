@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "T",
+    "C",
+    "T"
+  ],
+  "key": {
+    "T": {
+      "item": "aqui_ainda_cresce:trapo"
+    },
+    "C": {
+      "tag": "minecraft:coals"
+    }
+  },
+  "result": {
+    "id": "aqui_ainda_cresce:filtro_de_pano",
+    "count": 2
+  }
+}

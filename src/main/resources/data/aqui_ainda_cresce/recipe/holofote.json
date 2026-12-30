@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "CGC",
+    "GRG",
+    "CSC"
+  ],
+  "key": {
+    "C": {
+      "item": "aqui_ainda_cresce:chapa_enferrujada"
+    },
+    "G": {
+      "item": "minecraft:glass_pane"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "S": {
+      "item": "aqui_ainda_cresce:retalho_de_sucata"
+    }
+  },
+  "result": {
+    "id": "aqui_ainda_cresce:holofote",
+    "count": 1
+  }
+}

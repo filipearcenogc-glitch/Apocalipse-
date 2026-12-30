@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:campfire_cooking",
+  "category": "food",
+  "ingredient": {
+    "type": "neoforge:components",
+    "items": "minecraft:potion",
+    "components": {
+      "minecraft:potion_contents": {
+        "potion": "minecraft:water"
+      }
+    },
+    "strict": false
+  },
+  "result": {
+    "id": "aqui_ainda_cresce:agua_limpa"
+  },
+  "experience": 0.1,
+  "cookingtime": 500
+}

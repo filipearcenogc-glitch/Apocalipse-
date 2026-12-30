@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "aqui_ainda_cresce:block/maquina_topo",
+    "side": "aqui_ainda_cresce:block/holofote_ligado"
+  }
+}

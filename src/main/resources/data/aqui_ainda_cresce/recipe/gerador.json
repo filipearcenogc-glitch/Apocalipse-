@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "CIC",
+    "CFC",
+    "SRS"
+  ],
+  "key": {
+    "C": {
+      "item": "aqui_ainda_cresce:chapa_enferrujada"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "F": {
+      "item": "minecraft:furnace"
+    },
+    "S": {
+      "item": "aqui_ainda_cresce:retalho_de_sucata"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    }
+  },
+  "result": {
+    "id": "aqui_ainda_cresce:gerador",
+    "count": 1
+  }
+}

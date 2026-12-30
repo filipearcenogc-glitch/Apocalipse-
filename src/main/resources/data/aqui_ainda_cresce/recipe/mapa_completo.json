@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "aqui_ainda_cresce:pedaco_de_mapa"
+    },
+    {
+      "item": "aqui_ainda_cresce:pedaco_de_mapa"
+    },
+    {
+      "item": "aqui_ainda_cresce:pedaco_de_mapa"
+    },
+    {
+      "item": "aqui_ainda_cresce:pedaco_de_mapa"
+    }
+  ],
+  "result": {
+    "id": "aqui_ainda_cresce:mapa_completo",
+    "count": 1
+  }
+}

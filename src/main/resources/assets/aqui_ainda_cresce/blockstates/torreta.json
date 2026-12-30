@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "aqui_ainda_cresce:block/torreta"
+    },
+    "lit=true": {
+      "model": "aqui_ainda_cresce:block/torreta_ligada"
+    }
+  }
+}

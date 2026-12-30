@@ -1,0 +1,59 @@
+package br.aquiaindacresce.jogo;
+
+import br.aquiaindacresce.AquiAindaCresce;
+import br.aquiaindacresce.corpo.Corpo;
+import br.aquiaindacresce.corpo.Medidores;
+import br.aquiaindacresce.gente.Poder;
+import br.aquiaindacresce.poder.Estado;
+import br.aquiaindacresce.poder.Reino;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+
+/** /corpo sede|calor|radiacao valor: para testar sem esperar. Só para quem tem permissão. */
+@EventBusSubscriber(modid = AquiAindaCresce.ID)
+public final class Comandos {
+    private Comandos() {}
+
+    @SubscribeEvent
+    public static void registrar(RegisterCommandsEvent e) {
+        var raiz = Commands.literal("corpo").requires(f -> f.hasPermission(2));
+        for (String nome : new String[] {"sede", "calor", "radiacao"}) {
+            int max = nome.equals("sede") ? (int) Medidores.MAX_SEDE : 100;
+            raiz.then(Commands.literal(nome).then(Commands.argument("valor", IntegerArgumentType.integer(0, max)).executes(c -> {
+                ServerPlayer j = c.getSource().getPlayerOrException();
+                int v = IntegerArgumentType.getInteger(c, "valor");
+                Medidores m = Corpo.de(j);
+                switch (nome) {
+                    case "sede" -> m.sede = v;
+                    case "calor" -> m.calor = v;
+                    default -> m.radiacao = v;
+                }
+                Corpo.enviar(j);
+                c.getSource().sendSuccess(() -> Component.literal(nome + " = " + v), false);
+                return 1;
+            })));
+        }
+        e.getDispatcher().register(raiz);
+        e.getDispatcher().register(Commands.literal("reino").requires(f -> f.hasPermission(2))
+                .then(Commands.literal("lista").executes(c -> {
+                    for (Reino r : Estado.de(c.getSource().getServer()).reinos.values())
+                        c.getSource().sendSuccess(() -> Component.literal(r.nome + " | " + r.rei + " | " + r.ideologia.nome + " | soldados " + r.forca + " | comida " + r.comida + " | " + r.x + ", " + r.z), false);
+                    return 1;
+                }))
+                .then(Commands.literal("dia").executes(c -> {
+                    Poder.passarDia(c.getSource().getServer(), Estado.de(c.getSource().getServer()));
+                    return 1;
+                }))
+                .then(Commands.literal("fama").then(Commands.argument("forca", IntegerArgumentType.integer(0, 100)).executes(c -> {
+                    int v = IntegerArgumentType.getInteger(c, "forca");
+                    Estado.de(c.getSource().getServer()).fama(c.getSource().getPlayerOrException().getStringUUID()).forca = v;
+                    c.getSource().sendSuccess(() -> Component.literal("Fama = " + v), false);
+                    return 1;
+                }))));
+    }
+}

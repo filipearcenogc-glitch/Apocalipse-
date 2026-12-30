@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "TWT",
+    " L ",
+    " L "
+  ],
+  "key": {
+    "T": {
+      "item": "aqui_ainda_cresce:trapo"
+    },
+    "W": {
+      "item": "minecraft:hay_block"
+    },
+    "L": {
+      "item": "minecraft:oak_log"
+    }
+  },
+  "result": {
+    "id": "aqui_ainda_cresce:boneco_de_treino",
+    "count": 1
+  }
+}

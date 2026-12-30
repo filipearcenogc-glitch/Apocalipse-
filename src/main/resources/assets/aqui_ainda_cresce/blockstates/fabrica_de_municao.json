@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "aqui_ainda_cresce:block/fabrica_de_municao"
+    },
+    "lit=true": {
+      "model": "aqui_ainda_cresce:block/fabrica_de_municao_ligada"
+    }
+  }
+}

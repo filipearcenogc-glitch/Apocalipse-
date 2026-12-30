@@ -1,0 +1,95 @@
+package br.aquiaindacresce.obras;
+
+import br.aquiaindacresce.gente.Sobrevivente;
+import br.aquiaindacresce.geracao.GeradorDaIlha;
+import br.aquiaindacresce.mundo.Bloco;
+import br.aquiaindacresce.poder.Mundo;
+import br.aquiaindacresce.poder.Reino;
+import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+
+/** O trabalho em si: cada construtor assenta um bloco por vez e gasta o que está guardado no reino. */
+public final class Canteiro {
+    private Canteiro() {}
+
+    public static final int FILA = 6;
+    private static final Map<Obra, List<Planta.Peca>> PLANTAS = new WeakHashMap<>();
+
+    public static List<Planta.Peca> planta(Obra o) {
+        return PLANTAS.computeIfAbsent(o, Planta::desenhar);
+    }
+
+    /** O próximo bloco que ainda falta, pulando o que já está lá. Nulo quando a obra acabou ou o lugar não está carregado. */
+    public static Planta.Peca proxima(ServerLevel n, Obra o) {
+        List<Planta.Peca> p = planta(o);
+        for (int i = 0; i < 400 && o.feito < p.size(); i++) {
+            Planta.Peca q = p.get(o.feito);
+            BlockPos b = new BlockPos(q.x(), q.y(), q.z());
+            if (!n.isLoaded(b)) return null;
+            if (precisa(n, b, q)) return q;
+            o.feito++;
+        }
+        return null;
+    }
+
+    public static boolean pronta(Obra o) {
+        return o.feito >= planta(o).size();
+    }
+
+    /** Nunca derruba o que o jogador construiu. Só troca mato, árvore e muralha mais fraca. */
+    private static boolean precisa(ServerLevel n, BlockPos b, Planta.Peca q) {
+        BlockState s = n.getBlockState(b), quero = GeradorDaIlha.estado(q.bloco());
+        if (s.is(quero.getBlock())) return false;
+        boolean mato = s.canBeReplaced() || s.is(BlockTags.LEAVES) || s.is(BlockTags.LOGS) || s.is(BlockTags.FLOWERS);
+        if (q.abrir()) return !s.isAir() && mato && s.getFluidState().isEmpty();
+        boolean chao = s.is(BlockTags.DIRT) || s.is(Blocks.SNOW_BLOCK) || s.is(Blocks.GRAVEL) || s.is(Blocks.SAND) || s.is(Blocks.STONE) || s.is(GeradorDaIlha.estado(Bloco.CINZA).getBlock());
+        boolean parede = q.bloco() == Bloco.SUCATA || q.bloco() == Bloco.CHAPA || q.bloco() == Bloco.FERRO_BLOCO;
+        boolean velha = parede && (s.is(GeradorDaIlha.estado(Bloco.SUCATA).getBlock()) || s.is(GeradorDaIlha.estado(Bloco.CHAPA).getBlock())
+                || s.is(GeradorDaIlha.estado(Bloco.TABUA).getBlock()));
+        return mato || chao || velha;
+    }
+
+    /** Devolve false quando faltou material. */
+    public static boolean assentar(ServerLevel n, Mundo m, Reino r, Obra o, Planta.Peca q, Sobrevivente quem) {
+        BlockPos b = new BlockPos(q.x(), q.y(), q.z());
+        // Espera alguém sair da frente em vez de enterrar a pessoa.
+        if (!q.abrir() && !n.getEntitiesOfClass(LivingEntity.class, new AABB(b), e -> e != quem && e.isAlive()).isEmpty()) return true;
+        if (!q.abrir() && o.pagos % Planta.BLOCOS_POR_UNIDADE == 0 && !r.gastar(o.material(), 1)) return false;
+        if (q.abrir()) n.destroyBlock(b, true);
+        else {
+            o.pagos++;
+            BlockState s = GeradorDaIlha.estado(q.bloco());
+            n.setBlock(b, s, 3);
+            n.playSound(null, b, s.getSoundType().getPlaceSound(), SoundSource.BLOCKS, 0.8F, 0.9F);
+            if (quem.getBoundingBox().intersects(new AABB(b))) quem.teleportTo(quem.getX(), b.getY() + 1, quem.getZ());
+        }
+        quem.swing(InteractionHand.MAIN_HAND);
+        o.feito++;
+        return true;
+    }
+
+    /** O que muda no reino quando a obra termina. */
+    public static void entregar(Mundo m, Reino r, Obra o, ServerPlayer dono) {
+        m.obras.remove(o);
+        switch (o.projeto) {
+            case MURALHA -> r.muralha = r.muralhaPronta = Math.max(r.muralha, o.nivel + 1);
+            case CASA -> r.casas++;
+            case HORTA -> r.hortas++;
+            default -> { }
+        }
+        if (dono != null) dono.sendSystemMessage(Component.literal("Obra pronta: " + o.nome()).withStyle(ChatFormatting.GREEN));
+    }
+}

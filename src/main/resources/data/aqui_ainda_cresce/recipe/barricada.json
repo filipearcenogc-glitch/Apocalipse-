@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "I I",
+    " S ",
+    "I I"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_nugget"
+    },
+    "S": {
+      "item": "aqui_ainda_cresce:retalho_de_sucata"
+    }
+  },
+  "result": {
+    "id": "aqui_ainda_cresce:barricada",
+    "count": 2
+  }
+}

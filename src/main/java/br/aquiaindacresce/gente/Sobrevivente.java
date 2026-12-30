@@ -1,0 +1,556 @@
+package br.aquiaindacresce.gente;
+
+import br.aquiaindacresce.armas.Arma;
+import br.aquiaindacresce.armas.Armas;
+import br.aquiaindacresce.corpo.Itens;
+import br.aquiaindacresce.poder.Estado;
+import br.aquiaindacresce.poder.Fama;
+import br.aquiaindacresce.poder.Ideologia;
+import br.aquiaindacresce.poder.Lealdade;
+import br.aquiaindacresce.poder.Mundo;
+import br.aquiaindacresce.poder.Reino;
+import java.util.EnumSet;
+import java.util.Random;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
+import net.minecraft.world.entity.ai.goal.MoveTowardsRestrictionGoal;
+import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
+import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
+import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
+import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+
+/** Toda pessoa da ilha que não é jogador. O {@link Papel} decide como ela age. */
+public final class Sobrevivente extends PathfinderMob {
+    private static final EntityDataAccessor<Integer> PELE = SynchedEntityData.defineId(Sobrevivente.class, EntityDataSerializers.INT);
+    public static final int PELES = 8;
+
+    public Papel papel = Papel.ANDARILHO;
+    public String reino = "";
+    /** Jogador a quem obedece, ou que o mantém preso. */
+    public UUID senhor;
+    public final Lealdade lealdade = new Lealdade(20, 30, 0);
+    public boolean seguindo, traidor, rendido, construtor;
+    public int treino, oficio;
+    private long ultimoDia = -1;
+    private boolean ofendido;
+
+    public Sobrevivente(EntityType<? extends Sobrevivente> tipo, Level nivel) {
+        super(tipo, nivel);
+        this.xpReward = 5;
+    }
+
+    public static AttributeSupplier.Builder atributos() {
+        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 24).add(Attributes.MOVEMENT_SPEED, 0.3).add(Attributes.ATTACK_DAMAGE, 2).add(Attributes.FOLLOW_RANGE, 34);
+    }
+
+    // ---------------------------------------------------------------- preparo
+
+    public void preparar(Papel p, String r) {
+        papel = p;
+        reino = r;
+        traidor = rendido = ofendido = false;
+        var a = getRandom();
+        entityData.set(PELE, switch (r) { case "A" -> 0; case "B" -> 1; case "C" -> 2; case "D" -> 3; case "N" -> 4; default -> p.bandido() ? 6 : p == Papel.ANDARILHO ? 5 : 7; });
+        lealdade.medo = 20 + a.nextInt(25);
+        lealdade.ambicao = 10 + a.nextInt(55);
+        lealdade.fome = 0;
+        Item arma = switch (p) {
+            case REI -> Armas.FUZIL.get();
+            case COMERCIANTE -> null;
+            case ANDARILHO -> a.nextInt(3) == 0 ? Armas.FACA.get() : null;
+            case SAQUEADOR -> a.nextInt(4) == 0 ? Armas.PISTOLA.get() : a.nextBoolean() ? Armas.TACO.get() : Armas.FACA.get();
+            case COLETOR -> a.nextInt(3) == 0 ? Armas.ESPINGARDA.get() : Armas.FACAO.get();
+            default -> switch (r) {
+                case "A" -> a.nextBoolean() ? Armas.PISTOLA.get() : Armas.TACO.get();
+                case "B" -> a.nextBoolean() ? Armas.PRECISAO.get() : Armas.FACA.get();
+                case "C" -> a.nextBoolean() ? Armas.ESPINGARDA.get() : Armas.FACAO.get();
+                case "D" -> a.nextBoolean() ? Armas.METRALHADORA.get() : Armas.FUZIL.get();
+                default -> a.nextBoolean() ? Armas.ESPINGARDA.get() : Armas.FACAO.get();
+            };
+        };
+        setItemSlot(EquipmentSlot.MAINHAND, arma == null ? ItemStack.EMPTY : new ItemStack(arma));
+        setDropChance(EquipmentSlot.MAINHAND, 0.05F);
+        double vida = switch (p) { case REI -> 90; case COLETOR -> 30; default -> 24; };
+        if (p == Papel.REI) {
+            setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.GOLDEN_HELMET));
+            setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+            setDropChance(EquipmentSlot.HEAD, 0);
+            setDropChance(EquipmentSlot.CHEST, 0);
+        }
+        getAttribute(Attributes.MAX_HEALTH).setBaseValue(vida);
+        setHealth((float) vida);
+        setCustomName(Component.literal(p == Papel.REI && mundo().reinos.containsKey(r) ? mundo().reinos.get(r).rei
+                : Mundo.nomeNovo(new Random(a.nextLong())) + (p.bandido() ? "" : ", " + p.nome.toLowerCase())));
+    }
+
+    public Mundo mundo() {
+        return Estado.de(getServer());
+    }
+
+    public int pele() {
+        return entityData.get(PELE);
+    }
+
+    public String nomeCurto() {
+        return getName().getString().split(",")[0];
+    }
+
+    public void virarAliado(ServerPlayer j) {
+        papel = Papel.ALIADO;
+        senhor = j.getUUID();
+        reino = "";
+        seguindo = true;
+        rendido = traidor = ofendido = false;
+        entityData.set(PELE, 7);
+        ultimoDia = -1;
+        setTarget(null);
+        clearRestriction();
+        setPersistenceRequired();
+        setCustomName(Component.literal(nomeCurto() + ", aliado de " + j.getGameProfile().getName()));
+        Reino r = mundo().reinoDe(j.getStringUUID());
+        if (r != null) r.forca = Math.min(Reino.FORCA_MAXIMA, r.forca + 1);
+    }
+
+    public void prender(ServerPlayer j) {
+        papel = Papel.PRISIONEIRO;
+        senhor = j.getUUID();
+        rendido = false;
+        seguindo = true;
+        setTarget(null);
+        clearRestriction();
+        setPersistenceRequired();
+        setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+        setCustomName(Component.literal(nomeCurto() + ", prisioneiro"));
+    }
+
+    /** Volta a ser um ninguém. */
+    public void soltar(Papel p) {
+        papel = p;
+        senhor = null;
+        seguindo = construtor = false;
+        reino = "";
+        setCustomName(Component.literal(nomeCurto()));
+    }
+
+    public ServerPlayer chefe() {
+        return senhor == null || getServer() == null ? null : getServer().getPlayerList().getPlayer(senhor);
+    }
+
+    // ---------------------------------------------------------------- quem é inimigo
+
+    public boolean podeLutar() {
+        return !rendido && papel != Papel.PRISIONEIRO && papel != Papel.COMERCIANTE;
+    }
+
+    public boolean inimigo(LivingEntity e) {
+        if (e == this || !e.isAlive() || !podeLutar()) return false;
+        if (e instanceof Monster) return true;
+        Mundo m = mundo();
+        if (e instanceof Player p) {
+            if (p.isCreative() || p.isSpectator()) return false;
+            String id = p.getStringUUID();
+            if (traidor) return p.getUUID().equals(senhor);
+            if (papel.bandido()) return m.fama(id).forca < 75;
+            if (papel == Papel.ALIADO) return !p.getUUID().equals(senhor) && m.relacao(Mundo.chave(senhor.toString()), Mundo.chave(id)) == -1;
+            return papel.deReino() && m.hostil(reino, id);
+        }
+        if (!(e instanceof Sobrevivente o) || o.papel == Papel.PRISIONEIRO || o.rendido) return false;
+        if (papel.bandido() || o.papel.bandido()) return papel.bandido() != o.papel.bandido();
+        if (papel == Papel.ALIADO) return o.papel == Papel.ALIADO ? !senhor.equals(o.senhor) && m.relacao(Mundo.chave(senhor.toString()), Mundo.chave(o.senhor.toString())) == -1
+                : o.papel.deReino() && m.hostil(o.reino, senhor.toString());
+        if (!papel.deReino()) return false;
+        if (o.papel == Papel.ALIADO) return m.hostil(reino, o.senhor.toString());
+        return o.papel.deReino() && m.relacao(reino, o.reino) == -1;
+    }
+
+    @Override
+    public void setTarget(LivingEntity e) {
+        if (e != null && !level().isClientSide) {
+            boolean meuChefe = e.getUUID().equals(senhor) && !traidor;
+            boolean colega = e instanceof Sobrevivente o && (papel.deReino() && o.reino.equals(reino) || papel == Papel.ALIADO && senhor.equals(o.senhor) && !o.traidor);
+            // Só briga com inimigo, com quem o feriu, ou com quem o chefe está enfrentando.
+            ServerPlayer j = papel == Papel.ALIADO ? chefe() : null;
+            boolean motivo = inimigo(e) || e == getLastHurtByMob() || j != null && (e == j.getLastHurtByMob() || e == j.getLastHurtMob());
+            if (!podeLutar() || meuChefe || colega || !motivo) e = null;
+        }
+        super.setTarget(e);
+    }
+
+    @Override
+    protected void registerGoals() {
+        goalSelector.addGoal(0, new FloatGoal(this));
+        goalSelector.addGoal(1, new Atirar(this));
+        goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.15, true));
+        goalSelector.addGoal(3, new Seguir(this));
+        goalSelector.addGoal(3, new br.aquiaindacresce.obras.Construir(this));
+        goalSelector.addGoal(4, new MoveTowardsRestrictionGoal(this, 1.0));
+        goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 0.75) {
+            @Override
+            public boolean canUse() {
+                return !rendido && papel != Papel.REI && super.canUse();
+            }
+        });
+        goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 8));
+        goalSelector.addGoal(8, new RandomLookAroundGoal(this));
+        targetSelector.addGoal(1, new HurtByTargetGoal(this).setAlertOthers());
+        targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, LivingEntity.class, 10, true, false, this::inimigo));
+    }
+
+    /** Mantém distância e atira quando tem linha de visão. */
+    private static final class Atirar extends Goal {
+        private final Sobrevivente s;
+        private int espera;
+
+        Atirar(Sobrevivente s) {
+            this.s = s;
+            setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
+        }
+
+        @Override
+        public boolean canUse() {
+            return s.getTarget() != null && s.getTarget().isAlive() && s.getMainHandItem().getItem() instanceof Arma;
+        }
+
+        @Override
+        public void stop() {
+            s.setAggressive(false);
+        }
+
+        @Override
+        public void start() {
+            espera = 15;
+            s.setAggressive(true);
+        }
+
+        @Override
+        public boolean requiresUpdateEveryTick() {
+            return true;
+        }
+
+        @Override
+        public void tick() {
+            LivingEntity alvo = s.getTarget();
+            if (alvo == null || !(s.getMainHandItem().getItem() instanceof Arma a)) return;
+            s.getLookControl().setLookAt(alvo, 40, 40);
+            double d = s.distanceTo(alvo);
+            boolean ve = s.getSensing().hasLineOfSight(alvo);
+            if (!ve || d > Math.min(a.f.alcance() * 0.75, 28)) s.getNavigation().moveTo(alvo, 1.05);
+            else s.getNavigation().stop();
+            if (--espera > 0 || !ve || d > a.f.alcance()) return;
+            espera = Math.max(14, a.f.intervalo() + 12) + s.getRandom().nextInt(14);
+            s.lookAt(alvo, 60, 60);
+            Reino r = s.mundo().reinos.get(s.reino);
+            float dano = (float) (0.45 * (r == null ? 1 : r.ideologia.dano) * (1 + s.treino * 0.06));
+            Arma.disparar((ServerLevel) s.level(), s, a.f, dano, 3.2 - s.treino * 0.15);
+        }
+    }
+
+    /** Aliado e prisioneiro andam atrás do jogador. */
+    private static final class Seguir extends Goal {
+        private final Sobrevivente s;
+        private int relogio;
+
+        Seguir(Sobrevivente s) {
+            this.s = s;
+            setFlags(EnumSet.of(Flag.MOVE));
+        }
+
+        @Override
+        public boolean canUse() {
+            ServerPlayer j = s.chefe();
+            return s.seguindo && !s.traidor && j != null && j.level() == s.level() && s.distanceToSqr(j) > 36;
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            ServerPlayer j = s.chefe();
+            return s.seguindo && j != null && s.distanceToSqr(j) > 9;
+        }
+
+        @Override
+        public void tick() {
+            ServerPlayer j = s.chefe();
+            if (j == null || relogio-- > 0) return;
+            relogio = 10;
+            // Quem está tramando algo demora a obedecer. É um dos sinais.
+            Reino r = s.mundo().reinoDe(j.getStringUUID());
+            boolean enrola = s.papel == Papel.ALIADO && s.lealdade.risco(r == null ? Ideologia.COMERCIO : r.ideologia) > 40;
+            s.getNavigation().moveTo(j, enrola ? 0.8 : 1.2);
+            if (s.distanceToSqr(j) > 40 * 40 && j.onGround()) s.teleportTo(j.getX(), j.getY(), j.getZ());
+        }
+    }
+
+    // ---------------------------------------------------------------- vida
+
+    @Override
+    protected void customServerAiStep() {
+        super.customServerAiStep();
+        if (tickCount % 40 != 0) return;
+        if (rendido && getHealth() > getMaxHealth() * 0.6F) rendido = false;
+        if (tickCount % 200 == 0 && getTarget() == null) heal(1);
+        if (senhor == null) return;
+        ServerPlayer j = chefe();
+        if (papel == Papel.ALIADO && !traidor && getTarget() == null && j != null && distanceToSqr(j) < 900) {
+            LivingEntity e = j.getLastHurtByMob() != null ? j.getLastHurtByMob() : j.getLastHurtMob();
+            if (e != null && e.isAlive() && j.tickCount - Math.max(j.getLastHurtByMobTimestamp(), j.getLastHurtMobTimestamp()) < 200) setTarget(e);
+        }
+        long dia = level().getDayTime() / 24000L;
+        if (ultimoDia < 0) ultimoDia = dia;
+        if (papel == Papel.ALIADO && !traidor) {
+            if (tickCount % 1200 == 0 && treino < 10 && perto(br.aquiaindacresce.maquinas.Blocos.BONECO.get(), 7)) treinar();
+            if (dia != ultimoDia) {
+                ultimoDia = dia;
+                diaDeAliado();
+            }
+        } else if (papel == Papel.PRISIONEIRO && dia != ultimoDia) {
+            ultimoDia = dia;
+            diaDePrisioneiro();
+        }
+    }
+
+    public boolean perto(net.minecraft.world.level.block.Block b, int r) {
+        for (BlockPos p : BlockPos.betweenClosed(blockPosition().offset(-r, -2, -r), blockPosition().offset(r, 3, r))) if (level().getBlockState(p).is(b)) return true;
+        return false;
+    }
+
+    private void treinar() {
+        treino++;
+        getAttribute(Attributes.MAX_HEALTH).setBaseValue(24 + treino * 2);
+        getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(2 + treino * 0.4);
+        swing(InteractionHand.MAIN_HAND);
+        ServerPlayer j = chefe();
+        if (j != null && (treino == 5 || treino == 10)) j.sendSystemMessage(Component.literal(nomeCurto() + (treino == 10 ? " virou um soldado de elite" : " está pegando jeito no treino")));
+    }
+
+    private void diaDeAliado() {
+        Mundo m = mundo();
+        String id = senhor.toString();
+        Reino r = m.reinoDe(id);
+        ServerPlayer j = chefe();
+        boolean comeu = r != null ? r.comida > 0 : j != null && distanceToSqr(j) < 900 && br.aquiaindacresce.armas.Bolso.tirar(j, Itens.RACAO.get(), 1);
+        Ideologia i = r == null ? Ideologia.COMERCIO : r.ideologia;
+        lealdade.dia(comeu, i, m.fama(id));
+        if (r != null) r.tensao = (r.tensao * 3 + lealdade.risco(i)) / 4;
+        if (lealdade.trai(i, getRandom().nextDouble())) {
+            if (j != null && distanceToSqr(j) < 80 * 80) trairAgora(j);
+            else {
+                if (r != null) r.forca = Math.max(0, r.forca - 1);
+                soltar(Papel.SAQUEADOR);
+            }
+            return;
+        }
+        if (j == null || lealdade.risco(i) < 35 || getRandom().nextInt(3) != 0) return;
+        String n = nomeCurto();
+        j.sendSystemMessage(Component.literal(switch (getRandom().nextInt(4)) {
+            case 0 -> n + " parou de falar quando você chegou perto.";
+            case 1 -> "Ninguém sabe onde " + n + " passou a noite.";
+            case 2 -> n + " está contando quantas balas você tem.";
+            default -> "Você ouviu " + n + " cochichando com alguém.";
+        }).withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
+    }
+
+    public void trairAgora(ServerPlayer j) {
+        traidor = true;
+        senhor = j.getUUID();
+        seguindo = false;
+        setTarget(j);
+        j.sendSystemMessage(Component.literal(nomeCurto() + " se voltou contra você!").withStyle(net.minecraft.ChatFormatting.RED));
+    }
+
+    private void diaDePrisioneiro() {
+        ServerPlayer j = chefe();
+        boolean cela = perto(Blocks.IRON_BARS, 5);
+        lealdade.medo = Math.min(100, lealdade.medo + 8);
+        if (!cela && !seguindo || !cela && getRandom().nextInt(3) == 0) {
+            if (getRandom().nextInt(2) == 0) {
+                if (j != null) j.sendSystemMessage(Component.literal(nomeCurto() + " fugiu. Prisioneiro sem grade não fica.").withStyle(net.minecraft.ChatFormatting.YELLOW));
+                soltar(Papel.SAQUEADOR);
+                return;
+            }
+        }
+        Reino r = mundo().reinoDe(senhor.toString());
+        if (r != null && cela) r.sucata += 6;
+    }
+
+    // ---------------------------------------------------------------- dano e morte
+
+    /** Jogador responsável por um dano, direto ou por ordem dada a um aliado. */
+    public static ServerPlayer culpado(DamageSource d) {
+        Entity e = d.getEntity();
+        if (e instanceof ServerPlayer j) return j;
+        return e instanceof Sobrevivente s && s.papel == Papel.ALIADO && !s.traidor ? s.chefe() : null;
+    }
+
+    @Override
+    public boolean hurt(DamageSource d, float v) {
+        boolean ok = super.hurt(d, v);
+        if (!ok || level().isClientSide || !isAlive()) return ok;
+        ServerPlayer j = culpado(d);
+        if (j == null) return true;
+        Mundo m = mundo();
+        String id = j.getStringUUID();
+        if (papel.deReino() && !ofendido && !m.hostil(reino, id) && !m.reinos.getOrDefault(reino, new Reino("", "", "", Ideologia.TIRANIA, 0, 0, 0, 0, 0, 0)).dono.equals(id)) {
+            ofendido = true;
+            if (m.relacao(reino, Mundo.chave(id)) == 1 || reino.equals(m.servos.get(id))) {
+                m.trair(reino, Mundo.chave(id));
+                m.servos.remove(id);
+                Poder.anunciar(getServer(), j.getGameProfile().getName() + " traiu " + m.reinos.get(reino).nome);
+            } else m.mudarRespeito(id, reino, -25);
+        }
+        // Quase morto e com medo, larga a arma.
+        if (papel != Papel.REI && podeLutar() && !traidor && getHealth() < getMaxHealth() * 0.3F && m.pesoDoMedo(id) + getRandom().nextInt(60) > 45) {
+            rendido = true;
+            setTarget(null);
+            getNavigation().stop();
+            j.displayClientMessage(Component.literal(nomeCurto() + " se rendeu"), true);
+        }
+        return true;
+    }
+
+    @Override
+    public void die(DamageSource d) {
+        boolean antes = isDeadOrDying() && dead;
+        super.die(d);
+        if (antes || level().isClientSide) return;
+        Poder.morreu(this, culpado(d), d.getEntity());
+    }
+
+    @Override
+    protected void dropCustomDeathLoot(ServerLevel n, DamageSource d, boolean recente) {
+        super.dropCustomDeathLoot(n, d, recente);
+        var a = getRandom();
+        if (papel == Papel.REI) {
+            spawnAtLocation(Armas.FICHA.get().getDefaultInstance().copyWithCount(20 + a.nextInt(20)));
+            spawnAtLocation(new ItemStack(Diversos.PEDACO_DE_MAPA.get()));
+            spawnAtLocation(new ItemStack(Armas.PECA.get(), 3));
+        } else if (a.nextInt(2) == 0) spawnAtLocation(new ItemStack(Armas.FICHA.get(), 1 + a.nextInt(4)));
+        // Munição é rara: só às vezes sobra alguma no corpo.
+        if (getMainHandItem().getItem() instanceof Arma arma && a.nextInt(papel == Papel.REI ? 1 : 4) == 0)
+            spawnAtLocation(new ItemStack(arma.municao.get(), 1 + a.nextInt(papel == Papel.REI ? 12 : 4)));
+        if (a.nextInt(6) == 0) spawnAtLocation(new ItemStack(Itens.TRAPO.get(), 1 + a.nextInt(2)));
+    }
+
+    @Override
+    protected InteractionResult mobInteract(Player p, InteractionHand mao) {
+        if (mao != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+        if (!(p instanceof ServerPlayer j)) return InteractionResult.SUCCESS;
+        ItemStack item = j.getItemInHand(mao);
+        if (item.is(Diversos.ALGEMA.get()) && papel != Papel.REI && papel != Papel.PRISIONEIRO && papel != Papel.ALIADO) {
+            if (rendido || getHealth() < getMaxHealth() * 0.35F) {
+                item.shrink(1);
+                prender(j);
+                j.sendSystemMessage(Component.literal(nomeCurto() + " agora é seu prisioneiro. Prenda perto de grades de ferro."));
+            } else j.displayClientMessage(Component.literal("Ele ainda tem força para resistir"), true);
+            return InteractionResult.CONSUME;
+        }
+        if (papel == Papel.ALIADO && j.getUUID().equals(senhor) && !traidor && (item.getItem() instanceof Arma || item.getItem() instanceof net.minecraft.world.item.SwordItem)) {
+            ItemStack velha = getMainHandItem().copy();
+            setItemSlot(EquipmentSlot.MAINHAND, item.copyWithCount(1));
+            setDropChance(EquipmentSlot.MAINHAND, 1);
+            item.shrink(1);
+            if (!velha.isEmpty() && !j.getInventory().add(velha)) j.drop(velha, false);
+            return InteractionResult.CONSUME;
+        }
+        if (traidor || inimigo(j)) return InteractionResult.PASS;
+        getNavigation().stop();
+        Dialogos.abrir(j, this);
+        return InteractionResult.CONSUME;
+    }
+
+    @Override
+    public boolean removeWhenFarAway(double d) {
+        return papel != Papel.ALIADO && papel != Papel.PRISIONEIRO;
+    }
+
+    @Override
+    protected SoundEvent getHurtSound(DamageSource d) {
+        return SoundEvents.PLAYER_HURT;
+    }
+
+    @Override
+    protected SoundEvent getDeathSound() {
+        return SoundEvents.PLAYER_DEATH;
+    }
+
+    // ---------------------------------------------------------------- dados
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder b) {
+        super.defineSynchedData(b);
+        b.define(PELE, 5);
+    }
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag t) {
+        super.addAdditionalSaveData(t);
+        t.putString("Papel", papel.name());
+        t.putString("Reino", reino);
+        if (senhor != null) t.putUUID("Senhor", senhor);
+        t.putIntArray("Lealdade", new int[] {lealdade.medo, lealdade.ambicao, lealdade.fome});
+        t.putBoolean("Seguindo", seguindo);
+        t.putBoolean("Traidor", traidor);
+        t.putInt("Treino", treino);
+        t.putBoolean("Construtor", construtor);
+        t.putInt("Oficio", oficio);
+        t.putInt("Pele", pele());
+        t.putLong("UltimoDia", ultimoDia);
+        if (hasRestriction()) {
+            t.putLong("Posto", getRestrictCenter().asLong());
+            t.putInt("RaioPosto", (int) getRestrictRadius());
+        }
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag t) {
+        super.readAdditionalSaveData(t);
+        if (!t.contains("Papel")) return;
+        papel = Papel.valueOf(t.getString("Papel"));
+        reino = t.getString("Reino");
+        senhor = t.hasUUID("Senhor") ? t.getUUID("Senhor") : null;
+        int[] l = t.getIntArray("Lealdade");
+        if (l.length == 3) {
+            lealdade.medo = l[0];
+            lealdade.ambicao = l[1];
+            lealdade.fome = l[2];
+        }
+        seguindo = t.getBoolean("Seguindo");
+        traidor = t.getBoolean("Traidor");
+        treino = t.getInt("Treino");
+        construtor = t.getBoolean("Construtor");
+        oficio = t.getInt("Oficio");
+        entityData.set(PELE, t.getInt("Pele"));
+        ultimoDia = t.getLong("UltimoDia");
+        if (t.contains("Posto")) restrictTo(BlockPos.of(t.getLong("Posto")), t.getInt("RaioPosto"));
+    }
+}

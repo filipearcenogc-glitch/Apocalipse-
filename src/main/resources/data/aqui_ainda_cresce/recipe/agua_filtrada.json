@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "type": "neoforge:components",
+      "items": "minecraft:potion",
+      "components": {
+        "minecraft:potion_contents": {
+          "potion": "minecraft:water"
+        }
+      },
+      "strict": false
+    },
+    {
+      "item": "aqui_ainda_cresce:filtro_de_pano"
+    }
+  ],
+  "result": {
+    "id": "aqui_ainda_cresce:agua_limpa",
+    "count": 1
+  }
+}

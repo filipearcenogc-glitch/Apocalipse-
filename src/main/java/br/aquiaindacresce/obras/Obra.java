@@ -1,0 +1,44 @@
+package br.aquiaindacresce.obras;
+
+/** Uma construção encomendada. A planta é recalculada a partir destes dados, então só o progresso precisa ser salvo. */
+public final class Obra {
+    public final String reino;
+    public final Projeto projeto;
+    /** 0 madeira, 1 sucata, 2 metal. */
+    public final int nivel;
+    /** Distância do trono à muralha. Só vale para muralha. */
+    public final int tamanho;
+    public final int x, y, z;
+    public int feito, pagos;
+
+    public Obra(String reino, Projeto projeto, int nivel, int tamanho, int x, int y, int z) {
+        this.reino = reino;
+        this.projeto = projeto;
+        this.nivel = nivel;
+        this.tamanho = tamanho;
+        this.x = x;
+        this.y = y;
+        this.z = z;
+    }
+
+    public Material material() {
+        return projeto == Projeto.HORTA ? Material.MADEIRA : projeto == Projeto.PRISAO ? Material.METAL : Material.values()[nivel];
+    }
+
+    public String nome() {
+        return projeto.nome + (projeto == Projeto.HORTA || projeto == Projeto.PRISAO ? "" : " de " + material().nome);
+    }
+
+    public String salvar() {
+        return String.join("\t", "obra", reino, projeto.name(), "" + nivel, "" + tamanho, "" + x, "" + y, "" + z, "" + feito, "" + pagos);
+    }
+
+    public static Obra ler(String[] c) {
+        int[] v = new int[7];
+        for (int i = 0; i < 7; i++) v[i] = Integer.parseInt(c[i + 3]);
+        Obra o = new Obra(c[1], Projeto.valueOf(c[2]), v[0], v[1], v[2], v[3], v[4]);
+        o.feito = v[5];
+        o.pagos = v[6];
+        return o;
+    }
+}
