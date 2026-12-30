@@ -37,7 +37,7 @@ public final class Pedaco {
     }
 
     public Bloco ler(int x, int y, int z) {
-        return BLOCOS[dados[i(x, y, z)]];
+        return BLOCOS[dados[i(x, y, z)] & 255];
     }
 
     public void bau(int x, int y, int z, String saque) {

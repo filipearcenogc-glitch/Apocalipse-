@@ -42,6 +42,11 @@ public final class Obras {
                 case JARDIM -> jardim(s);
             }
         }
+        for (Lugares.Lugar l : Lugares.TODOS) {
+            int r = l.tipo().raio + 12;
+            registrar(l.x() - r, l.z() - r, l.x() + r, l.z() + r, p -> Lugares.desenhar(p, l));
+        }
+        guerraNasEstradas();
         carrosNasEstradas();
         for (Ilha.Fogueira f : Ilha.FOGUEIRAS) fogueira(f);
     }
@@ -49,16 +54,8 @@ public final class Obras {
     // ---------------------------------------------------------------- lugares
 
     private static void reino(Ilha.Sitio s) {
-        muralha(s, true);
-        salaoDoTrono(s);
-        int r = s.raio() - 14;
-        for (int dx = -r; dx <= r; dx += 19)
-            for (int dz = -r; dz <= r; dz += 19) {
-                int x = s.x() + dx, z = s.z() + dz;
-                if (Math.abs(dx) < 11 || Math.abs(dz) < 11 || (Math.abs(dx) < 24 && Math.abs(dz) < 24)) continue;
-                int sal = Ruido.hash(x, z, 3);
-                casa(x, z, 9 + (sal & 2), 9 + (sal >> 3 & 2), Ilha.alturaSitio(s), s.zona(), 0.02, sal);
-            }
+        int r = s.raio() + 10, y = Ilha.alturaSitio(s);
+        registrar(s.x() - r, s.z() - r, s.x() + r, s.z() + r, p -> Reinos.desenhar(new Pincel(p, s.x(), y, s.z(), 0, 7), s));
     }
 
     /** Muro redondo com uma única entrada, lago, plantação e a última árvore grande. */
@@ -104,13 +101,30 @@ public final class Obras {
     }
 
     private static void cidadeNoCaminho(Ilha.Sitio s) {
-        muralha(s, false);
-        for (int dx = -30; dx <= 30; dx += 20)
-            for (int dz = -30; dz <= 30; dz += 15) {
-                if (Math.abs(dx) < 8) continue;
-                int x = s.x() + dx, z = s.z() + dz, sal = Ruido.hash(x, z, 4);
-                casa(x, z, 11, 9, Ilha.alturaSitio(s), s.zona(), 0.06, sal);
-            }
+        barreira(s);
+        int y = Ilha.alturaSitio(s);
+        boolean mata = s.zona() == Zona.B;
+        for (int i = 0; i < 9; i++) {
+            double a = i * 0.698 + 0.35;
+            int r = 27 + i % 3 * 4, x = s.x() + (int) (Math.cos(a) * r), z = s.z() + (int) (Math.sin(a) * r), k = i;
+            if (Math.abs(x - s.x()) < 13) continue;
+            registrar(x - 13, z - 13, x + 13, z + 13, p -> {
+                Pincel q = new Pincel(p, x, y, z, Math.cos(a) > 0 ? 1 : 3, Ruido.hash(x, z, 4));
+                if (k % 3 == 1) {
+                    if (mata) Moldes.oca(q, 5, TRONCO, FENO);
+                    else {
+                        Moldes.galpaoCurvo(q, 5, 6, SUCATA, false);
+                        Moldes.beliches(q, 5, 6);
+                    }
+                } else if (k == 5) Moldes.torreDeVigia(q, 14, mata ? TRONCO : CHAPA, mata ? FENO : SUCATA);
+                else Moldes.casa(q, s.zona(), 0.08, "ruina");
+            });
+        }
+        registrar(s.x() - 12, s.z() - 12, s.x() + 12, s.z() + 12, p -> {
+            Pincel q = new Pincel(p, s.x(), y, s.z(), 0, 6);
+            Moldes.fogueirinha(q.em(8, 0, 0, 0));
+            Moldes.fogueirinha(q.em(-8, 0, 3, 0));
+        });
     }
 
     private static void lotes(Ilha.Sitio s, int passo, double chance) {
@@ -122,24 +136,89 @@ public final class Obras {
                 // As ruas ficam nos 6 primeiros blocos de cada quadra (ver Gerador.rua).
                 int x = s.x() + i * passo + 3 + passo / 2, z = s.z() + j * passo + 3 + passo / 2;
                 int sal = Ruido.hash(x, z, 5);
-                int w = cidade ? 13 + (sal & 6) : 9 + (sal & 4), d = cidade ? 13 + (sal >> 4 & 6) : 9 + (sal >> 4 & 2);
+                int w = cidade ? 13 + (sal & 6) : 11, d = cidade ? 13 + (sal >> 4 & 6) : 11;
                 double meia = Math.max(w, d) / 2.0;
                 if (Ruido.acaso(x, z, 6) > chance || Ilha.costa(x, z) < 35) continue;
                 if (Ilha.distEstrada(x, z) < Ilha.MEIA_ESTRADA + meia * 1.42 + 1) continue;
                 if (Math.hypot(x - Ilha.CRATERA_X, z - Ilha.CRATERA_Z) < Ilha.CRATERA_RAIO + 25) continue;
                 if (pertoDeFogueira(x, z, meia + 9)) continue;
-                int y = Ilha.altura(x, z);
-                if (cidade) {
+                int y = Ilha.altura(x, z), sorte = sal >>> 20 & 15, giro = sal >>> 26 & 3;
+                if (cidade && sorte > 2) {
                     int andares = 3 + (int) (Ruido.acaso(x, z, 7) * Ruido.acaso(x, z, 8) * 17);
                     predio(x, z, w, d, y, andares, ruina, sal);
-                } else casa(x, z, w, d, y, s.zona(), ruina, sal);
+                } else registrar(x - 14, z - 14, x + 14, z + 14, p -> {
+                    Pincel q = new Pincel(p, x, y, z, giro, sal);
+                    if (cidade) quadraAberta(q, sorte, s.zona(), ruina);
+                    else if (sorte < 13) Moldes.casa(q.em(-2, 0, 0, 0), s.zona(), ruina + (sorte == 0 ? 0.4 : 0), "ruina");
+                    else if (sorte == 13) Moldes.torreDeAgua(q, 9);
+                    else if (sorte == 14) Moldes.estufa(q, 4, 5);
+                    else {
+                        Moldes.cratera(q, 6, true);
+                        Moldes.carro(q.em(5, 1, 6, 0), sal);
+                    }
+                });
             }
-        if (cidade) for (int k = 0; k < s.raio() / 9; k++) {
+        for (int k = 0; k < s.raio() / (cidade ? 9 : 14); k++) {
             int i = Ruido.hash(s.x() + k, s.z(), 9), a = Math.floorMod(i, 2 * n) - n;
             int ao = (int) ((Ruido.acaso(s.x(), s.z() + k, 10) * 2 - 1) * (n * passo - 6));
             boolean ns = (i & 0x10000) != 0;
-            carro(s.x() + (ns ? a * passo + 3 : ao), s.z() + (ns ? ao : a * passo + 3), ns, i >>> 8);
+            int cx = s.x() + (ns ? a * passo + 3 : ao), cz = s.z() + (ns ? ao : a * passo + 3);
+            if (cidade && k % 5 == 4) sinal(cx, cz, 9, q -> Moldes.tanque(q));
+            else if (k % 5 == 2) sinal(cx, cz, 9, q -> Moldes.onibus(q, (i & 32) == 0 ? CARRO_AMARELO : CARRO_AZUL));
+            else if (k % 5 == 1) sinal(cx, cz, 8, q -> Moldes.cratera(q, 3 + (i >>> 4 & 3), (i & 64) == 0));
+            else carro(cx, cz, ns, i >>> 8);
         }
+    }
+
+    /** Praça bombardeada, mercadinho ou estacionamento no meio dos prédios. */
+    private static void quadraAberta(Pincel q, int sorte, Zona zona, double ruina) {
+        if (sorte == 0) {
+            q.disco(0, 0, 0, 9, CONCRETO);
+            q.anel(0, 1, 0, 4, 1, LAJE);
+            for (int y = 1; y <= 5; y++) q.disco(0, y, 0, y < 3 ? 1 : 0, QUARTZO);
+            for (int[] c : new int[][] {{6, 6}, {-6, 6}, {-6, -6}}) q.caixa(c[0], 1, c[1], c[0], 4 + (c[0] & 2), c[1], TRONCO_MORTO);
+            Moldes.cratera(q.em(4, 0, -3, 0), 4, false);
+        } else if (sorte == 1) Moldes.casa(q, zona, ruina * 0.8, "ruina");
+        else {
+            q.disco(0, 0, 0, 10, ASFALTO);
+            for (int i = 0; i < 3; i++) Moldes.carro(q.em(-5 + i * 5, 1, -3, 1), q.sal >> i * 3);
+            Moldes.enfermaria(q.em(0, 0, 6, 1));
+        }
+    }
+
+    /** Um resto de guerra solto na paisagem, assentado no chão. */
+    private static void sinal(int x, int z, int r, java.util.function.Consumer<Pincel> d) {
+        if (Ilha.costa(x, z) < 20 || pertoDeFogueira(x, z, r + 8)) return;
+        for (Ilha.Sitio s : Ilha.SITIOS)
+            if ((s.tipo() == Ilha.Tipo.REINO || s.tipo() == Ilha.Tipo.CIDADE_NO_CAMINHO) && Math.max(Math.abs(x - s.x()), Math.abs(z - s.z())) < s.raio() + r + 6) return;
+        int sal = Ruido.hash(x, z, 11), y = Ilha.altura(x, z) + 1;
+        registrar(x - r, z - r, x + r, z + r, p -> d.accept(new Pincel(p, x, y, z, sal & 3, sal)));
+    }
+
+    /** Barricadas, crateras, postes caídos e tanques ao longo do asfalto. */
+    private static void guerraNasEstradas() {
+        for (int[] e : Ilha.ESTRADAS)
+            for (int i = 0; i + 3 < e.length; i += 2) {
+                double comp = Math.hypot(e[i + 2] - e[i], e[i + 3] - e[i + 1]), ux = (e[i + 2] - e[i]) / comp, uz = (e[i + 3] - e[i + 1]) / comp;
+                for (int t = 35; t < comp - 30; t += 24) {
+                    int s = Ruido.hash((int) (e[i] + ux * t), (int) (e[i + 1] + uz * t), 75);
+                    int lado = (s & 1) == 0 ? 1 : -1, k = s >>> 8 & 15, longe = k == 0 ? 0 : 8 + (s >>> 14 & 3);
+                    int x = (int) (e[i] + ux * t - uz * lado * longe), z = (int) (e[i + 1] + uz * t + ux * lado * longe);
+                    if (Ilha.naPonte(x, z) || Ilha.costa(x, z) < 25) continue;
+                    switch (k) {
+                        case 0 -> sinal(x, z, 5, q -> {
+                            for (int a = -3; a <= 3; a++) if (a != 0 && a != 1) q.noChao(a, 1, 0, a % 2 == 0 ? SACO : ARAME);
+                        });
+                        case 1, 2 -> sinal(x, z, 7, q -> Moldes.cratera(q, 3 + (s >>> 18 & 1), k == 1));
+                        case 3, 4, 5, 6 -> sinal(x, z, 9, q -> Moldes.poste(q, k > 4));
+                        case 7 -> sinal(x, z, 8, q -> Moldes.placa(q.em(0, -1, 0, 0), new Bloco[] {BRANCO, VERDE, VERMELHO, CARRO_AMARELO}[s >>> 20 & 3]));
+                        case 8 -> sinal(x + (int) (-uz * lado * 3), z + (int) (ux * lado * 3), 9, Moldes::tanque);
+                        case 9 -> sinal(x + (int) (-uz * lado * 3), z + (int) (ux * lado * 3), 9, q -> Moldes.onibus(q, CARRO_AMARELO));
+                        case 10, 11 -> sinal(x, z, 4, Moldes::ossada);
+                        default -> { }
+                    }
+                }
+            }
     }
 
     private static boolean pertoDeFogueira(int x, int z, double r) {
@@ -149,116 +228,37 @@ public final class Obras {
 
     // ---------------------------------------------------------------- muralhas
 
-    private static Bloco muro(Ilha.Sitio s, int x, int y, int z, int base) {
-        double a = Ruido.acaso(x, y, z, 40);
-        return switch (s.zona()) {
-            case A, B -> TRONCO;
-            case C -> a < 0.45 ? SUCATA : a < 0.8 ? CHAPA : CONCRETO;
-            case D -> Math.floorMod(x + z, 9) == 0 ? FERRO_BLOCO : (y - base) % 4 == 0 ? CONCRETO : CHAPA;
-            default -> Math.floorMod(x + z, 7) == 0 ? OSSO : a < 0.7 ? SUCATA : CHAPA;
-        };
-    }
-
-    private static void muralha(Ilha.Sitio s, boolean quatroPortoes) {
+    /** Cidade no caminho: barreira torta que fecha a passagem, com portão ao norte e ao sul. */
+    private static void barreira(Ilha.Sitio s) {
         int r = s.raio(), base = Ilha.alturaSitio(s);
-        int alt = switch (s.zona()) { case A -> 8; case B -> 9; case C -> 12; case D -> 14; default -> 11; };
-        registrar(s.x() - r - 3, s.z() - r - 3, s.x() + r + 3, s.z() + r + 3, p -> {
-            for (int x = Math.max(p.x0, s.x() - r - 3); x <= Math.min(p.x0 + 15, s.x() + r + 3); x++)
-                for (int z = Math.max(p.z0, s.z() - r - 3); z <= Math.min(p.z0 + 15, s.z() + r + 3); z++) {
-                    int dx = Math.abs(x - s.x()), dz = Math.abs(z - s.z()), m = Math.max(dx, dz);
-                    boolean torre = dx >= r - 4 && dz >= r - 4;
-                    if (!torre && (m < r - 2 || m > r)) continue;
-                    boolean aoNorteSul = dz >= r - 2;
-                    int lateral = aoNorteSul ? dx : dz;
-                    boolean portao = !torre && lateral <= 3 && (aoNorteSul || quatroPortoes);
-                    boolean batente = !torre && lateral >= 4 && lateral <= 6 && (aoNorteSul || quatroPortoes);
-                    // Paliçada tem pontas desiguais; sucata também não termina reta.
-                    int dente = s.zona() == Zona.D ? (Math.floorMod(x + z, 4) < 2 ? 1 : 0) : Math.floorMod(Ruido.hash(x, z, 41), 3);
-                    int topo = torre ? alt + 5 + (dx == r + 3 || dz == r + 3 || dx == r - 4 || dz == r - 4 ? dente : 0)
-                            : batente ? alt + 3 : m == r ? alt + dente : alt - 2;
-                    for (int y = Math.min(base, Ilha.altura(x, z)) - 2; y <= base + topo; y++) {
-                        if (portao && y > base && y <= base + 5) p.por(x, y, z, AR);
-                        else if (torre && dx > r - 4 && dx < r + 3 && dz > r - 4 && dz < r + 3 && y > base && y < base + alt + 4) p.por(x, y, z, AR);
-                        else p.por(x, y, z, muro(s, x, y, z, base));
-                    }
-                    if (batente && lateral == 5 && m == r) p.por(x, base + alt + 4, z, TOCHA);
+        boolean mata = s.zona() == Zona.B;
+        registrar(s.x() - r - 4, s.z() - r - 4, s.x() + r + 4, s.z() + r + 4, p -> {
+            Pincel q = new Pincel(p, s.x(), base, s.z(), 0, 5);
+            for (int dx = -r - 2; dx <= r + 2; dx++) for (int dz = -r - 2; dz <= r + 2; dz++) {
+                if (!q.tem(dx, dz)) continue;
+                double a = Math.atan2(dz, dx), m = r * 0.95 + Ruido.camadas(Math.cos(a) * 4, Math.sin(a) * 4, 1, 2, r + (mata ? 1 : 0)) * 4, t = Math.hypot(dx, dz) - m;
+                if (Math.abs(t) > (mata ? 1.1 : 1.8) || Math.abs(dx) <= 4) continue;
+                int h = Ruido.hash(dx, dz, 41), alt = mata ? 8 + Math.floorMod(h, 4) : 9 + (int) (Ruido.camadas(a * 9, 3, 1, 2, 41) * 4);
+                for (int y = Math.min(0, q.chao(dx, dz)) - 1; y <= alt; y++) {
+                    double b = q.acaso(dx, y, dz, 40);
+                    q.b(dx, y, dz, mata ? TRONCO : b < 0.35 ? SUCATA : b < 0.6 ? CONCRETO : b < 0.85 ? CHAPA : OSSO);
                 }
-        });
-    }
-
-    private static void salaoDoTrono(Ilha.Sitio s) {
-        int mx = 11, mz = 9, y0 = Ilha.alturaSitio(s), alt = 9;
-        registrar(s.x() - mx - 1, s.z() - mz - 1, s.x() + mx + 1, s.z() + mz + 1, p -> {
-            for (int dx = -mx; dx <= mx; dx++)
-                for (int dz = -mz; dz <= mz; dz++) {
-                    int x = s.x() + dx, z = s.z() + dz;
-                    if (!p.contem(x, z)) continue;
-                    boolean parede = Math.abs(dx) == mx || Math.abs(dz) == mz;
-                    boolean pilar = Math.abs(dx) == 6 && Math.abs(dz) == 5;
-                    p.por(x, y0, z, Math.abs(dx) <= 1 && dz > -mz + 3 ? LA_VERMELHA : TIJOLO_PEDRA);
-                    for (int y = 1; y <= alt; y++) {
-                        boolean porta = dz == mz && Math.abs(dx) <= 2 && y <= 4;
-                        boolean janela = parede && !porta && y >= 4 && y <= 6 && Math.floorMod(dx + dz, 4) == 0;
-                        p.por(x, y0 + y, z, porta ? AR : janela ? VIDRO : parede || pilar ? muro(s, x, y0 + y, z, y0)
-                                : y == alt ? (s.zona() == Zona.D ? CHAPA : TABUA) : AR);
-                    }
+                if (!mata && (h & 3) == 0) q.b(dx, alt + 1, dz, ARAME);
+            }
+            for (int k : new int[] {-1, 1}) {
+                int z = (int) (k * r * 0.95);
+                for (int l : new int[] {-1, 1}) {
+                    q.caixa(l * 5, 1, z - 1, l * 7, 13, z + 1, mata ? TRONCO_CARVALHO : SUCATA);
+                    q.b(l * 4, 6, z, TOCHA);
+                    q.b(l * 6, 14, z, mata ? CABECA_DE_JAVALI : CAVEIRA);
                 }
-            int t = s.z() - mz + 2;
-            for (int dx = -2; dx <= 2; dx++) for (int dz = -1; dz <= 1; dz++) p.por(s.x() + dx, y0 + 1, t + dz, TIJOLO_PEDRA);
-            p.por(s.x(), y0 + 2, t, TRONO);
-            for (int y = 2; y <= 4; y++) p.por(s.x(), y0 + y, t - 1, y == 4 ? OSSO : FERRO_BLOCO);
-            p.por(s.x() - 1, y0 + 2, t, FERRO_BLOCO);
-            p.por(s.x() + 1, y0 + 2, t, FERRO_BLOCO);
-            for (int l : new int[] {-1, 1}) {
-                p.por(s.x() + l * 6, y0 + 1, s.z() + 6, TOCHA);
-                p.por(s.x() + l * 3, y0 + 1, t, TOCHA);
-                p.bau(s.x() + l * 9, y0 + 1, s.z() - 7, "reino");
+                q.caixa(-7, 9, z, 7, 10, z, mata ? TRONCO_X : CHAPA);
+                q.b(0, 8, z, CAVEIRA);
             }
         });
     }
 
     // ---------------------------------------------------------------- construções
-
-    private static void casa(int cx, int cz, int w, int d, int y0, Zona zona, double ruina, int sal) {
-        int mx = w / 2, mz = d / 2, alt = 4;
-        Bloco parede = switch (zona) {
-            case A -> (sal & 1) == 0 ? TABUA_CARVALHO : TIJOLO;
-            case B -> (sal & 1) == 0 ? TABUA : PEDREGULHO;
-            case C -> (sal & 1) == 0 ? TIJOLO : CHAPA;
-            case D -> (sal & 1) == 0 ? CONCRETO : CHAPA;
-            default -> (sal & 1) == 0 ? SUCATA : CONCRETO;
-        };
-        Bloco telhado = zona == Zona.A || zona == Zona.B ? TABUA : CHAPA;
-        Bloco quina = zona == Zona.A || zona == Zona.B ? TRONCO_CARVALHO : CONCRETO;
-        registrar(cx - mx - 1, cz - mz - 1, cx + mx + 1, cz + mz + 1, p -> {
-            for (int dx = -mx - 1; dx <= mx + 1; dx++)
-                for (int dz = -mz - 1; dz <= mz + 1; dz++) {
-                    int x = cx + dx, z = cz + dz;
-                    if (!p.contem(x, z)) continue;
-                    int ax = Math.abs(dx), az = Math.abs(dz);
-                    int cume = alt + 1 + (mx + 1 - ax);
-                    double queda = Ruido.camadas(x, z, 5, 2, sal & 1023) * 0.5 + 0.5;
-                    if (ax <= mx && az <= mz) {
-                        for (int y = Math.min(y0, Ilha.altura(x, z)) - 1; y < y0; y++) p.por(x, y, z, PEDREGULHO);
-                        p.por(x, y0, z, TABUA);
-                        for (int y = 1; y < cume; y++) {
-                            boolean borda = ax == mx || az == mz;
-                            boolean empena = az == mz && y > alt;
-                            boolean porta = dz == mz && dx == 0 && y <= 2;
-                            boolean janela = borda && y >= 2 && y <= 3 && (az == mz ? ax == 3 : az == 2);
-                            boolean caiu = queda < ruina && y > queda / Math.max(ruina, 0.01) * alt;
-                            Bloco b = porta || !(borda && y <= alt || empena) ? AR
-                                    : janela ? (Ruido.acaso(x, y, z, sal) < 0.5 - ruina * 0.5 ? VIDRO : AR)
-                                    : ax == mx && az == mz ? quina : parede;
-                            p.por(x, y0 + y, z, caiu ? AR : b);
-                        }
-                    }
-                    if (queda >= ruina * 1.15) p.por(x, y0 + cume, z, telhado);
-                }
-            if (Ruido.acaso(cx, cz, sal) < 0.5) p.bau(cx - mx + 1, y0 + 1, cz - mz + 1, "ruina");
-            if (ruina < 0.1) p.por(cx + mx - 1, y0 + 1, cz - mz + 1, TOCHA);
-        });
-    }
 
     private static void predio(int cx, int cz, int w, int d, int y0, int andares, double ruina, int sal) {
         int mx = w / 2, mz = d / 2, h = andares * 4;

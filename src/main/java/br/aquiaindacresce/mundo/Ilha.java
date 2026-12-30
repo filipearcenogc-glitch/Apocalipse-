@@ -219,7 +219,7 @@ public final class Ilha {
             Sitio s = SITIOS.get(i);
             double dx = Math.abs(x - s.x), dz = Math.abs(z - s.z);
             if (dx > s.raio + 40 || dz > s.raio + 40) continue;
-            double w = 1 - Ruido.suave(s.raio + 3, s.raio + 38, Math.max(dx, dz));
+            double w = 1 - Ruido.suave(s.raio + 3, s.raio + 38, s.tipo == Tipo.REINO ? Math.hypot(dx, dz) : Math.max(dx, dz));
             if (terra || s.tipo == Tipo.REINO) h += (ALTURA_SITIO[i] - h) * w;
         }
         for (Fogueira f : FOGUEIRAS) {

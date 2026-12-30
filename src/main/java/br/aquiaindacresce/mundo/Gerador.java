@@ -65,7 +65,7 @@ public final class Gerador {
                 }
                 default -> {
                     if (Math.min(Math.abs(dx), Math.abs(dz)) <= 3) return a < 0.7 ? CASCALHO : PEDREGULHO;
-                    if (a < 0.5) return TERRA_SECA;
+                    if (Math.hypot(dx, dz) < s.raio() * 0.9 && Ruido.camadas(x, z, 14, 2, 38) + a * 0.3 > 0) return TERRA_SECA;
                 }
             }
         }
@@ -121,6 +121,7 @@ public final class Gerador {
         if (a > Math.max(viva, morta) || Ilha.distEstrada(x, z) < 8 || zona == Zona.A && campo(x, z)) return;
         for (Ilha.Sitio s : Ilha.SITIOS) if (Math.max(Math.abs(x - s.x()), Math.abs(z - s.z())) < s.raio() + 6) return;
         for (Ilha.Fogueira f : Ilha.FOGUEIRAS) if (Math.hypot(x - f.x(), z - f.z()) < 11) return;
+        for (Lugares.Lugar l : Lugares.perto(x, z)) if (Math.hypot(x - l.x(), z - l.z()) < l.tipo().raio + 5) return;
         if (Math.hypot(x - Ilha.CRATERA_X, z - Ilha.CRATERA_Z) < Ilha.CRATERA_RAIO + 40) return;
         int y = Ilha.altura(x, z);
         if (y <= Ilha.NIVEL_MAR) return;
