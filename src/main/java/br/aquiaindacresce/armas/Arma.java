@@ -2,6 +2,7 @@ package br.aquiaindacresce.armas;
 
 import br.aquiaindacresce.AquiAindaCresce;
 import br.aquiaindacresce.gente.Infectado;
+import br.aquiaindacresce.gente.Sobrevivente;
 import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.ChatFormatting;
@@ -103,7 +104,8 @@ public final class Arma extends Item {
         if (parede.getType() != HitResult.Type.MISS) ate = parede.getLocation();
         LivingEntity alvo = null;
         double perto = de.distanceToSqr(ate);
-        for (LivingEntity e : nivel.getEntitiesOfClass(LivingEntity.class, new AABB(de, ate).inflate(1), x -> x != quem && x.isAlive() && !x.isSpectator() && x != quem.getVehicle())) {
+        for (LivingEntity e : nivel.getEntitiesOfClass(LivingEntity.class, new AABB(de, ate).inflate(1), x -> x != quem && x.isAlive() && !x.isSpectator() && x != quem.getVehicle()
+                && !(quem instanceof Sobrevivente s && s.companheiro(x)))) {
             var toque = e.getBoundingBox().inflate(0.15).clip(de, ate);
             if (toque.isEmpty()) continue;
             double d = de.distanceToSqr(toque.get());

@@ -24,9 +24,11 @@ public final class BiomasDaIlha extends BiomeSource {
             .apply(i, i.stable(BiomasDaIlha::new)));
 
     private final Map<Zona, Holder<Biome>> biomas = new EnumMap<>(Zona.class);
+    private final Holder<Biome> jardim;
 
     public BiomasDaIlha(HolderGetter<Biome> registro) {
         for (Zona z : Zona.values()) biomas.put(z, registro.getOrThrow(ResourceKey.create(Registries.BIOME, AquiAindaCresce.id(z.bioma))));
+        jardim = registro.getOrThrow(ResourceKey.create(Registries.BIOME, AquiAindaCresce.id("jardim")));
     }
 
     @Override
@@ -36,12 +38,15 @@ public final class BiomasDaIlha extends BiomeSource {
 
     @Override
     protected Stream<Holder<Biome>> collectPossibleBiomes() {
-        return biomas.values().stream().distinct();
+        return Stream.concat(biomas.values().stream(), Stream.of(jardim)).distinct();
     }
 
     @Override
     public Holder<Biome> getNoiseBiome(int x, int y, int z, Climate.Sampler sampler) {
         // As coordenadas chegam em quartos de chunk (4 blocos).
-        return biomas.get(Ilha.zona(x * 4 + 2, z * 4 + 2));
+        int bx = x * 4 + 2, bz = z * 4 + 2;
+        // O último lugar vivo tem grama e folha verdes, mesmo dentro do Núcleo.
+        if (Math.hypot(bx - Ilha.JARDIM_X, bz - Ilha.JARDIM_Z) < Ilha.JARDIM_RAIO + 4) return jardim;
+        return biomas.get(Ilha.zona(bx, bz));
     }
 }

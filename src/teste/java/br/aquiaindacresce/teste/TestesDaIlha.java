@@ -289,6 +289,34 @@ public final class TestesDaIlha {
         s.thenSucceed();
     }
 
+    /** Bala de soldado passa pelo colega e a do aliado passa pelo chefe; as dos outros ferem. */
+    @GameTest(template = V, batch = "fogoamigo", timeoutTicks = 400)
+    public static void balaNaoFereCompanheiro(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        comecar(h);
+        BlockPos p = palco(n, 14);
+        Boneco j = jogador(n, "Chefe", p.offset(6, 0, 3));
+        double x = p.getX() + 0.5, z = p.getZ() + 0.5;
+        Sobrevivente atira = gente(n, Papel.SOLDADO, "A", x, p.getY(), z), colega = gente(n, Papel.SOLDADO, "A", x, p.getY(), z + 3);
+        Sobrevivente rival = gente(n, Papel.SOLDADO, "B", x - 4, p.getY(), z), aliado = gente(n, Papel.ANDARILHO, "", x + 6, p.getY(), z);
+        Infectado fim = por(n, Gentes.INFECTADO.get(), x, p.getY(), z + 6), fimDoChefe = por(n, Gentes.INFECTADO.get(), x + 6, p.getY(), z + 6);
+        for (var m : List.of(atira, colega, rival, aliado, fim, fimDoChefe)) m.setNoAi(true);
+        aliado.virarAliado(j);
+        h.startSequence().thenExecuteAfter(3, () -> {
+            var frente = new net.minecraft.world.phys.Vec3(0, 0, 1);
+            j.setHealth(20);
+            float a = colega.getHealth(), b = fim.getHealth(), c = fimDoChefe.getHealth();
+            Arma.tiro(n, atira, atira.getEyePosition().subtract(0, 0.4, 0), frente, 20, 4);
+            igual(colega.getHealth(), a, "vida do colega");
+            ok(fim.getHealth() < b, "a bala devia seguir até o infectado");
+            Arma.tiro(n, aliado, aliado.getEyePosition().subtract(0, 0.4, 0), frente, 20, 4);
+            igual(j.getHealth(), 20F, "vida do chefe");
+            ok(fimDoChefe.getHealth() < c, "a bala do aliado devia seguir até o infectado");
+            Arma.tiro(n, rival, atira.getEyePosition().subtract(0, 0.4, 0), frente, 20, 4);
+            ok(colega.getHealth() < a, "soldado de outro reino fere");
+        }).thenSucceed();
+    }
+
     @GameTest(template = V, batch = "energia", timeoutTicks = 2000)
     public static void maquinasSoComEnergia(GameTestHelper h) {
         ServerLevel n = h.getLevel();

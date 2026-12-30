@@ -18,10 +18,16 @@ import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
+import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 
 /** Aparência de tudo que anda na ilha. */
 @Mod(value = AquiAindaCresce.ID, dist = Dist.CLIENT)
@@ -29,6 +35,18 @@ public final class Desenhos {
     public Desenhos(IEventBus bus) {
         bus.addListener(Desenhos::modelos);
         bus.addListener(Desenhos::desenhistas);
+        bus.addListener(Desenhos::maos);
+    }
+
+    /** O jogador aponta a arma de fogo para onde olha; correndo, ele a leva abaixada. */
+    private static void maos(RegisterClientExtensionsEvent e) {
+        Item[] armas = AquiAindaCresce.ITENS.getEntries().stream().map(i -> (Item) i.get()).filter(i -> i instanceof Arma).toArray(Item[]::new);
+        e.registerItem(new IClientItemExtensions() {
+            @Override
+            public HumanoidModel.ArmPose getArmPose(LivingEntity quem, InteractionHand mao, ItemStack arma) {
+                return mao == InteractionHand.MAIN_HAND && !quem.isSprinting() && !quem.isSwimming() ? HumanoidModel.ArmPose.BOW_AND_ARROW : null;
+            }
+        }, armas);
     }
 
     private static final ModelLayerLocation CAO = new ModelLayerLocation(AquiAindaCresce.id("cao_radioativo"), "main");

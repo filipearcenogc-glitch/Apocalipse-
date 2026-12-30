@@ -194,15 +194,20 @@ public final class Sobrevivente extends PathfinderMob {
         return o.papel.deReino() && m.relacao(reino, o.reino) == -1;
     }
 
+    /** Gente do mesmo lado: não vira alvo e a bala não acerta. */
+    public boolean companheiro(LivingEntity e) {
+        if (e.getUUID().equals(senhor) && !traidor) return true;
+        return e instanceof Sobrevivente o && (papel.deReino() && o.papel.deReino() && o.reino.equals(reino)
+                || papel == Papel.ALIADO && !traidor && senhor != null && senhor.equals(o.senhor) && !o.traidor);
+    }
+
     @Override
     public void setTarget(LivingEntity e) {
         if (e != null && !level().isClientSide) {
-            boolean meuChefe = e.getUUID().equals(senhor) && !traidor;
-            boolean colega = e instanceof Sobrevivente o && (papel.deReino() && o.reino.equals(reino) || papel == Papel.ALIADO && senhor.equals(o.senhor) && !o.traidor);
             // Só briga com inimigo, com quem o feriu, ou com quem o chefe está enfrentando.
             ServerPlayer j = papel == Papel.ALIADO ? chefe() : null;
             boolean motivo = inimigo(e) || e == getLastHurtByMob() || j != null && (e == j.getLastHurtByMob() || e == j.getLastHurtMob());
-            if (!podeLutar() || meuChefe || colega || !motivo) e = null;
+            if (!podeLutar() || companheiro(e) || !motivo) e = null;
         }
         super.setTarget(e);
     }
