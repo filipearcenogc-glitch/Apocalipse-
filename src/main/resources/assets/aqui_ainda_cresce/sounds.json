@@ -1,0 +1,51 @@
+{
+  "musica.explorar": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "aqui_ainda_cresce:musica/cinzas",
+        "stream": true
+      },
+      {
+        "name": "aqui_ainda_cresce:musica/estrada_morta",
+        "stream": true
+      }
+    ]
+  },
+  "musica.noite": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "aqui_ainda_cresce:musica/noite",
+        "stream": true
+      }
+    ]
+  },
+  "musica.combate": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "aqui_ainda_cresce:musica/cacada",
+        "stream": true
+      }
+    ]
+  },
+  "musica.reino": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "aqui_ainda_cresce:musica/tronos",
+        "stream": true
+      }
+    ]
+  },
+  "musica.fogo": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "aqui_ainda_cresce:musica/ultimo_abrigo",
+        "stream": true
+      }
+    ]
+  }
+}

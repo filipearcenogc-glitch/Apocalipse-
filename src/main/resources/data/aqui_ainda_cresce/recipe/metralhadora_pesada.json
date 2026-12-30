@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "PII",
+    "CPI",
+    "SBS"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "P": {
+      "item": "aqui_ainda_cresce:peca_de_arma"
+    },
+    "S": {
+      "item": "aqui_ainda_cresce:retalho_de_sucata"
+    },
+    "C": {
+      "item": "aqui_ainda_cresce:chapa_enferrujada"
+    },
+    "B": {
+      "item": "minecraft:iron_block"
+    }
+  },
+  "result": {
+    "id": "aqui_ainda_cresce:metralhadora_pesada",
+    "count": 1
+  }
+}

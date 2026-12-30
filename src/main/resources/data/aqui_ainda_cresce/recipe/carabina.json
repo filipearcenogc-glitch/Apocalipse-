@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "CII",
+    "PSW",
+    "  W"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "P": {
+      "item": "aqui_ainda_cresce:peca_de_arma"
+    },
+    "S": {
+      "item": "aqui_ainda_cresce:retalho_de_sucata"
+    },
+    "W": {
+      "tag": "minecraft:planks"
+    },
+    "C": {
+      "item": "minecraft:copper_ingot"
+    }
+  },
+  "result": {
+    "id": "aqui_ainda_cresce:carabina",
+    "count": 1
+  }
+}

@@ -305,6 +305,10 @@ if __name__ == "__main__":
     REIS = [dict(tom=1, cabelo=GRISALHO, estilo="curto", barba=2, venda=1), dict(tom=2, cabelo=PRETO, estilo="longo", barba=2, pintura="riscos"), dict(tom=0, cabelo=RUIVO, estilo="raspado", barba=2, nua=1, manga=0, tatuagem=1, pintura="olhos"),
             dict(tom=0, cabelo=(214, 210, 200), estilo="longo", barba=2, cicatriz=1), dict(tom=0, cabelo=PRETO, estilo="careca", nua=1, manga=0, pintura="caveira", sangue=1)]
     for i, je in enumerate(REIS): pessoa(f"sobrevivente_{8 + i}_0", 200 + i, {**GRUPOS[i], **je, "crista": CRISTA[i]})
+    AVULSOS = [("sobrevivente_13_0", {**GRUPOS[5], **JEITOS[2], "camisa": (206, 200, 186), "colete": (196, 190, 176), "calca": (104, 110, 112), "tinta": (184, 36, 30), "tecido": (200, 192, 178), "simbolo": "broto", "cicatriz": None, "manga": 1, "cabelo": GRISALHO, "crista": GRISALHO}),
+               ("sobrevivente_14_0", {**GRUPOS[1], **JEITOS[0], "camisa": (110, 82, 54), "colete": (86, 66, 44), "calca": (78, 70, 48), "barba": 2, "cabelo": RUIVO, "tinta": (170, 120, 60), "tecido": (92, 78, 50), "crista": RUIVO}),
+               ("sobrevivente_15_0", {**GRUPOS[3], **JEITOS[1], "camisa": (84, 90, 66), "colete": (66, 70, 50), "calca": (62, 66, 52), "nua": None, "manga": 1, "tinta": (150, 60, 44), "simbolo": "risco", "estilo": "raspado", "crista": PRETO})]
+    for i, (n, c) in enumerate(AVULSOS): pessoa(n, 260 + i, c)
     for i, c in enumerate((dict(cor=(124, 142, 92), camisa=(84, 78, 72), calca=(62, 58, 54), estilo="curto"), dict(cor=(150, 150, 124), camisa=(104, 44, 38), calca=(48, 56, 74), estilo="longo", nua=1), dict(cor=(108, 138, 70), camisa=(74, 86, 58), calca=(66, 54, 42), estilo="careca", nua=1))):
         pessoa(f"infectado_{i}", 300 + i, {"tom": 0, "cabelo": (52, 46, 38), "bota": (40, 34, 30), "colete": (70, 60, 50), "tinta": (90, 80, 60), "tecido": (74, 66, 54), "simbolo": "risco", "olho": (226, 70, 40), "costela": 1, "sangue": 1, "fungo": 1, "infectado": 1, "sem_colete": 1 if i else None, "manga": i == 0, **c})
     # código das peças

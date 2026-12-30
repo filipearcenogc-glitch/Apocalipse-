@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "  S",
+    " W ",
+    "T  "
+  ],
+  "key": {
+    "S": {
+      "item": "aqui_ainda_cresce:retalho_de_sucata"
+    },
+    "W": {
+      "item": "minecraft:stick"
+    },
+    "T": {
+      "item": "aqui_ainda_cresce:trapo"
+    }
+  },
+  "result": {
+    "id": "aqui_ainda_cresce:lanca_de_sucata",
+    "count": 1
+  }
+}

@@ -73,11 +73,17 @@ neoForge {
         // By default, the server will crash when no gametests are provided.
         // The gametest system is also enabled by default for other run configs under the /test command.
         // bash ./gradlew runGameTestServer: testa as mecânicas na ilha de verdade, com jogadores simulados.
-        gameTestServer {
-            type = "gameTestServer"
-            sourceSet = sourceSets.teste
-            gameDirectory = project.file('run/gametest')
-            systemProperty 'neoforge.enabledGameTestNamespaces', 'aac_teste'
+        // A bateria inteira cabe em três servidores ao mesmo tempo: runGameTestServer, runGameTestServer2 e runGameTestServer3.
+        ['', '2', '3'].eachWithIndex { sufixo, parte ->
+            create("gameTestServer${sufixo}") {
+                type = "gameTestServer"
+                sourceSet = sourceSets.teste
+                gameDirectory = project.file("run/gametest${sufixo}")
+                systemProperty 'neoforge.enabledGameTestNamespaces', 'aac_teste'
+                systemProperty 'aac.parte', "${parte}"
+                // -Pso=nome roda só os testes com esse nome.
+                if (project.hasProperty('so')) systemProperty 'aac.so', project.property('so')
+            }
         }
 
         // bash ./gradlew runFotos: cliente que obedece ao roteiro de run/fotos/roteiro.txt e tira fotos sozinho.

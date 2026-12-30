@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "IIS",
+    "IW ",
+    " W "
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "W": {
+      "item": "minecraft:stick"
+    },
+    "S": {
+      "item": "aqui_ainda_cresce:retalho_de_sucata"
+    }
+  },
+  "result": {
+    "id": "aqui_ainda_cresce:machado_de_incendio",
+    "count": 1
+  }
+}

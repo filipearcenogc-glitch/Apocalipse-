@@ -1,5 +1,6 @@
 package br.aquiaindacresce.teste;
 
+import br.aquiaindacresce.gente.MenuDeBotoes;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;
@@ -16,7 +17,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
@@ -112,19 +112,25 @@ final class Boneco extends ServerPlayer {
     }
 
     private int casa(String nome) {
-        if (containerMenu == inventoryMenu) return -1;
-        for (int i = 0; i < containerMenu.slots.size() - 36; i++) if (containerMenu.getSlot(i).getItem().getHoverName().getString().contains(nome)) return i;
+        List<String> l = MenuDeBotoes.opcoes(this);
+        for (int i = 0; i < l.size(); i++) if (l.get(i).contains(nome)) return i;
         return -1;
     }
 
-    /** Clica no botão do menu aberto cujo nome contém o texto. */
+    boolean semMenu() {
+        return MenuDeBotoes.opcoes(this).isEmpty();
+    }
+
+    /** Clica no botão da conversa aberta cujo nome contém o texto. */
     void clicar(String nome) {
         int i = casa(nome);
-        if (i < 0) {
-            StringBuilder s = new StringBuilder();
-            if (containerMenu != inventoryMenu) for (int k = 0; k < containerMenu.slots.size() - 36; k++) s.append(containerMenu.getSlot(k).getItem().getHoverName().getString()).append(" / ");
-            throw new GameTestAssertException("não há botão \"" + nome + "\" no menu: " + s);
-        }
-        containerMenu.clicked(i, 0, ClickType.PICKUP, this);
+        if (i < 0) throw new GameTestAssertException("não há botão \"" + nome + "\" no menu: " + MenuDeBotoes.opcoes(this));
+        MenuDeBotoes.clicar(this, i);
+    }
+
+    @Override
+    public void closeContainer() {
+        MenuDeBotoes.esquecer(this);
+        super.closeContainer();
     }
 }

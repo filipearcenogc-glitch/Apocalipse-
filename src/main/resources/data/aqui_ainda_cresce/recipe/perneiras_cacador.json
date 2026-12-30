@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "XYX",
+    "X X",
+    "X X"
+  ],
+  "key": {
+    "X": {
+      "item": "aqui_ainda_cresce:trapo"
+    },
+    "Y": {
+      "item": "minecraft:leather"
+    }
+  },
+  "result": {
+    "id": "aqui_ainda_cresce:perneiras_cacador",
+    "count": 1
+  }
+}

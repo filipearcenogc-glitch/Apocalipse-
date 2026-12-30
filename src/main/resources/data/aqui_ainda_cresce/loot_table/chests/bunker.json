@@ -1,0 +1,235 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "rolls": {
+        "type": "minecraft:uniform",
+        "min": 4,
+        "max": 8
+      },
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:racao_enlatada",
+          "weight": 16,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 2,
+                "max": 4
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:agua_limpa",
+          "weight": 14,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 1,
+                "max": 3
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:municao_pesada",
+          "weight": 14,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 5,
+                "max": 12
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:municao_leve",
+          "weight": 12,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 6,
+                "max": 14
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:peca_de_arma",
+          "weight": 12,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 1,
+                "max": 3
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:iron_ingot",
+          "weight": 12,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 2,
+                "max": 5
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:redstone",
+          "weight": 10,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 2,
+                "max": 6
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:comprimido_de_iodo",
+          "weight": 10,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 1,
+                "max": 3
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:granada",
+          "weight": 8,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 1,
+                "max": 3
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:diamond",
+          "weight": 4,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 1,
+                "max": 2
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:carabina",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:metralhadora_pesada",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:motosserra",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:mascara_de_gas",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:radio_de_mao",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:semente_viva",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:capacete_militar",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:peitoral_militar",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:perneiras_militar",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:botas_militar",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:capacete_forja",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:peitoral_forja",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:perneiras_forja",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:botas_forja",
+          "weight": 1
+        }
+      ]
+    }
+  ]
+}

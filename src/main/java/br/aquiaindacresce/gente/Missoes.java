@@ -76,7 +76,7 @@ public final class Missoes {
     }
 
     /** O trabalho do dia neste acampamento. Perguntar de novo não muda a resposta. */
-    static Missao proposta(ServerLevel n, Lugares.Lugar l) {
+    public static Missao proposta(ServerLevel n, Lugares.Lugar l) {
         int h = Ruido.hash(l.id(), (int) (n.getDayTime() / 24000L), 410) >>> 1;
         Mundo m = Estado.de(n.getServer());
         Lugares.Lugar covil = perto(l, h >>> 8, x -> x.tipo().bandido() && !Populacao.limpo(n, m, x)), ruina = perto(l, h >>> 12, x -> x.tipo().ruina());

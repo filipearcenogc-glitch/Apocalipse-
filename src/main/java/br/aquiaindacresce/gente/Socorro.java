@@ -52,7 +52,7 @@ public final class Socorro {
     }
 
     /** Falso quando não há de onde chamar. */
-    static boolean chamar(ServerPlayer j, Boolean falso) {
+    public static boolean chamar(ServerPlayer j, Boolean falso) {
         List<Lugares.Lugar> l = Lugares.aoRedor(j.getX(), j.getZ(), 330).stream().filter(x -> x.tipo().ruina() && x.tipo() != Lugares.Tipo.BUNKER && Math.hypot(x.x() - j.getX(), x.z() - j.getZ()) > 70).toList();
         if (l.isEmpty()) return false;
         CompoundTag t = new CompoundTag();

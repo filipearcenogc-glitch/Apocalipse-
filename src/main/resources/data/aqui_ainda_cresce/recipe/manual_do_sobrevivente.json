@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:paper"
+    },
+    {
+      "item": "minecraft:paper"
+    },
+    {
+      "item": "minecraft:paper"
+    },
+    {
+      "item": "aqui_ainda_cresce:trapo"
+    }
+  ],
+  "result": {
+    "id": "aqui_ainda_cresce:manual_do_sobrevivente",
+    "count": 1
+  }
+}

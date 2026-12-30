@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SNS",
+    "SCS",
+    "SSS"
+  ],
+  "key": {
+    "S": {
+      "item": "aqui_ainda_cresce:retalho_de_sucata"
+    },
+    "C": {
+      "tag": "minecraft:coals"
+    },
+    "N": {
+      "item": "minecraft:iron_nugget"
+    }
+  },
+  "result": {
+    "id": "aqui_ainda_cresce:galao_de_gasolina",
+    "count": 6
+  }
+}

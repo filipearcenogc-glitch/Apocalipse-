@@ -77,14 +77,27 @@ final class Fotografo {
                 j.yBodyRot = j.yBodyRotO = j.yHeadRot = j.yHeadRotO = j.getYRot();
             }
             case "usar" -> KeyMapping.click(mc.options.keyUse.getKey());
+            case "mapa" -> KeyMapping.click(br.aquiaindacresce.cliente.Teclas.MAPA.getKey());
+            case "manual" -> br.aquiaindacresce.corpo.Manual.abrir.run();
+            case "clicar" -> {
+                String[] a = v.split(" ");
+                double x = Double.parseDouble(a[0]) / mc.getWindow().getGuiScale(), y = Double.parseDouble(a[1]) / mc.getWindow().getGuiScale();
+                if (mc.screen != null) mc.screen.mouseClicked(x, y, 0);
+            }
+            case "roda" -> {
+                String[] a = v.split(" ");
+                if (mc.screen != null) mc.screen.mouseScrolled(Double.parseDouble(a[0]) / mc.getWindow().getGuiScale(), Double.parseDouble(a[1]) / mc.getWindow().getGuiScale(), 0, Double.parseDouble(a[2]));
+            }
             case "agachar" -> mc.options.keyShift.setDown(v.equals("sim"));
             case "encarar" -> mc.level.getEntitiesOfClass(Entity.class, j.getBoundingBox().inflate(12), x -> x != j && BuiltInRegistries.ENTITY_TYPE.getKey(x.getType()).getPath().equals(v)).stream()
                     .min(Comparator.comparingDouble(x -> x.distanceToSqr(j))).ifPresentOrElse(x -> j.lookAt(EntityAnchorArgument.Anchor.EYES, x.getEyePosition().subtract(0, 0.3, 0)), () -> System.out.println("[roteiro] ninguém: " + v));
             case "casa" -> {
-                if (mc.screen instanceof AbstractContainerScreen<?> t) mc.gameMode.handleInventoryMouseClick(t.getMenu().containerId, Integer.parseInt(v), 0, ClickType.PICKUP, j);
+                if (mc.screen instanceof br.aquiaindacresce.cliente.TelaDeConversa t) t.escolher(Integer.parseInt(v));
+                else if (mc.screen instanceof AbstractContainerScreen<?> t) mc.gameMode.handleInventoryMouseClick(t.getMenu().containerId, Integer.parseInt(v), 0, ClickType.PICKUP, j);
                 else System.out.println("[roteiro] nenhum menu aberto");
             }
             case "menu" -> {
+                if (mc.screen instanceof br.aquiaindacresce.cliente.TelaDeConversa t) for (int i = 0; i < t.c.opcoes().size(); i++) System.out.println("[menu] " + i + " " + t.c.opcoes().get(i).texto());
                 if (mc.screen instanceof AbstractContainerScreen<?> t) for (int i = 0; i < t.getMenu().slots.size() - 36; i++) if (t.getMenu().getSlot(i).hasItem()) System.out.println("[menu] " + i + " " + t.getMenu().getSlot(i).getItem().getHoverName().getString());
             }
             case "rato" -> org.lwjgl.glfw.GLFW.glfwSetCursorPos(mc.getWindow().getWindow(), Double.parseDouble(v.split(" ")[0]), Double.parseDouble(v.split(" ")[1]));

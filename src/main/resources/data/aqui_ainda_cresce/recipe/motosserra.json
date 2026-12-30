@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "SII",
+    "PRI",
+    "SC "
+  ],
+  "key": {
+    "S": {
+      "item": "aqui_ainda_cresce:retalho_de_sucata"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "P": {
+      "item": "aqui_ainda_cresce:peca_de_arma"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "C": {
+      "item": "aqui_ainda_cresce:galao_de_gasolina"
+    }
+  },
+  "result": {
+    "id": "aqui_ainda_cresce:motosserra",
+    "count": 1
+  }
+}

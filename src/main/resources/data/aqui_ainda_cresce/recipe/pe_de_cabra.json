@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " SS",
+    " I ",
+    " S "
+  ],
+  "key": {
+    "S": {
+      "item": "aqui_ainda_cresce:retalho_de_sucata"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    }
+  },
+  "result": {
+    "id": "aqui_ainda_cresce:pe_de_cabra",
+    "count": 1
+  }
+}

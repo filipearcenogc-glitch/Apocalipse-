@@ -79,6 +79,7 @@ final class Cenario {
         m.famas.clear();
         m.servos.clear();
         m.obras.clear();
+        m.vagas.clear();
         m.ultimoDia = 0;
         return m;
     }

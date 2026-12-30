@@ -97,6 +97,15 @@ public final class GeradorDaIlha extends ChunkGenerator {
                     chunk.setBlockState(pos.set(x, y, z), e, false);
                     fundo.update(lx, y, lz, e);
                     topo.update(lx, y, lz, e);
+                    // Cama, caveira e fogueira só aparecem se o jogo souber que têm entidade de bloco.
+                    if (e.hasBlockEntity() && b != Bloco.BARRIL) {
+                        CompoundTag nbt = new CompoundTag();
+                        nbt.putString("id", "DUMMY");
+                        nbt.putInt("x", x);
+                        nbt.putInt("y", y);
+                        nbt.putInt("z", z);
+                        chunk.setBlockEntityNbt(nbt);
+                    }
                 }
             }
         for (Pedaco.Bau b : p.baus) {

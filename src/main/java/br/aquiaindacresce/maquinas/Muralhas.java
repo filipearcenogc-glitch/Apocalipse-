@@ -21,12 +21,10 @@ public final class Muralhas {
         if (r.novo() || r.muralhaPronta >= r.muralha) return;
         int lado = 2 * r.raio + 7, i = OBRA.getOrDefault(r.id, 0), feitas = 0;
         for (; i < lado * lado && feitas < COLUNAS; i++) {
-            int dx = i % lado - r.raio - 3, dz = i / lado - r.raio - 3, m = Math.max(Math.abs(dx), Math.abs(dz));
-            if (m < r.raio - 4) {
-                // Pula o miolo do reino de uma vez.
-                i += r.raio - 5 - dx;
-                continue;
-            }
+            int dx = i % lado - r.raio - 3, dz = i / lado - r.raio - 3;
+            // As muralhas são redondas ou tortas: só o anel de fora entra na obra.
+            double longe = Math.hypot(dx, dz);
+            if (longe < r.raio * 0.7 || longe > r.raio * 1.2 + 3) continue;
             int x = r.x + dx, z = r.z + dz;
             if (!n.hasChunk(x >> 4, z >> 4)) break;
             feitas++;

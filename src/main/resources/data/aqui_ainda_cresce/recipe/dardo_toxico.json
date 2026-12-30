@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:iron_nugget"
+    },
+    {
+      "item": "minecraft:glass_pane"
+    },
+    {
+      "item": "aqui_ainda_cresce:residuo_radioativo"
+    }
+  ],
+  "result": {
+    "id": "aqui_ainda_cresce:dardo_toxico",
+    "count": 6
+  }
+}

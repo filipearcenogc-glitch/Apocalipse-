@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "aqui_ainda_cresce:item/perneiras_estrada"
+  }
+}
