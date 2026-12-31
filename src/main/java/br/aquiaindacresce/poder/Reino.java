@@ -4,7 +4,8 @@ package br.aquiaindacresce.poder;
 public final class Reino {
     public static final int NIVEL_MAXIMO = 5;
     private static final String[] NIVEIS = {"", "Acampamento", "Vila", "Fortaleza", "Cidade", "Império"};
-    private static final int[] TETO = {0, 12, 24, 40, 50, 60}, SUCATA = {0, 0, 80, 160, 320, 600}, FICHAS = {0, 0, 40, 100, 220, 450};
+    private static final int[] TETO = {0, 12, 24, 40, 50, 60}, SUCATA = {0, 0, 80, 160, 320, 600}, FICHAS = {0, 0, 40, 100, 220, 450},
+            CARROS = {0, 0, 1, 3, 5, 7}, DEFESAS = {0, 1, 2, 4, 5, 6};
 
     public final String id;
     public String nome, rei;
@@ -23,6 +24,8 @@ public final class Reino {
     public int nivel;
     /** Dia do último ataque ordenado por um jogador. */
     public long ultimoAtaque = -1;
+    /** O arsenal: conjuntos de armadura, armas pesadas, carros de guerra e canhões de defesa. Peça solta espera até fechar um conjunto de 4. */
+    public int armaduras, pecas, armas, carros, defesas;
 
     public Reino(String id, String nome, String rei, Ideologia ideologia, int x, int y, int z, int raio, int forca, int muralha) {
         this.id = id;
@@ -39,6 +42,104 @@ public final class Reino {
         this.comida = 120;
         this.sucata = 60;
         this.fichas = 60;
+        int[] a = switch (id) {
+            case "A" -> new int[] {8, 10, 1, 3};
+            case "B" -> new int[] {6, 8, 0, 2};
+            case "C" -> new int[] {7, 8, 1, 3};
+            case "D" -> new int[] {8, 9, 2, 4};
+            case "N" -> new int[] {10, 6, 1, 4};
+            default -> new int[] {forca / 3, forca / 3, 0, forca > 0 ? 1 : 0};
+        };
+        armaduras = a[0];
+        armas = a[1];
+        carros = a[2];
+        defesas = a[3];
+    }
+
+    // ---------------------------------------------------------------- arsenal
+
+    public int tetoDeCarros() {
+        return CARROS[nivel];
+    }
+
+    public int tetoDeDefesas() {
+        return DEFESAS[nivel];
+    }
+
+    /** Quantos marcham num ataque. Reino fundado por jogador manda milícia conforme o nível; os aliados dele vão por fora. */
+    public int tropa() {
+        return novo() && deJogador() ? nivel < 2 ? 0 : nivel * 3 - 1 : Math.min(12, 2 + forca / 3);
+    }
+
+    public int comidaDaMarcha() {
+        return tropa() * 4;
+    }
+
+    /** Carros que é preciso ter para romper a muralha deste reino. */
+    public int carrosParaRomper() {
+        return 1 + muralha;
+    }
+
+    /** Ninguém toma um reino maior que o seu. */
+    public int nivelParaTomar() {
+        return Math.max(2, nivel);
+    }
+
+    /** O que este reino ainda precisa juntar para marchar contra o alvo. Vazio quando está pronto. */
+    public String faltaParaAtacar(Reino alvo) {
+        java.util.List<String> l = new java.util.ArrayList<>();
+        if (nivel < alvo.nivelParaTomar()) l.add("ser " + NIVEIS[alvo.nivelParaTomar()]);
+        int t = tropa();
+        if (armaduras < t) l.add(t - armaduras + (t - armaduras == 1 ? " armadura" : " armaduras"));
+        if (armas < t) l.add(t - armas + (t - armas == 1 ? " arma pesada" : " armas pesadas"));
+        int c = alvo.carrosParaRomper() - carros;
+        if (c > 0) l.add(c + (c == 1 ? " carro de guerra" : " carros de guerra"));
+        if (comida < comidaDaMarcha()) l.add(comidaDaMarcha() - comida + " de comida");
+        return String.join(", ", l);
+    }
+
+    /** Peças de armadura achadas por aí. Quatro vestem um soldado. Devolve quantas couberam. */
+    public int guardarPecas(int q) {
+        q = Math.max(0, Math.min(q, (teto() - armaduras) * 4 - pecas));
+        pecas += q;
+        armaduras += pecas / 4;
+        pecas %= 4;
+        return q;
+    }
+
+    /** Nulo quando dá para fazer; senão, o que impede. */
+    public String recusaEncomenda(Encomenda e) {
+        int tem = switch (e) { case ARMADURAS -> armaduras; case ARMAS -> armas; case CARRO -> carros; case DEFESA -> defesas; };
+        int cabe = switch (e) { case ARMADURAS, ARMAS -> teto(); case CARRO -> tetoDeCarros(); case DEFESA -> tetoDeDefesas(); };
+        if (tem >= cabe) return nivel >= NIVEL_MAXIMO ? "Não cabe mais nada no arsenal" : cabe == 0 ? "Só a partir de " + NIVEIS[nivel + 1] : NIVEIS[nivel] + " só comporta " + cabe + ". Suba o reino de nível";
+        if (sucata < e.sucata || fichas < e.fichas) return "Custa " + e.sucata + " de sucata" + (e.fichas > 0 ? " e " + e.fichas + " fichas" : "") + ". O cofre não tem";
+        return null;
+    }
+
+    /** Devolve false, sem gastar nada, se não der. */
+    public boolean encomendar(Encomenda e) {
+        if (recusaEncomenda(e) != null) return false;
+        sucata -= e.sucata;
+        fichas -= e.fichas;
+        switch (e) {
+            case ARMADURAS -> armaduras = Math.min(teto(), armaduras + e.quantos);
+            case ARMAS -> armas = Math.min(teto(), armas + e.quantos);
+            case CARRO -> carros++;
+            case DEFESA -> defesas++;
+        }
+        return true;
+    }
+
+    /** Um soldado equipado morreu, e o que ele vestia ficou no chão. */
+    public void perderEquipamento() {
+        armaduras = Math.max(0, armaduras - 1);
+        armas = Math.max(0, armas - 1);
+    }
+
+    /** Quanto o equipamento multiplica a força da tropa: de 1 (trapos) a 1,5 (todo mundo armado e vestido). */
+    public double equipado() {
+        double n = Math.max(1, forca);
+        return 1 + 0.25 * Math.min(1, armaduras / n) + 0.25 * Math.min(1, armas / n);
     }
 
     public boolean deJogador() {

@@ -41,6 +41,8 @@ public final class Mundo {
     /** Vaga de quem morreu ou foi embora → tempo de jogo em que outro ocupa o lugar. */
     public final Map<String, Long> vagas = new LinkedHashMap<>();
     public long ultimoDia = -1;
+    /** Oficial que traiu o próprio rei → reino e dia. Só naquele dia a guarda ainda obedece a ele. */
+    private final Map<String, String> golpistas = new LinkedHashMap<>();
     private int contador;
 
     // ---------------------------------------------------------------- relações
@@ -81,7 +83,10 @@ public final class Mundo {
 
     /** Guerra com o próprio rei acaba com o juramento. */
     private void romper(String reino, String jogador) {
-        if (jogador.startsWith("@") && reino.equals(servos.get(jogador.substring(1)))) deixar(jogador.substring(1));
+        if (!jogador.startsWith("@") || !reino.equals(servos.get(jogador.substring(1)))) return;
+        String uuid = jogador.substring(1);
+        if (carreira(uuid) != null && carreira(uuid).cargo.ordinal() >= Cargo.CAPITAO.ordinal()) golpistas.put(uuid, reino + "|" + ultimoDia);
+        deixar(uuid);
     }
 
     public void trair(String a, String b) {
@@ -89,6 +94,31 @@ public final class Mundo {
         romper(b, a);
         traidos.add(par(a, b));
         relacoes.put(par(a, b), -1);
+    }
+
+    /** Capitão para cima está dentro do palácio: a guarda e os canhões não protegem o rei dele. */
+    public boolean deDentro(String uuid, String reino) {
+        if ((reino + "|" + ultimoDia).equals(golpistas.get(uuid))) return true;
+        return reino.equals(servos.get(uuid)) && carreira(uuid) != null && carreira(uuid).cargo.ordinal() >= Cargo.CAPITAO.ordinal();
+    }
+
+    /** Nulo quando este jogador tem força para segurar o trono que derrubou; senão, o que falta. */
+    public String naoSegura(String uuid, Reino alvo) {
+        if (alvo.nivel == 1 || deDentro(uuid, alvo.id)) return null;
+        Reino meu = reinoDe(uuid), senhor = servindo(uuid);
+        if (meu != null && meu != alvo && meu.nivel >= alvo.nivel || senhor != null && senhor != alvo && senhor.nivel >= alvo.nivel) return null;
+        return "Ninguém obedece a quem não tem um reino à altura. Para tomar " + alvo.nome + " você precisa ter, ou servir, um reino de nível " + alvo.nivel + " (" + alvo.nomeDoNivel() + ")";
+    }
+
+    public static String vagaDoCanhao(String reino, int i) {
+        return "r:" + reino + ":t" + i;
+    }
+
+    /** Canhões de defesa ainda de pé. Enquanto houver um, o rei da ilha não sai do abrigo. */
+    public int canhoes(Reino r, long agora) {
+        int n = 0;
+        for (int i = 0; i < r.defesas; i++) if (vagas.getOrDefault(vagaDoCanhao(r.id, i), 0L) <= agora) n++;
+        return n;
     }
 
     /** Fim de guerra sem amizade. */
@@ -231,20 +261,26 @@ public final class Mundo {
         if (alvo.deJogador()) return "Aquele trono é de um jogador. Isso se resolve cara a cara.";
         if (de.ultimoAtaque == ultimoDia) return "O exército já marchou hoje. Deixe os homens dormirem.";
         if (de.forca < minimo) return "Com " + de.forca + " soldados? Isso é enterro, não ataque.";
-        return null;
+        String falta = de.faltaParaAtacar(alvo);
+        return falta.isEmpty() ? null : "Ainda não estamos prontos. Falta " + falta + ".";
     }
 
     /** O comandante vai junto: o exército espera por ele diante do inimigo. */
     public void marchar(String uuid, Reino de, Reino alvo) {
         ordenou(uuid, de);
         de.ultimoAtaque = ultimoDia;
-        campanhas.put(uuid, new Campanha(de.id, alvo.id, ultimoDia + Campanha.PRAZO));
+        de.comida -= Math.min(de.comida, de.comidaDaMarcha());
+        campanhas.put(uuid, new Campanha(de.id, alvo.id, ultimoDia + 1, ultimoDia + Campanha.PRAZO));
+        // Exército em marcha não é segredo: do outro lado também se preparam.
+        alvo.somarForca(3);
+        alvo.armaduras = Math.min(alvo.teto(), alvo.armaduras + 3);
     }
 
     /** O exército vai sozinho e a conta sai na hora. */
     public Combate mandar(String uuid, Reino de, Reino alvo, Random a, List<Noticia> n) {
         ordenou(uuid, de);
         de.ultimoAtaque = ultimoDia;
+        de.comida -= Math.min(de.comida, de.comidaDaMarcha());
         return atacar(uuid, de, alvo, a, n);
     }
 
@@ -361,7 +397,12 @@ public final class Mundo {
         merecer(uuid, -10);
         for (Reino r : reinos.values()) {
             if (!r.dono.equals(uuid)) continue;
-            if (matador != null && !matador.equals(uuid)) n.add(conquistar(r.id, matador));
+            if (matador != null && !matador.equals(uuid) && naoSegura(matador, r) != null) {
+                // Reino crescido aguenta perder o rei por uma noite.
+                r.forca = r.forca * 3 / 4;
+                r.tensao = Math.min(100, r.tensao + 25);
+                n.add(new Noticia(Tipo.GOLPE, r.id, chave(matador), fama(matador).nome + " matou " + r.rei + ", mas não teve força para tomar " + r.nome));
+            } else if (matador != null && !matador.equals(uuid)) n.add(conquistar(r.id, matador));
             else {
                 String antigo = r.rei, era = r.nome;
                 trocarRei(r, novoRei != null ? novoRei : nomeNovo(acaso), acaso);
@@ -492,6 +533,7 @@ public final class Mundo {
         } else {
             r.tensao = Math.max(0, r.tensao - 3 - Math.min(8, r.casas * 2));
             if (!r.deJogador() && r.forca < r.teto() && a.nextInt(2) == 0) r.forca++;
+            if (!r.deJogador()) armar(r, a);
         }
         r.comida = Math.min(r.comida, 600);
         if (!r.novo() && r.muralha < 2 && r.sucata >= CUSTO_MURALHA) {
@@ -502,6 +544,14 @@ public final class Mundo {
         // Rei da ilha só cresce sozinho quando está sobrando. Com um servo ajudando, vai bem mais rápido.
         if (!r.deJogador() && r.nivel < Reino.NIVEL_MAXIMO && r.sucata >= 2 * r.sucataParaSubir() && r.fichas >= 2 * r.fichasParaSubir() && r.subir())
             n.add(new Noticia(Tipo.NIVEL, r.id, "", r.nome + " cresceu. Agora é " + r.nomeDoNivel()));
+    }
+
+    /** As oficinas de um rei da ilha não param: aos poucos ele se arma até onde o nível deixa. */
+    private static void armar(Reino r, Random a) {
+        if (r.armaduras < r.forca && a.nextInt(3) == 0) r.armaduras++;
+        if (r.armas < r.forca && a.nextInt(3) == 0) r.armas++;
+        if (r.carros < r.tetoDeCarros() && a.nextInt(20) == 0) r.carros++;
+        if (r.defesas < r.tetoDeDefesas() && a.nextInt(20) == 0) r.defesas++;
     }
 
     private void diplomacia(Reino p, Reino q, Random a, List<Noticia> n, Set<String> protegidos) {
@@ -555,14 +605,25 @@ public final class Mundo {
 
     private Combate combate(Reino atacante, Reino defensor, Random a, List<Noticia> n, double comando) {
         int antesA = atacante.forca, antesD = defensor.forca;
-        double fa = atacante.forca * atacante.ideologia.dano * atacante.porte() * comando * (0.6 + a.nextDouble() * 0.8);
-        double fd = defensor.forca * defensor.ideologia.dano * defensor.porte() * (1.05 + defensor.muralha * 0.15) * (0.6 + a.nextDouble() * 0.8);
+        double fa = atacante.forca * atacante.ideologia.dano * atacante.porte() * atacante.equipado() * (1 + 0.07 * atacante.carros) * comando * (0.6 + a.nextDouble() * 0.8);
+        double fd = defensor.forca * defensor.ideologia.dano * defensor.porte() * defensor.equipado() * (1.05 + defensor.muralha * 0.12 + defensor.defesas * 0.05) * (0.6 + a.nextDouble() * 0.8);
         atacante.forca = Math.max(3, atacante.forca - (int) (2 + fd * 0.12));
         defensor.forca = Math.max(0, defensor.forca - (int) (1 + fa * 0.12));
-        boolean tomou = fa > fd && defensor.forca <= 5;
+        gastar(atacante, antesA - atacante.forca);
+        gastar(defensor, antesD - defensor.forca);
+        // Sem carro para romper a muralha, ou vindo de um reino menor, o ataque sangra o inimigo mas não toma o trono.
+        boolean tomou = fa > fd && defensor.forca <= 5 && atacante.carros >= defensor.carrosParaRomper() && atacante.nivel >= defensor.nivel;
+        if (atacante.carros > 0 && a.nextInt(100) < (fa > fd ? 20 : 45)) atacante.carros--;
+        if (fa > fd && defensor.defesas > 0 && a.nextInt(100) < 35) defensor.defesas--;
         Combate c = new Combate(fa > fd, tomou, antesA - atacante.forca, antesD - defensor.forca);
         if (tomou) tomar(atacante, defensor, a, n);
         return c;
+    }
+
+    /** Metade do que os mortos levavam se perde. */
+    private static void gastar(Reino r, int mortos) {
+        r.armaduras = Math.max(0, r.armaduras - mortos / 2);
+        r.armas = Math.max(0, r.armas - mortos / 2);
     }
 
     private void tomar(Reino atacante, Reino defensor, Random a, List<Noticia> n) {
@@ -590,7 +651,8 @@ public final class Mundo {
         l.add("dia\t" + ultimoDia + "\t" + contador);
         for (Reino r : reinos.values())
             l.add(String.join("\t", "reino", r.id, limpo(r.nome), limpo(r.rei), r.dono, r.ideologia.name(), "" + r.x, "" + r.y, "" + r.z, "" + r.raio, "" + r.forca,
-                    "" + r.comida, "" + r.sucata, "" + r.fichas, "" + r.muralha, "" + r.muralhaPronta, "" + r.tensao, "" + r.madeira, "" + r.metal, "" + r.casas, "" + r.hortas, "" + r.nivel, "" + r.ultimoAtaque));
+                    "" + r.comida, "" + r.sucata, "" + r.fichas, "" + r.muralha, "" + r.muralhaPronta, "" + r.tensao, "" + r.madeira, "" + r.metal, "" + r.casas, "" + r.hortas, "" + r.nivel, "" + r.ultimoAtaque,
+                    "" + r.armaduras, "" + r.pecas, "" + r.armas, "" + r.carros, "" + r.defesas));
         for (Obra o : obras) l.add(o.salvar());
         relacoes.forEach((k, v) -> l.add("rel\t" + k + "\t" + v));
         traidos.forEach(k -> l.add("traido\t" + k));
@@ -599,7 +661,7 @@ public final class Mundo {
         servos.forEach((k, v) -> l.add("servo\t" + k + "\t" + v));
         for (String u : servos.keySet()) l.add(carreira(u) == null ? "" : carreira(u).salvar(u));
         l.removeIf(String::isEmpty);
-        campanhas.forEach((k, c) -> l.add("campanha\t" + k + "\t" + c.atacante + "\t" + c.defensor + "\t" + c.prazo));
+        campanhas.forEach((k, c) -> l.add("campanha\t" + k + "\t" + c.atacante + "\t" + c.defensor + "\t" + c.prazo + "\t" + c.saida));
         vagas.forEach((k, v) -> l.add("vaga\t" + k + "\t" + v));
         return l;
     }
@@ -633,6 +695,14 @@ public final class Mundo {
                         r.nivel = Integer.parseInt(c[21]);
                         r.ultimoAtaque = Long.parseLong(c[22]);
                     }
+                    // Mundo anterior ao arsenal: cada reino fica com o que teria no primeiro dia.
+                    if (c.length > 27) {
+                        r.armaduras = Integer.parseInt(c[23]);
+                        r.pecas = Integer.parseInt(c[24]);
+                        r.armas = Integer.parseInt(c[25]);
+                        r.carros = Integer.parseInt(c[26]);
+                        r.defesas = Integer.parseInt(c[27]);
+                    } else if (r.novo() && r.deJogador()) r.defesas = 0;
                     m.reinos.put(r.id, r);
                 }
                 case "obra" -> m.obras.add(Obra.ler(c));
@@ -648,7 +718,7 @@ public final class Mundo {
                 case "vaga" -> m.vagas.put(c[1], Long.parseLong(c[2]));
                 case "servo" -> m.servos.put(c[1], c[2]);
                 case "carreira" -> m.carreiras.put(c[1], Carreira.ler(c));
-                case "campanha" -> m.campanhas.put(c[1], new Campanha(c[2], c[3], Long.parseLong(c[4])));
+                case "campanha" -> m.campanhas.put(c[1], new Campanha(c[2], c[3], c.length > 5 ? Long.parseLong(c[5]) : Long.parseLong(c[4]) - 3, Long.parseLong(c[4])));
                 default -> { }
             }
         }
