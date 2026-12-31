@@ -36,5 +36,5 @@ aliados com lealdade escondida; prisioneiros (NPC e jogador); obras feitas por a
 - `xvfb-run -a -s "-screen 0 1280x720x24" bash ./gradlew runFotos`: cliente guiado por `run/fotos/roteiro.txt` (comandos em `Fotografo.java`).
 
 ## Testes fora do jogo
-`javac -d /tmp/t src/main/java/br/aquiaindacresce/mundo/*.java src/main/java/br/aquiaindacresce/obras/{Projeto,Material,Obra,Planta}.java src/main/java/br/aquiaindacresce/poder/{Ideologia,Reino,Fama,Lealdade,Cargo,Carreira,Campanha,Ordem,Encomenda,Mundo}.java src/main/java/br/aquiaindacresce/corpo/Medidores.java testes/*.java`
+`javac -d /tmp/t src/main/java/br/aquiaindacresce/mundo/*.java src/main/java/br/aquiaindacresce/obras/{Projeto,Material,Obra,Planta}.java src/main/java/br/aquiaindacresce/poder/{Ideologia,Reino,Fama,Lealdade,Cargo,Carreira,Campanha,Ordem,Encomenda,Feitos,Mundo}.java src/main/java/br/aquiaindacresce/corpo/Medidores.java testes/*.java`
 e `java -cp /tmp/t Teste testes`, `TestePoder`, `TesteCorpo`, `TesteObra`, `Teste mapa mapa.png`.

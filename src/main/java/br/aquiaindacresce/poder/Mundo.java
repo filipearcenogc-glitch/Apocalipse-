@@ -43,6 +43,11 @@ public final class Mundo {
     public long ultimoDia = -1;
     /** Oficial que traiu o próprio rei → reino e dia. Só naquele dia a guarda ainda obedece a ele. */
     private final Map<String, String> golpistas = new LinkedHashMap<>();
+    private final Map<String, Feitos> feitos = new LinkedHashMap<>();
+    /** jogador|reino → último dia em que a notícia ainda vale. */
+    private final Map<String, Long> noticias = new LinkedHashMap<>();
+    /** jogador → reino onde está o espião, e dia em que ele volta. */
+    private final Map<String, String> espioes = new LinkedHashMap<>();
     private int contador;
 
     // ---------------------------------------------------------------- relações
@@ -96,6 +101,65 @@ public final class Mundo {
         relacoes.put(par(a, b), -1);
     }
 
+    public Feitos feitos(String uuid) {
+        return feitos.computeIfAbsent(uuid, k -> new Feitos());
+    }
+
+    /** O que falta para o reino de um jogador crescer: o material dele e a história de quem manda. Nulo no último nível. */
+    public String faltaParaSubir(Reino r) {
+        String a = r.faltaParaSubir();
+        if (a == null || !r.deJogador()) return a;
+        String b = feitos(r.dono).falta(r.nivel + 1);
+        return a.isEmpty() ? b : b.isEmpty() ? a : a + ", " + b;
+    }
+
+    // ---------------------------------------------------------------- espionagem
+
+    public static final int DIAS_DE_NOTICIA = 6, CUSTO_DO_ESPIAO = 25;
+
+    /** O jogador sabe quantos são e como se defendem? */
+    public boolean sabe(String uuid, String reino) {
+        Reino r = reinos.get(reino);
+        return r != null && (r.dono.equals(uuid) || reino.equals(servos.get(uuid)) || noticias.getOrDefault(uuid + "|" + reino, -1L) >= ultimoDia);
+    }
+
+    /** Viu com os próprios olhos, ou o espião contou. */
+    public void observou(String uuid, String reino) {
+        noticias.put(uuid + "|" + reino, ultimoDia + DIAS_DE_NOTICIA);
+    }
+
+    public String recusaEspiao(String uuid, Reino de) {
+        if (espioes.containsKey(uuid)) return "O último espião ainda não voltou.";
+        if (de.fichas < CUSTO_DO_ESPIAO) return "Espião custa " + CUSTO_DO_ESPIAO + " fichas do cofre. Temos " + de.fichas + ".";
+        return de.forca < 1 ? "Não há ninguém para mandar." : null;
+    }
+
+    public void espiar(String uuid, Reino de, Reino alvo) {
+        de.fichas -= CUSTO_DO_ESPIAO;
+        espioes.put(uuid, alvo.id + "|" + de.id + "|" + (ultimoDia + 1));
+    }
+
+    /** O que os espiões de cada jogador têm a dizer hoje. Muralha boa e guarda numerosa pegam mais gente. */
+    public Map<String, String> voltaDosEspioes(Random a) {
+        Map<String, String> m = new LinkedHashMap<>();
+        for (Map.Entry<String, String> e : new ArrayList<>(espioes.entrySet())) {
+            String[] c = e.getValue().split("\\|");
+            if (Long.parseLong(c[2]) > ultimoDia) continue;
+            espioes.remove(e.getKey());
+            Reino alvo = reinos.get(c[0]), de = reinos.get(c[1]);
+            if (alvo == null) continue;
+            if (a.nextInt(100) < Math.min(60, 15 + alvo.nivel * 6 + alvo.muralha * 5)) {
+                if (de != null) de.forca = Math.max(0, de.forca - 1);
+                alvo.somarForca(1);
+                m.put(e.getKey(), "O espião foi pego em " + alvo.nome + ". Mandaram a cabeça dele de volta e reforçaram a guarda.");
+            } else {
+                observou(e.getKey(), alvo.id);
+                m.put(e.getKey(), "O espião voltou de " + alvo.nome + ". " + alvo.relatorio() + ".");
+            }
+        }
+        return m;
+    }
+
     /** Capitão para cima está dentro do palácio: a guarda e os canhões não protegem o rei dele. */
     public boolean deDentro(String uuid, String reino) {
         if ((reino + "|" + ultimoDia).equals(golpistas.get(uuid))) return true;
@@ -104,10 +168,12 @@ public final class Mundo {
 
     /** Nulo quando este jogador tem força para segurar o trono que derrubou; senão, o que falta. */
     public String naoSegura(String uuid, Reino alvo) {
-        if (alvo.nivel == 1 || deDentro(uuid, alvo.id)) return null;
-        Reino meu = reinoDe(uuid), senhor = servindo(uuid);
+        if (deDentro(uuid, alvo.id)) return null;
+        // Reino de um rei caído em desgraça ou de um bando: basta ser alguém que poderia fundar o seu.
+        if (alvo.nivel == 1 && feitos(uuid).falta(1).isEmpty()) return null;
+        Reino meu = reinoDe(uuid), senhor = servindo(uuid) != null && carreira(uuid).cargo.ordinal() >= Cargo.CAPITAO.ordinal() ? servindo(uuid) : null;
         if (meu != null && meu != alvo && meu.nivel >= alvo.nivel || senhor != null && senhor != alvo && senhor.nivel >= alvo.nivel) return null;
-        return "Ninguém obedece a quem não tem um reino à altura. Para tomar " + alvo.nome + " você precisa ter, ou servir, um reino de nível " + alvo.nivel + " (" + alvo.nomeDoNivel() + ")";
+        return "Ninguém obedece a quem não tem um reino à altura. Para tomar " + alvo.nome + " você precisa ter, ou servir como Capitão, um reino de nível " + alvo.nivel + " (" + alvo.nomeDoNivel() + ")";
     }
 
     public static String vagaDoCanhao(String reino, int i) {
@@ -245,10 +311,10 @@ public final class Mundo {
         if (respeito(uuid, r.id) < o.respeito && !r.deJogador()) return "Eu ainda não confio em você para isso. Mostre serviço.";
         if (o.grande && c.diaOrdem == ultimoDia) return "Uma ordem grande por dia. Amanhã eu escuto a próxima.";
         return switch (o) {
-            case ATAQUE -> recusaAtaque(r, alvo, 10);
+            case ATAQUE -> recusaAtaque(uuid, r, alvo, 10);
             case RECRUTAR -> r.forca >= r.teto() ? "Não cabe mais ninguém. O reino precisa crescer primeiro." : r.comida < 30 || r.fichas < 20 ? "Soldado novo custa 30 de comida e 20 fichas. O cofre não tem." : null;
             case MURALHA -> r.novo() || r.muralha >= 2 ? "A muralha já é o melhor que a gente sabe fazer." : r.sucata < CUSTO_MURALHA ? "Muralha nova pede " + CUSTO_MURALHA + " de sucata. Temos " + r.sucata + "." : null;
-            case EVOLUIR -> r.faltaParaSubir() == null ? "Não há mais o que crescer. A ilha inteira já olha para nós." : r.faltaParaSubir().isEmpty() ? null : "Ainda falta: " + r.faltaParaSubir() + ".";
+            case EVOLUIR -> faltaParaSubir(r) == null ? "Não há mais o que crescer. A ilha inteira já olha para nós." : faltaParaSubir(r).isEmpty() ? null : "Ainda falta: " + faltaParaSubir(r) + ".";
             case GUERRA -> relacao(r.id, alvo.id) == -1 ? "Já estamos em guerra com eles." : r.forca < alvo.forca * 0.7 ? "Eles têm " + alvo.forca + " soldados e nós, " + r.forca + ". Eu sou louco, não burro." : null;
             case PAZ -> relacao(r.id, alvo.id) != -1 ? "Não há guerra para acabar." : alvo.forca > r.forca * 1.6 ? "Eles estão ganhando. Por que aceitariam?" : null;
             case ALIANCA -> relacao(r.id, alvo.id) == -1 ? "Primeiro a paz. Depois a gente aperta a mão." : seTrairam(r.id, alvo.id) ? "Eles já nos traíram, ou nós a eles. Não tem volta." : null;
@@ -256,11 +322,12 @@ public final class Mundo {
         };
     }
 
-    public String recusaAtaque(Reino de, Reino alvo, int minimo) {
+    public String recusaAtaque(String uuid, Reino de, Reino alvo, int minimo) {
         if (relacao(de.id, alvo.id) != -1) return "Não estamos em guerra com eles.";
         if (alvo.deJogador()) return "Aquele trono é de um jogador. Isso se resolve cara a cara.";
         if (de.ultimoAtaque == ultimoDia) return "O exército já marchou hoje. Deixe os homens dormirem.";
         if (de.forca < minimo) return "Com " + de.forca + " soldados? Isso é enterro, não ataque.";
+        if (!sabe(uuid, alvo.id)) return "Ninguém marcha às cegas. Mande um espião, ou vá olhar " + alvo.nome + " de perto.";
         String falta = de.faltaParaAtacar(alvo);
         return falta.isEmpty() ? null : "Ainda não estamos prontos. Falta " + falta + ".";
     }
@@ -270,10 +337,21 @@ public final class Mundo {
         ordenou(uuid, de);
         de.ultimoAtaque = ultimoDia;
         de.comida -= Math.min(de.comida, de.comidaDaMarcha());
-        campanhas.put(uuid, new Campanha(de.id, alvo.id, ultimoDia + 1, ultimoDia + Campanha.PRAZO));
+        campanhas.put(uuid, new Campanha(de.id, alvo.id, ultimoDia + Campanha.PRAZO));
         // Exército em marcha não é segredo: do outro lado também se preparam.
         alvo.somarForca(3);
         alvo.armaduras = Math.min(alvo.teto(), alvo.armaduras + 3);
+    }
+
+    /** Quem está cercado passa fome: cada dia de acampamento enfraquece o inimigo. */
+    public void cercar() {
+        for (Campanha c : campanhas.values()) {
+            Reino r = reinos.get(c.defensor);
+            if (!c.armado() || ultimoDia < c.saida || r == null) continue;
+            r.forca = Math.max(Math.min(4, r.forca), r.forca - Campanha.FOME);
+            r.comida = Math.max(0, r.comida - r.forca);
+            r.armaduras = Math.max(0, r.armaduras - 1);
+        }
     }
 
     /** O exército vai sozinho e a conta sai na hora. */
@@ -661,7 +739,10 @@ public final class Mundo {
         servos.forEach((k, v) -> l.add("servo\t" + k + "\t" + v));
         for (String u : servos.keySet()) l.add(carreira(u) == null ? "" : carreira(u).salvar(u));
         l.removeIf(String::isEmpty);
-        campanhas.forEach((k, c) -> l.add("campanha\t" + k + "\t" + c.atacante + "\t" + c.defensor + "\t" + c.prazo + "\t" + c.saida));
+        feitos.forEach((k, f) -> l.add(f.salvar(k)));
+        noticias.forEach((k, d) -> { if (d >= ultimoDia) l.add("noticia\t" + k + "\t" + d); });
+        espioes.forEach((k, e) -> l.add("espiao\t" + k + "\t" + e));
+        campanhas.forEach((k, c) -> l.add("campanha\t" + k + "\t" + c.atacante + "\t" + c.defensor + "\t" + c.prazo + "\t" + c.saida + "\t" + c.x + "\t" + c.y + "\t" + c.z));
         vagas.forEach((k, v) -> l.add("vaga\t" + k + "\t" + v));
         return l;
     }
@@ -718,7 +799,17 @@ public final class Mundo {
                 case "vaga" -> m.vagas.put(c[1], Long.parseLong(c[2]));
                 case "servo" -> m.servos.put(c[1], c[2]);
                 case "carreira" -> m.carreiras.put(c[1], Carreira.ler(c));
-                case "campanha" -> m.campanhas.put(c[1], new Campanha(c[2], c[3], c.length > 5 ? Long.parseLong(c[5]) : Long.parseLong(c[4]) - 3, Long.parseLong(c[4])));
+                case "campanha" -> {
+                    Campanha k = new Campanha(c[2], c[3], Long.parseLong(c[4]));
+                    if (c.length > 8) {
+                        k.armar(Integer.parseInt(c[6]), Integer.parseInt(c[7]), Integer.parseInt(c[8]), 0);
+                        k.saida = Long.parseLong(c[5]);
+                    }
+                    m.campanhas.put(c[1], k);
+                }
+                case "feitos" -> m.feitos.put(c[1], Feitos.ler(c));
+                case "noticia" -> m.noticias.put(c[1], Long.parseLong(c[2]));
+                case "espiao" -> m.espioes.put(c[1], c[2]);
                 default -> { }
             }
         }

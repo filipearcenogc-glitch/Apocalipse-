@@ -98,6 +98,12 @@ public final class Reino {
         return String.join(", ", l);
     }
 
+    /** O que um olheiro conta. */
+    public String relatorio() {
+        return forca + " soldados, " + armaduras + " de armadura e " + armas + " com arma pesada. " + carros + (carros == 1 ? " carro" : " carros") + ", " + defesas + (defesas == 1 ? " canhão" : " canhões") + " e muralha de "
+                + (muralha == 0 ? "madeira" : muralha == 1 ? "sucata" : "metal");
+    }
+
     /** Peças de armadura achadas por aí. Quatro vestem um soldado. Devolve quantas couberam. */
     public int guardarPecas(int q) {
         q = Math.max(0, Math.min(q, (teto() - armaduras) * 4 - pecas));
