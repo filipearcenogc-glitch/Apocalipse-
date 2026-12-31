@@ -638,7 +638,7 @@ public final class Sobrevivente extends PathfinderMob {
         String id = j.getStringUUID();
         if (papel.deReino() && !ofendido && !m.hostil(reino, id) && !m.reinos.getOrDefault(reino, new Reino("", "", "", Ideologia.TIRANIA, 0, 0, 0, 0, 0, 0)).dono.equals(id)) {
             ofendido = true;
-            if (m.relacao(reino, Mundo.chave(id)) == 1 || reino.equals(m.servos.get(id))) {
+            if (m.daCasa(id, reino)) {
                 m.trair(reino, Mundo.chave(id));
                 if (reino.equals(m.servos.get(id))) {
                     Exercito.recuar(j, m, "Você traiu quem mandava na tropa.");

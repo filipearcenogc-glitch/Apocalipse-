@@ -42,7 +42,7 @@ public final class EntreJogadores {
 
     private static final int DURACAO = 20 * 60 * 10, CORDA = 9;
     private static final Map<UUID, Cativeiro> CATIVOS = new HashMap<>();
-    /** Quem propôs aliança → para quem. */
+    /** Quem pediu para servir → a quem. */
     private static final Map<UUID, UUID> PROPOSTAS = new HashMap<>();
     /** Quem cobra → de quem. */
     private static final Map<UUID, UUID> COBRANCAS = new HashMap<>();
@@ -74,7 +74,7 @@ public final class EntreJogadores {
         Fama f = m.fama(o.getStringUUID());
         Cativeiro c = CATIVOS.get(o.getUUID());
         List<Botao> b = new ArrayList<>();
-        b.add(botao(nome(o), null, f.titulo(), dele == null ? "Sem reino" : "Manda em " + dele.nome, rel == 1 ? "Aliado" : rel == -1 ? "Em guerra" : "Nem aliado nem inimigo"));
+        b.add(botao(nome(o), null, f.titulo(), dele == null ? "Sem reino" : "Manda em " + dele.nome, rel == 1 ? "Mesma bandeira" : rel == -1 ? "Em guerra" : "Sem bandeira. Nem amigo nem inimigo"));
         if (c != null && c.carcereiro.equals(j.getUUID())) {
             b.add(botao("Exigir 20 fichas de resgate", p -> {
                 COBRANCAS.put(p.getUUID(), o.getUUID());
@@ -97,24 +97,19 @@ public final class EntreJogadores {
             COBRANCAS.put(p.getUUID(), o.getUUID());
             dizer(o, nome(p) + " exige 20 fichas. Clique nele para pagar, ou aguente.", ChatFormatting.YELLOW);
         }, "Ele decide se paga ou se briga"));
-        if (rel != 1) b.add(botao(j.getUUID().equals(PROPOSTAS.get(o.getUUID())) ? "Aceitar aliança" : "Propor aliança", p -> aliar(p, o, m, eu, ele),
-                m.seTrairam(eu, ele) ? "Vocês já se traíram. Não tem volta" : "Os soldados de vocês param de se atacar"));
         Reino casa = m.reinoDe(j.getStringUUID()), senhor = m.servindo(j.getStringUUID());
         if (dele != null && senhor == dele) b.add(botao("Falar com o meu rei", p -> Corte.abrir(p, null, dele), Suditos.enviada(j, dele) != null ? "Ele tem uma missão para você" : "Missões, promoção, soldados e o que você pode fazer"));
         // Dois reis não podem servir um ao outro.
-        if (dele != null && senhor != dele && (casa == null || m.servindo(o.getStringUUID()) != casa)) b.add(botao("Jurar servir", p -> {
-            if (m.relacao(eu, ele) != 1) {
-                dizer(p, "Primeiro vocês precisam ser aliados. Proponha uma aliança.", ChatFormatting.YELLOW);
-                return;
-            }
-            if (m.seTrairam(dele.id, eu)) {
+        if (dele != null && senhor != dele && (casa == null || m.relacao(casa.id, dele.id) != 1)) b.add(botao(casa == null ? "Jurar servir" : "Pôr o meu reino a serviço dele", p -> {
+            if (m.seTrairam(eu, ele) || m.seTrairam(dele.id, eu) || casa != null && m.seTrairam(dele.id, casa.id)) {
                 dizer(p, "Traidor não serve ninguém", ChatFormatting.RED);
                 return;
             }
-            m.jurar(p.getStringUUID(), dele.id);
-            Poder.anunciar(p.server, nome(p) + " agora serve " + dele.nome);
-            dizer(o, "Clique em " + nome(p) + " com a mão vazia, ou use o trono: Meu pessoal. Você decide as missões, a confiança e o que ele pode mexer.", ChatFormatting.GOLD);
-        }, rel == 1 ? "Você cumpre missões dele e ganha a confiança dele" : "Só para aliados"));
+            PROPOSTAS.put(p.getUUID(), o.getUUID());
+            dizer(p, "Você se ajoelhou. Agora é com ele.", ChatFormatting.YELLOW);
+            dizer(o, nome(p) + (casa == null ? " quer servir a você" : " quer pôr " + casa.nome + " a seu serviço") + ". Clique nele com a mão vazia para aceitar.", ChatFormatting.YELLOW);
+        }, casa == null ? "Você cumpre missões dele e ganha a confiança dele" : "O seu reino paga tributo ao dele todo dia"));
+        if (casa != null && j.getUUID().equals(PROPOSTAS.get(o.getUUID()))) b.add(botao(dele == null ? "Aceitar o juramento" : "Aceitar o vassalo", p -> aceitar(p, o, m, casa, eu, ele), "Aqui não há aliados: ou serve, ou é inimigo"));
         if (casa != null && casa == m.servindo(o.getStringUUID())) b.add(botao("Cuidar deste servo", p -> Suditos.pessoa(p, casa, o.getStringUUID(), MenuDeBotoes::fechar), "Missões, confiança, cargo, soldados e permissões"));
         if (rel != -1) b.add(botao(rel == 1 ? "Trair" : "Declarar guerra", p -> {
             boolean traiu = m.guerrear(eu, ele);
@@ -127,25 +122,24 @@ public final class EntreJogadores {
             if (meu != null) m.guerrear(meu.id, ele);
             m.fama(p.getStringUUID()).mudar(3, traiu ? 10 : 0);
             Poder.anunciar(p.server, nome(p) + (traiu ? " traiu " : " declarou guerra a ") + nome(o));
-        }, rel == 1 ? "Nunca mais haverá aliança" : "Aliados e soldados vão atirar"));
+        }, rel == 1 ? "Traição não tem volta" : "Aliados e soldados vão atirar"));
         MenuDeBotoes.abrir(j, o, nome(o), rel == 1 ? "Vocês estão do mesmo lado. Por enquanto." : rel == -1 ? "Vocês estão em guerra." : "Um sobrevivente como você. Confiar ou não é problema seu.", b);
     }
 
-    private static void aliar(ServerPlayer j, ServerPlayer o, Mundo m, String eu, String ele) {
-        if (m.seTrairam(eu, ele)) dizer(j, "Vocês já se traíram. Aqui não existe segunda chance.", ChatFormatting.RED);
-        else if (!j.getUUID().equals(PROPOSTAS.get(o.getUUID()))) {
-            PROPOSTAS.put(j.getUUID(), o.getUUID());
-            dizer(j, "Proposta feita", ChatFormatting.YELLOW);
-            dizer(o, nome(j) + " propõe aliança. Clique nele com a mão vazia para aceitar.", ChatFormatting.YELLOW);
+    private static void aceitar(ServerPlayer j, ServerPlayer o, Mundo m, Reino casa, String eu, String ele) {
+        if (!j.getUUID().equals(PROPOSTAS.remove(o.getUUID()))) return;
+        Reino dele = m.reinoDe(o.getStringUUID());
+        if (m.seTrairam(eu, ele) || m.seTrairam(casa.id, ele)) dizer(j, "Vocês já se traíram. Aqui não existe segunda chance.", ChatFormatting.RED);
+        else if (dele != null) {
+            if (m.ajoelhar(dele.id, casa.id)) Poder.anunciar(j.server, dele.nome + " agora serve a " + casa.nome);
         } else {
-            PROPOSTAS.remove(o.getUUID());
-            m.aliar(eu, ele);
-            Reino a = m.reinoDe(j.getStringUUID()), b = m.reinoDe(o.getStringUUID());
-            if (a != null) m.aliar(a.id, ele);
-            if (b != null) m.aliar(b.id, eu);
-            if (a != null && b != null) m.aliar(a.id, b.id);
-            Poder.anunciar(j.server, nome(j) + " e " + nome(o) + " firmaram aliança");
+            m.esquecerRixa(eu, ele);
+            m.esquecerRixa(casa.id, ele);
+            m.jurar(o.getStringUUID(), casa.id);
+            Poder.anunciar(j.server, nome(o) + " agora serve " + casa.nome);
+            dizer(j, "Clique em " + nome(o) + " com a mão vazia, ou use o trono: Meu pessoal. Você decide as missões, a confiança e o que ele pode mexer.", ChatFormatting.GOLD);
         }
+        MenuDeBotoes.fechar(j);
     }
 
     // ---------------------------------------------------------------- cativeiro

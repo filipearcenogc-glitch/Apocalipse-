@@ -3,7 +3,7 @@ package br.aquiaindacresce.poder;
 /** O que um servo pode mandar fazer em nome do rei. As grandes só podem ser dadas uma vez por dia. */
 public enum Ordem {
     ATAQUE(Cargo.CAPITAO, 35, true, Permissao.ATAQUE), RECRUTAR(Cargo.CAPITAO, 30, false, Permissao.OBRAS), MURALHA(Cargo.CAPITAO, 30, false, Permissao.OBRAS), EVOLUIR(Cargo.CAPITAO, 30, false, Permissao.OBRAS), ARMAR(Cargo.CAPITAO, 30, false, Permissao.ARSENAL),
-    GUERRA(Cargo.GENERAL, 45, true, Permissao.POLITICA), PAZ(Cargo.GENERAL, 45, true, Permissao.POLITICA), ALIANCA(Cargo.GENERAL, 45, true, Permissao.POLITICA), REGIME(Cargo.MAO, 65, true, Permissao.POLITICA), COFRE(Cargo.MAO, 65, false, Permissao.COFRE);
+    GUERRA(Cargo.GENERAL, 45, true, Permissao.POLITICA), JOELHO(Cargo.GENERAL, 45, true, Permissao.POLITICA), REGIME(Cargo.MAO, 65, true, Permissao.POLITICA), COFRE(Cargo.MAO, 65, false, Permissao.COFRE);
 
     public final Cargo cargo;
     public final int respeito;

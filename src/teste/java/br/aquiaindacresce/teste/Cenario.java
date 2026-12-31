@@ -64,7 +64,7 @@ final class Cenario {
         n.setWeatherParameters(1000000, 0, false, false);
         Mundo m = Estado.de(n.getServer());
         try {
-            for (String c : new String[] {"relacoes", "traidos", "respeito", "carreiras", "golpistas", "feitos", "noticias", "espioes", "acessos", "ganhos", "moradias"}) {
+            for (String c : new String[] {"relacoes", "traidos", "respeito", "carreiras", "golpistas", "feitos", "noticias", "espioes", "acessos", "ganhos", "moradias", "vassalos", "ataques", "bercos", "desarmados", "intrusos"}) {
                 Field f = Mundo.class.getDeclaredField(c);
                 f.setAccessible(true);
                 if (f.get(m) instanceof Map<?, ?> k) k.clear();
@@ -75,7 +75,6 @@ final class Cenario {
         }
         m.reinos.clear();
         m.reinos.putAll(Mundo.inicial().reinos);
-        m.guerrear("C", "D");
         m.famas.clear();
         m.servos.clear();
         m.campanhas.clear();

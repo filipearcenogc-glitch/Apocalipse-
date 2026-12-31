@@ -71,7 +71,7 @@ public final class Mapas {
         String id = j.getStringUUID();
         List<EstadoDoMapa.Reino> reinos = new ArrayList<>();
         for (Reino r : m.reinos.values())
-            reinos.add(new EstadoDoMapa.Reino(r.nome, r.rei, r.x, r.z, r.dono.equals(id) ? 2 : m.relacao(r.id, Mundo.chave(id)) == 1 ? 1 : m.hostil(r.id, id) ? -1 : 0));
+            reinos.add(new EstadoDoMapa.Reino(r.nome, r.rei, r.x, r.z, r.dono.equals(id) ? 2 : m.daCasa(id, r.id) ? 1 : m.hostil(r.id, id) ? -1 : 0));
         List<Integer> apagados = new ArrayList<>();
         m.vagas.forEach((k, v) -> {
             if (!k.startsWith("l:") || !k.endsWith(":0")) return;

@@ -83,7 +83,7 @@ public final class Corte {
         if (jogador ? m.pode(id, r, Permissao.ATAQUE) : k.ordinal() >= Ordem.ATAQUE.cargo.ordinal()) b.add(botao("Comandar o exército", x -> Exercito.escolherAlvo(x, s, r, m, (y, o) -> m.recusaOrdem(Ordem.ATAQUE, id, o), y -> abrir(y, s, r)), "Ataca um reino inimigo, com a permissão de " + r.rei));
         if (!jogador && k.ordinal() >= Ordem.ATAQUE.cargo.ordinal()) b.add(botao("Arsenal", x -> Arsenal.abrir(x, s, r, y -> abrir(y, s, r)), "Armaduras: " + r.armaduras + ", armas: " + r.armas + ", carros: " + r.carros, "Guardar o que você achou e mandar a oficina trabalhar"));
         if (jogador ? m.pode(id, r, Permissao.OBRAS) : k.ordinal() >= Ordem.ATAQUE.cargo.ordinal()) b.add(botao("Melhorar o reino", x -> melhorar(x, s, r), "Subir de nível, erguer muralha e recrutar"));
-        if (jogador ? m.pode(id, r, Permissao.POLITICA) : k.ordinal() >= Ordem.GUERRA.cargo.ordinal()) b.add(botao("Aconselhar guerra ou paz", x -> politica(x, s, r), "Escolhe amigos e inimigos do reino"));
+        if (jogador ? m.pode(id, r, Permissao.POLITICA) : k.ordinal() >= Ordem.GUERRA.cargo.ordinal()) b.add(botao("Falar dos outros reinos", x -> politica(x, s, r), "Escolhe amigos e inimigos do reino"));
         if (jogador ? m.pode(id, r, Permissao.POLITICA) : k == Cargo.MAO) b.add(botao("Mudar o regime", x -> {
                 String nao = m.recusaOrdem(Ordem.REGIME, id, null);
                 if (nao == null) {
@@ -259,38 +259,27 @@ public final class Corte {
         for (Reino o : m.reinos.values()) {
             if (o == r || o.dono.equals(id)) continue;
             int rel = m.relacao(r.id, o.id);
-            if (rel == -1) b.add(botao("Paz com " + o.nome, x -> {
-                ordem(x, s, r, Ordem.PAZ, o, () -> {
+            if (rel == -1) b.add(botao("Exigir que " + o.nome + " se ajoelhe", x -> {
+                ordem(x, s, r, Ordem.JOELHO, o, () -> {
                     m.ordenou(id, r);
-                    m.paz(r.id, o.id);
-                    Poder.anunciar(x.server, r.nome + " e " + o.nome + " baixaram as armas");
-                    return "Paz. Até alguém ficar forte demais.";
+                    m.ajoelhar(o.id, r.id);
+                    Poder.anunciar(x.server, o.nome + " se ajoelhou diante de " + r.nome);
+                    return "Eles dobraram os joelhos. Agora vigie as mãos deles.";
                 });
                 politica(x, s, r);
-            }, "Em guerra. " + o.forca + " soldados"));
-            else {
-                if (rel == 0) b.add(botao("Aliança com " + o.nome, x -> {
-                    ordem(x, s, r, Ordem.ALIANCA, o, () -> {
-                        m.ordenou(id, r);
-                        m.aliar(r.id, o.id);
-                        Poder.anunciar(x.server, r.nome + " e " + o.nome + " firmaram aliança");
-                        return "Aperte a mão deles. E conte os dedos depois.";
-                    });
-                    politica(x, s, r);
-                }, o.rei + ". " + o.forca + " soldados"));
-                b.add(botao((rel == 1 ? "Trair " : "Guerra contra ") + o.nome, x -> {
-                    ordem(x, s, r, Ordem.GUERRA, o, () -> {
-                        m.ordenou(id, r);
-                        boolean traiu = m.guerrear(r.id, o.id);
-                        Poder.anunciar(x.server, r.nome + (traiu ? " traiu " : " declarou guerra a ") + o.nome);
-                        return "Então é guerra. Prepara a tropa.";
-                    });
-                    politica(x, s, r);
-                }, rel == 1 ? "Hoje são aliados. Aliança quebrada não volta" : o.rei + ". " + o.forca + " soldados"));
-            }
+            }, "Em guerra. " + o.rei + ", " + o.forca + " soldados", "Exige o mesmo nível e o dobro de soldados"));
+            else b.add(botao("Romper com " + o.nome, x -> {
+                ordem(x, s, r, Ordem.GUERRA, o, () -> {
+                    m.ordenou(id, r);
+                    m.guerrear(r.id, o.id);
+                    Poder.anunciar(x.server, r.nome + " traiu " + o.nome);
+                    return "Então é guerra. Prepara a tropa.";
+                });
+                politica(x, s, r);
+            }, m.senhorDe(o.id) == r ? "Vassalo nosso: paga tributo todo dia" : m.senhorDe(r.id) == o ? "Hoje servimos a eles" : "Serve ao mesmo senhor que nós", "Traição não tem volta"));
         }
         b.add(botao("Voltar", x -> abrir(x, s, r)));
-        MenuDeBotoes.abrir(j, s, "Guerra ou paz", "Temos " + r.forca + " soldados. Fale um nome e o que fazer com ele.", b);
+        MenuDeBotoes.abrir(j, s, "De joelhos ou em guerra", "Temos " + r.forca + " soldados. Fale um nome e o que fazer com ele.", b);
     }
 
     private static void cargos(ServerPlayer j, Sobrevivente s, Reino r) {

@@ -352,7 +352,7 @@ public final class Populacao {
                 if (Math.hypot(x - j.getX(), z - j.getZ()) > 78) continue;
                 Zona zona = Ilha.zona(x, z);
                 double sorte = Ruido.acaso(gx, gz, 402), dia = switch (zona) { case MAR -> 0; case A -> 0.3; case B -> 0.42; case C, D -> 0.5; default -> 0.95; };
-                if (dia == 0 || sorte > dia * 2.1 || Ilha.costa(x, z) < 8 || m.em(x, z) != null || Jardim.dentro(x, z) || Lugares.em(x, z) != null || Math.hypot(x - Ilha.INICIO_X, z - Ilha.INICIO_Z) < 48) continue;
+                if (dia == 0 || sorte > dia * 2.1 || Ilha.costa(x, z) < 8 || m.em(x, z) != null || Jardim.dentro(x, z) || Lugares.em(x, z) != null || br.aquiaindacresce.mundo.Bercos.perto(x, z, 48)) continue;
                 boolean noturna = sorte > dia;
                 double e = Ruido.acaso(gx, gz, 403);
                 boolean brabo = zona == Zona.NUCLEO;

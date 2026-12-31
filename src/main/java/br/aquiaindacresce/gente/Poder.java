@@ -38,7 +38,33 @@ public final class Poder {
 
     @SubscribeEvent
     public static void entrou(PlayerEvent.PlayerLoggedInEvent e) {
-        if (e.getEntity() instanceof ServerPlayer j && Fogueiras.naIlha(j.level())) Estado.de(j.server).fama(j.getStringUUID()).nome = j.getGameProfile().getName();
+        if (!(e.getEntity() instanceof ServerPlayer j) || !Fogueiras.naIlha(j.level())) return;
+        Mundo m = Estado.de(j.server);
+        String id = j.getStringUUID();
+        boolean novato = !m.famas.containsKey(id);
+        m.fama(id).nome = j.getGameProfile().getName();
+        if (m.temBerco(id)) return;
+        if (!novato) m.bercoAntigo(id);
+        else {
+            acordar(j, m);
+            j.sendSystemMessage(Component.literal("Você acordou sozinho. Aqui ninguém é aliado de ninguém: ou você serve a um rei, ou está em guerra com todos. Vire servo, vire rei, ou erga o seu próprio reino.").withStyle(ChatFormatting.GRAY));
+        }
+    }
+
+    /** Leva o jogador ao lugar onde ele acordou na ilha. */
+    private static void acordar(ServerPlayer j, Mundo m) {
+        int[] b = m.berco(j.getStringUUID());
+        ServerLevel n = j.server.overworld();
+        n.getChunk(b[0] >> 4, b[1] >> 4);
+        j.teleportTo(n, b[0] + 0.5, n.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, b[0], b[1]), b[1] + 0.5, 180, 0);
+    }
+
+    /** Sem cama, cada um volta ao próprio começo, e não ao dos outros. */
+    @SubscribeEvent
+    public static void renasceu(PlayerEvent.PlayerRespawnEvent e) {
+        if (e.isEndConquered() || !(e.getEntity() instanceof ServerPlayer j) || j.getRespawnPosition() != null || !Fogueiras.naIlha(j.level())) return;
+        Mundo m = Estado.de(j.server);
+        if (m.temBerco(j.getStringUUID())) acordar(j, m);
     }
 
     @SubscribeEvent
@@ -62,6 +88,8 @@ public final class Poder {
         ServerLevel n = s.overworld();
         Set<String> protegidos = new HashSet<>();
         for (Reino r : m.reinos.values()) if (dono(s, r) != null) protegidos.add(r.id);
+        m.ausentes.clear();
+        for (Reino r : m.reinos.values()) if (r.deJogador() && s.getPlayerList().getPlayer(java.util.UUID.fromString(r.dono)) == null) m.ausentes.add(r.dono);
         m.cercar();
         Exercito.dia(s, m);
         m.voltaDosEspioes(new Random(n.getRandom().nextLong())).forEach((id, t) -> {
@@ -94,11 +122,16 @@ public final class Poder {
         return j != null && j.isAlive() && j.level() == s.overworld() && Math.hypot(j.getX() - r.x, j.getZ() - r.z) < r.raio + 60 ? j : null;
     }
 
+    /** Quantos soldados um reino manda para atacar outro. */
+    static int leva(Reino de) {
+        return Math.min(14, 4 + de.forca / 4);
+    }
+
     private static void cerco(ServerLevel n, Reino de, Reino alvo) {
         ServerPlayer j = dono(n.getServer(), alvo);
         if (j == null || de == null) return;
         double ang = n.getRandom().nextDouble() * Math.PI * 2;
-        int total = Math.min(12, 4 + de.forca / 4), vieram = 0;
+        int total = leva(de), vieram = 0;
         for (int i = 0; i < total; i++) {
             double d = alvo.raio + 22 + n.getRandom().nextInt(8), a = ang + (n.getRandom().nextDouble() - 0.5) * 0.5;
             Sobrevivente s = Populacao.criar(n, (int) (alvo.x + Math.cos(a) * d), (int) (alvo.z + Math.sin(a) * d), Papel.SOLDADO, de.id);

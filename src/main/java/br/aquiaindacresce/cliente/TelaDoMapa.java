@@ -97,7 +97,7 @@ public final class TelaDoMapa extends Screen {
                 g.fill(x - 5, y - 4, x + 6, y + 5, 0xFF14110F);
                 g.fill(x - 4, y, x + 5, y + 4, cor);
                 for (int k = -4; k <= 4; k += 4) g.fill(x + k, y - 3, x + k + 1, y, cor);
-                ponto(g, mx, my, r.x(), r.z(), 0, 0, r.nome() + ", de " + r.rei() + (r.relacao() == 2 ? " (seu)" : r.relacao() == 1 ? " (aliado)" : r.relacao() == -1 ? " (inimigo)" : ""));
+                ponto(g, mx, my, r.x(), r.z(), 0, 0, r.nome() + ", de " + r.rei() + (r.relacao() == 2 ? " (seu)" : r.relacao() == 1 ? " (mesma bandeira)" : r.relacao() == -1 ? " (inimigo)" : ""));
                 meio(g, r.nome(), x, y + 7, cor);
             }
             boolean pisca = System.currentTimeMillis() / 400 % 2 == 0;

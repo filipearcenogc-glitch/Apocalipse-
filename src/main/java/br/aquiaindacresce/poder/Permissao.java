@@ -7,7 +7,7 @@ public enum Permissao {
     OBRAS("Melhorias", "Subir o nível do reino e recrutar"),
     COFRE("Cofre", "Tirar até 40 fichas por dia"),
     ATAQUE("Comandar ataques", "Espiar, marchar e cercar inimigos com a tropa"),
-    POLITICA("Política", "Guerra, paz, aliança e regime");
+    POLITICA("Política", "Vassalos, guerra e regime");
 
     public final String nome, descricao;
 

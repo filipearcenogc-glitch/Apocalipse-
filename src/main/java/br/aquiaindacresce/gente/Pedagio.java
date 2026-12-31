@@ -39,7 +39,7 @@ public final class Pedagio {
             Mundo m = Estado.de(j.server);
             Reino a = m.reinos.get("A");
             String id = j.getStringUUID();
-            if (a.dono.equals(id) || m.relacao("A", Mundo.chave(id)) == 1 || "A".equals(m.servos.get(id)) || m.hostil("A", id)) return;
+            if (m.daCasa(id, "A") || m.hostil("A", id)) return;
             if (j.serverLevel().getEntitiesOfClass(Sobrevivente.class, j.getBoundingBox().inflate(40), s -> s.papel == Papel.COBRADOR).isEmpty()) return;
             if (meio > 3) j.displayClientMessage(Component.literal("Pedágio à frente: fale com um cobrador ou volte").withStyle(ChatFormatting.YELLOW), true);
             else {

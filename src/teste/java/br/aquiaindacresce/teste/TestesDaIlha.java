@@ -611,7 +611,7 @@ public final class TestesDaIlha {
     }
 
     @GameTest(templateNamespace = "aac_teste", template = V, batch = "alianca", timeoutTicks = 600)
-    public static void guerraAliancaETraicao(GameTestHelper h) {
+    public static void vassaloETraicao(GameTestHelper h) {
         ServerLevel n = h.getLevel();
         Mundo m = comecar(h);
         BlockPos p = palco(n, 10);
@@ -619,21 +619,14 @@ public final class TestesDaIlha {
         String id = j.getStringUUID(), eu = Mundo.chave(id);
         Sobrevivente a = gente(n, Papel.REI, "A", p.getX() + 2.5, p.getY(), p.getZ() + 0.5), b = gente(n, Papel.REI, "B", p.getX() - 2.5, p.getY(), p.getZ() + 0.5);
         h.startSequence().thenExecuteAfter(5, () -> {
-            j.falarCom(a);
-            j.clicar("Propor aliança");
-            ok(m.relacao("A", eu) == 0 && j.leu("Aliança com um fraco?"), "fraco não faz aliança");
-            j.dar(Armas.FICHA.get(), 10);
-            j.falarCom(a);
-            j.clicar("Oferecer tributo");
-            igual(m.respeito(id, "A"), 4, "confiança pelo tributo");
-            j.dar(Armas.FICHA.get(), 10);
-            j.falarCom(a);
-            j.clicar("Oferecer tributo");
+            igual(m.relacao("A", "B"), -1, "ninguém é aliado de ninguém");
+            for (int i = 0; i < 2; i++) {
+                j.dar(Armas.FICHA.get(), 10);
+                j.falarCom(a);
+                ok(!j.temBotao("aliança") && j.temBotao("Jurar servir"), "ou serve, ou é guerra");
+                j.clicar("Oferecer tributo");
+            }
             ok(m.respeito(id, "A") == 4 && j.tem(Armas.FICHA.get()) == 10 && j.leu("Já peguei o seu hoje"), "um tributo por dia");
-            m.fama(id).forca = 60;
-            j.falarCom(a);
-            j.clicar("Propor aliança");
-            ok(m.relacao("A", eu) == 0 && j.leu("Confiança, não"), "medo não basta para aliança");
             for (int i = 0; i < 9; i++) {
                 m.ultimoDia++;
                 j.dar(Armas.FICHA.get(), 10);
@@ -641,18 +634,28 @@ public final class TestesDaIlha {
                 j.clicar("Oferecer tributo");
             }
             igual(m.respeito(id, "A"), 20, "ficha só compra o começo da confiança");
-            j.falarCom(a);
-            j.clicar("Propor aliança");
-            igual(m.relacao("A", eu), 1, "aliança");
-            j.falarCom(a);
-            j.clicar("Trair");
-            igual(m.relacao("A", eu), -1, "guerra depois da traição");
-            ok(m.hostil("A", id) && a.inimigo(j), "os traídos atacam");
-            ok(!m.aliar("A", eu) && m.recusaAlianca("A", id).contains("segunda chance"), "aliança nunca mais");
             j.falarCom(b);
             j.clicar("Declarar guerra");
             igual(m.relacao("B", eu), -1, "guerra declarada");
-            ok(!m.seTrairam("B", eu), "guerra sem aliança não é traição");
+            ok(!m.seTrairam("B", eu), "guerra sem juramento não é traição");
+            // Com um trono, a conversa muda: quem se ajoelha para quem?
+            Reino meu = m.fundar(id, -2900, 70, 0);
+            ok(a.inimigo(j), "rei novo está em guerra com todos");
+            m.desarmados.add(id);
+            ok(!a.inimigo(j), "de mãos limpas ainda se conversa");
+            j.falarCom(a);
+            ok(!j.temBotao("Jurar servir"), "rei não vira servo");
+            j.clicar("Ajoelhe-se diante de");
+            ok(m.relacao("A", meu.id) == -1 && j.leu("reino menor que o meu"), "acampamento não manda em fortaleza");
+            meu.nivel = 3;
+            meu.forca = 60;
+            j.falarCom(a);
+            j.clicar("Ajoelhe-se diante de");
+            ok(m.senhorDe("A") == meu && m.daCasa(id, "A"), "vassalo");
+            j.falarCom(a);
+            j.clicar("Trair");
+            ok(m.relacao("A", meu.id) == -1 && m.hostil("A", id) && a.inimigo(j), "os traídos atacam");
+            ok(!m.ajoelhar("A", meu.id) && m.recusaJoelho(meu, m.reinos.get("A")).contains("segunda chance"), "nunca mais");
         }).thenSucceed();
     }
 
@@ -770,17 +773,23 @@ public final class TestesDaIlha {
             j.clicar("Recrutar");
             igual(r.forca, forca + 3, "recrutou");
             j.clicar("Voltar");
-            ok(!j.temBotao("Aconselhar guerra"), "capitão não faz política");
+            ok(!j.temBotao("Falar dos outros reinos"), "capitão não faz política");
             // General e Mão do Rei.
             m.merecer(id, 500);
             m.mudarRespeito(id, "C", 60);
             j.clicar("Pedir promoção");
-            j.clicar("Aconselhar guerra");
-            j.clicar("Guerra contra Toca Verde");
-            igual(m.relacao("C", "B"), -1, "guerra pedida pelo general");
+            j.clicar("Falar dos outros reinos");
+            m.reinos.get("B").forca = 8;
+            r.forca = 30;
+            j.clicar("Exigir que Toca Verde se ajoelhe");
+            ok(m.senhorDe("B") == r && !m.hostil("B", id), "vassalo pedido pelo general");
+            j.clicar("Romper com Toca Verde");
+            igual(m.relacao("C", "B"), 1, "uma ordem grande por dia");
+            m.carreira(id).diaOrdem = -1;
+            j.clicar("Romper com Toca Verde");
             ok(m.hostil("B", id), "inimigo do reino é inimigo do general");
-            j.clicar("Paz com Toca Verde");
-            igual(m.relacao("C", "B"), -1, "uma ordem grande por dia");
+            igual(m.relacao("C", "B"), -1, "traído");
+            ok(m.recusaJoelho(r, m.reinos.get("B")).contains("segunda chance"), "não tem volta");
             j.clicar("Voltar");
             j.clicar("Pedir promoção");
             igual(m.carreira(id).cargo, Cargo.MAO, "Mão do Rei");
@@ -820,10 +829,11 @@ public final class TestesDaIlha {
         Sobrevivente[] lobo = new Sobrevivente[1];
         BlockPos[] campo = new BlockPos[1];
         h.startSequence().thenExecuteAfter(5, () -> {
+            m.ajoelhar("B", "C");
             j.falarCom(fornalha);
             j.clicar("Meu serviço");
             j.clicar("Comandar o exército");
-            ok(!j.temBotao("Alfândega"), "só ataca inimigo");
+            ok(!j.temBotao("Toca Verde") && j.temBotao("Alfândega"), "todos são inimigos, menos o vassalo");
             j.clicar("Covil");
             j.clicar("Marchar contra");
             ok(j.leu("Ninguém marcha às cegas"), "sem espiar não marcha");
@@ -900,7 +910,6 @@ public final class TestesDaIlha {
             igual(m.carreira(id).merito >= 80 + 45, true, "mérito da vitória");
             ok(m.campanhas.isEmpty() && j.leu("Vitória"), "campanha encerrada");
             // Agora com as próprias mãos: o servo escolhe.
-            m.guerrear("C", "B");
             m.reinos.get("B").defesas = 0;
             Sobrevivente mae = gente(n, Papel.REI, "B", j.getX() + 2, j.getY(), j.getZ());
             mae.hurt(n.damageSources().playerAttack(j), 1000);
@@ -933,7 +942,6 @@ public final class TestesDaIlha {
             igual(r.nivel, 2, "virou vila");
             igual(r.fichas + r.sucata, 0, "gastou");
             ok(j.temBotao("Subir para Fortaleza"), "próximo degrau");
-            m.guerrear(r.id, "A");
             j.clicar("Comandar o exército");
             j.clicar("Alfândega");
             j.clicar("Marchar contra");
@@ -989,11 +997,10 @@ public final class TestesDaIlha {
             for (Boneco x : List.of(a, b, c)) x.getInventory().selected = 8;
             for (Boneco x : List.of(a, b, c)) x.segurar(Items.AIR, 0);
             b.falarCom(a);
+            ok(!b.temBotao("aliança"), "não existe aliança");
             b.clicar("Jurar servir");
-            ok(m.servindo(ib) == null && b.leu("Primeiro vocês precisam ser aliados"), "só aliado serve");
-            b.falarE(a, "Propor aliança");
-            a.falarE(b, "Aceitar aliança");
-            b.falarE(a, "Jurar servir");
+            ok(m.servindo(ib) == null && a.leu("quer servir a você"), "quem decide é a rainha");
+            a.falarE(b, "Aceitar o juramento");
             igual(m.servindo(ib), r[0], "jurou ao rei jogador");
             // Baú do reino: só com licença.
             n.setBlock(bau, Blocks.CHEST.defaultBlockState(), 3);
@@ -1255,11 +1262,12 @@ public final class TestesDaIlha {
         String ka = Mundo.chave(a.getStringUUID()), kb = Mundo.chave(b.getStringUUID());
         h.startSequence().thenExecuteAfter(70, () -> {
             a.falarCom(b);
-            a.clicar("Propor aliança");
-            igual(m.relacao(ka, kb), 0, "aliança só com os dois");
-            b.falarCom(a);
-            b.clicar("Aceitar aliança");
-            igual(m.relacao(ka, kb), 1, "aliados");
+            ok(!a.temBotao("aliança") && !a.temBotao("Jurar servir"), "sem bandeira não há a quem servir");
+            igual(m.relacao(ka, kb), 0, "dois desconhecidos");
+            m.fundar(a.getStringUUID(), -2900, 70, 0);
+            b.falarE(a, "Jurar servir");
+            a.falarE(b, "Aceitar o juramento");
+            igual(m.relacao(ka, kb), 1, "mesma bandeira");
             a.falarCom(b);
             a.clicar("Exigir tributo");
             b.dar(Armas.FICHA.get(), 25);
@@ -1272,8 +1280,8 @@ public final class TestesDaIlha {
             a.clicar("Trair");
             igual(m.relacao(ka, kb), -1, "guerra");
             b.falarCom(a);
-            b.clicar("Propor aliança");
-            ok(b.leu("não existe segunda chance"), "traiu, acabou");
+            b.clicar("Jurar servir");
+            ok(b.leu("Traidor não serve"), "traiu, acabou");
             a.segurar(Diversos.ALGEMA.get(), 1);
             a.falarCom(b);
             ok(a.leu("força para resistir"), "inteiro não se prende");

@@ -115,7 +115,8 @@ public final class Dialogos {
         if (r == null) return;
         String id = j.getStringUUID(), eu = Mundo.chave(id);
         Fama f = m.fama(id);
-        boolean aliado = m.relacao(r.id, eu) == 1, serve = r.id.equals(m.servos.get(id));
+        Reino casa = m.reinoDe(id);
+        boolean jurado = casa != null && m.relacao(casa.id, r.id) == 1, serve = r.id.equals(m.servos.get(id));
         List<Botao> b = new ArrayList<>();
         b.add(botao(r.nome, null, "Rei: " + r.rei, "Regime: " + r.ideologia.nome, "Nível " + r.nivel + ": " + r.nomeDoNivel(), "Soldados: " + r.forca + " de " + r.teto(), "Respeito por você: " + m.respeito(id, r.id), "Sua fama: " + f.titulo()));
         if (serve) b.add(botao("Meu serviço: " + m.carreira(id).cargo.nome, p -> Corte.abrir(p, s, r), "Missões, promoção e ordens"));
@@ -147,17 +148,25 @@ public final class Dialogos {
                 falar(p, s, "Você? Me ameaçando na minha casa? Matem.");
             }
         }, "Funciona se ele tiver medo de você", "Se falhar, todos atacam"));
-        if (!aliado) b.add(botao("Propor aliança", p -> {
-            String nao = m.recusaAlianca(r.id, id);
-            if (nao != null) falar(p, s, nao);
-            else {
-                m.aliar(r.id, eu);
-                Reino meu = m.reinoDe(id);
-                if (meu != null) m.aliar(r.id, meu.id);
-                Poder.anunciar(p.server, p.getGameProfile().getName() + " e " + r.nome + " firmaram aliança");
-            }
-        }, "Exige fama e 20 de confiança", "Quem trai nunca mais se alia"));
-        if (!serve && !aliado && m.reinoDe(id) == null) b.add(botao("Jurar servir", p -> {
+        if (casa != null && !jurado) {
+            b.add(botao("Ajoelhe-se diante de " + casa.nome, p -> {
+                String nao = m.recusaJoelho(casa, r);
+                if (nao != null) falar(p, s, nao);
+                else if (m.ajoelhar(r.id, casa.id)) {
+                    f.mudar(8, 0);
+                    falar(p, s, "Está bem. Meus homens são seus. Por enquanto.");
+                    Poder.anunciar(p.server, r.nome + " se ajoelhou diante de " + casa.nome);
+                }
+            }, "Exige um reino do mesmo nível e o dobro de soldados", "O vassalo paga tributo todo dia e para de atacar você"));
+            b.add(botao("Pôr o meu reino a seu serviço", p -> {
+                if (m.seTrairam(r.id, eu) || !m.ajoelhar(casa.id, r.id)) falar(p, s, "Traidor não serve ninguém.");
+                else {
+                    falar(p, s, "Inteligente. O tributo sai todo dia. Se atrasar, eu mesmo busco.");
+                    Poder.anunciar(p.server, casa.nome + " agora serve a " + r.nome);
+                }
+            }, "Vocês pagam tributo e " + r.nome + " para de atacar", "Os inimigos dele continuam sendo seus"));
+        }
+        if (!serve && casa == null) b.add(botao("Jurar servir", p -> {
             if (m.seTrairam(r.id, eu)) {
                 falar(p, s, "Traidor não serve ninguém.");
                 return;
@@ -167,8 +176,8 @@ public final class Dialogos {
             m.jurar(id, r.id);
             falar(p, s, "Então de joelhos. Começa como servo e recebe 3 fichas por dia. O resto você conquista.");
         }, m.servindo(id) == null ? "Do servo à Mão do Rei: cada cargo dá mais poder" : "Você abandona " + m.servindo(id).nome));
-        b.add(botao(aliado || serve ? "Trair" : "Declarar guerra", p -> {
-            if (aliado || serve) {
+        b.add(botao(jurado || serve ? "Trair" : "Declarar guerra", p -> {
+            if (jurado || serve) {
                 m.trair(r.id, eu);
                 if (serve) Exercito.recuar(p, m, "Você traiu quem mandava na tropa.");
                 if (serve) m.deixar(id);
@@ -179,9 +188,9 @@ public final class Dialogos {
             }
             Reino meu = m.reinoDe(id);
             if (meu != null) m.trair(r.id, meu.id);
-            Poder.anunciar(p.server, p.getGameProfile().getName() + (aliado || serve ? " traiu " : " declarou guerra a ") + r.nome);
-        }, aliado || serve ? "Não tem volta" : "Todos daqui vão atirar em você"));
-        MenuDeBotoes.abrir(j, s, r.rei, aliado ? "Meu aliado. Entre, sente. O que você precisa?" : serve ? m.carreira(id).cargo.ordinal() < 2 ? "Ajoelhe e fale." : m.carreira(id).cargo.nome + ". Fale." : switch (r.id) {
+            Poder.anunciar(p.server, p.getGameProfile().getName() + (jurado || serve ? " traiu " : " declarou guerra a ") + r.nome);
+        }, jurado || serve ? "Não tem volta" : "Todos daqui vão atirar em você"));
+        MenuDeBotoes.abrir(j, s, r.rei, jurado ? "Estamos sob a mesma bandeira. O que você quer?" : serve ? m.carreira(id).cargo.ordinal() < 2 ? "Ajoelhe e fale." : m.carreira(id).cargo.nome + ". Fale." : switch (r.id) {
             case "A" -> "Seja bem-vindo ao último lugar onde dinheiro vale alguma coisa. Compra, vende ou incomoda?";
             case "B" -> "A mata me contou que você vinha. Ela não disse se era para te dar comida ou te dar de comer.";
             case "C" -> "Fala rápido. O ferro esfria e eu perco a paciência.";
@@ -473,16 +482,25 @@ public final class Dialogos {
         for (Reino o : m.reinos.values()) {
             if (o == r || o.dono.equals(id)) continue;
             int rel = m.relacao(r.id, o.id);
-            boolean traiu = m.seTrairam(r.id, o.id) || m.seTrairam(o.id, Mundo.chave(id));
-            b.add(botao(rel == -1 ? o.nome : rel == 1 ? "Trair " + o.nome : "Declarar guerra a " + o.nome, rel == -1 ? null : p -> {
-                String eu = Mundo.chave(id);
-                if (rel == 1) f.mudar(4, 8);
-                if (rel == 1) m.trair(o.id, eu);
-                else m.guerrear(o.id, eu);
+            Reino senhor = m.senhorDe(r.id);
+            if (rel == -1) b.add(botao("Exigir que " + o.nome + " se ajoelhe", p -> {
+                String nao = m.recusaJoelho(r, o);
+                if (nao == null && m.ajoelhar(o.id, r.id)) {
+                    f.mudar(8, 0);
+                    Poder.anunciar(p.server, o.nome + " se ajoelhou diante de " + r.nome);
+                } else p.sendSystemMessage(Component.literal(o.rei + " mandou dizer: " + nao).withStyle(ChatFormatting.RED));
+                trono(p, r);
+            }, "Em guerra. " + (m.sabe(id, o.id) ? o.forca + " soldados" : "Ninguém sabe quantos são"), "Exige o mesmo nível e o dobro de soldados"));
+            else b.add(botao("Romper com " + o.nome, p -> {
+                f.mudar(4, 8);
+                m.trair(o.id, Mundo.chave(id));
                 m.guerrear(r.id, o.id);
-                Poder.anunciar(p.server, r.nome + (rel == 1 ? " traiu " : " declarou guerra a ") + o.nome);
-            }, rel == -1 ? "Em guerra. " + o.forca + " soldados" : o.rei + ", " + o.ideologia.nome + ", " + o.forca + " soldados" + (traiu ? ". Aliança nunca mais" : "")));
+                Poder.anunciar(p.server, r.nome + " traiu " + o.nome);
+                trono(p, r);
+            }, senhor == o ? "Hoje vocês servem a ele. Traição não tem volta" : senhor == null ? "Seu vassalo: paga tributo todo dia. Traição não tem volta" : "Servem ao mesmo senhor. Traição não tem volta"));
         }
-        MenuDeBotoes.abrir(j, "Trono", r.tensao > 60 ? "Ninguém olha nos seus olhos. Alguém aqui já decidiu alguma coisa." : r.tensao > 35 ? "Cochichos param quando você entra." : "Todos esperam a sua ordem.", b);
+        var vem = m.ataqueContra(r.id);
+        if (vem != null) b.add(0, botao("Ataque de " + vem.getKey().nome, null, vem.getValue() == 1 ? "Chega ao nascer do próximo sol" : "Chega em " + vem.getValue() + " dias", "Soldados que vêm: até " + Poder.leva(vem.getKey()), "Prepare muralha, canhões e gente armada"));
+        MenuDeBotoes.abrir(j, "Trono", vem != null ? "Tem poeira na estrada. Eles estão vindo." : r.tensao > 60 ? "Ninguém olha nos seus olhos. Alguém aqui já decidiu alguma coisa." : r.tensao > 35 ? "Cochichos param quando você entra." : "Todos esperam a sua ordem.", b);
     }
 }
