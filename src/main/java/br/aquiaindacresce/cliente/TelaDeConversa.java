@@ -48,7 +48,7 @@ public final class TelaDeConversa extends Screen {
 
     @Override
     protected void init() {
-        w = Math.min(width - 24, 380);
+        w = Math.min(width - 24, loja() ? 420 : 380);
         boolean retrato = quem != null || !c.dados().isEmpty();
         int lado = retrato ? 104 : 0;
         bw = w - lado - 24;
@@ -57,7 +57,9 @@ public final class TelaDeConversa extends Screen {
         colunas = loja() ? 2 : 1;
         alto = 22;
         int linhas = (c.opcoes().size() + colunas - 1) / colunas, topo = 30 + frase.size() * 10 + 12;
-        h = Math.min(height - 16, Math.max(topo + linhas * (alto + 2) + 10, retrato ? 172 : 90));
+        int info = quem == null ? 38 : 130;
+        for (String d : c.dados()) info += 10 * font.split(Component.literal(d.startsWith("#") ? d.substring(1) : d), lado - 8).size();
+        h = Math.min(height - 16, Math.max(topo + linhas * (alto + 2) + 10, retrato ? Math.max(130, info) : 90));
         x = (width - w) / 2;
         y = (height - h) / 2;
         bx += x;

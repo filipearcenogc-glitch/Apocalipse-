@@ -1,4 +1,4 @@
-# Aqui Ainda Cresce 0.6.0 (Minecraft 1.21.1, NeoForge 21.1.268)
+# Aqui Ainda Cresce 0.7.0 (Minecraft 1.21.1, NeoForge 21.1.268)
 
 ## Como testar
 1. **Extraia o ZIP** (botão direito, "Extrair tudo"). Abrir de dentro do ZIP não funciona.
@@ -7,7 +7,7 @@
    Se a pasta tiver espaço no nome, tudo roda numa cópia em `C:\aquiaindacresce`, e o .jar sai lá.
 3. Crie um mundo novo com o tipo "Padrão". Enquanto o mod estiver instalado, todo mundo novo do tipo Padrão é a ilha. A seed não muda nada.
 
-Mundos antigos não são alterados.
+**A 0.7.0 mudou a ilha inteira: crie um mundo novo.** Mundo da 0.6.0 fica com pedaços velhos e novos misturados.
 
 ## Coordenadas úteis (modo criativo)
 | Lugar | Comando |
@@ -21,6 +21,18 @@ Mundos antigos não são alterados.
 | Ossário, reino do Núcleo | `/tp 0 100 180` |
 | Pedágio do Norte | `/tp 1910 80 -640` |
 
+## O mundo vivo
+- **M** abre o mapa: reinos, cidades, fogueiras e os lugares que você já achou. Roda do mouse aproxima, arrastar move.
+- **Fumaça no horizonte:** branca é acampamento, preta é bandido ou destroço em chamas, cinza é reino ou oficina, vermelha é o pedido de socorro que você aceitou.
+- **Acampamentos:** fale com o líder para pegar trabalho (levar material, buscar encomenda, derrubar um chefe de bando). Médico cura, armeiro vende arma, desertor pode ser contratado.
+- **Covis de bandido:** morto o chefe, ficam vazios por três dias. Há um refém na gaiola.
+- **Rádio de Mão:** chia quando alguém pede ajuda; clique para ouvir. Pergunte antes de ir: metade é gente de verdade, metade é emboscada.
+- **Torre de rádio:** o rádio velho dela marca no mapa tudo em volta.
+- **Manual do Sobrevivente:** vem no começo do jogo e mostra todas as receitas, com busca.
+- **Lugar fixo:** cada pessoa, infectado e bicho nasce sempre no mesmo ponto. Quem morre deixa o lugar vazio por um tempo, e quem ocupa depois é outra pessoa.
+- **Reis:** cada um tem uma arma só dele, sem receita. Mate o rei para ficar com ela.
+- **Música:** seis faixas próprias para estrada, noite, luta, reino e fogueira.
+
 ## Sobrevivência
 - **Vida:** não se cura sozinha com a barriga cheia. Precisa de comida, água, calor, pouca radiação e estar fora de luta. Perto do fogo cura 3 vezes mais rápido.
 - **Sede:** acaba em 25 minutos parado e bem mais rápido correndo. Água de rio pode estar suja; ferva na fogueira ou na fornalha, ou use um filtro.
@@ -30,6 +42,8 @@ Mundos antigos não são alterados.
 
 ## Armas e munição
 - Botão direito atira. Agachado + botão direito recarrega. Acertar a cabeça causa mais dano.
+- Granada e coquetel molotov: botão direito arremessa. Não abrem buraco no chão.
+- A roupa de caçador esquenta; a de ossos barra um pouco da radiação; a da Forja é a mais forte.
 - Tiro faz barulho e atrai infectados de até 38 blocos.
 - Munição não tem receita: vem de corpos, saques, comércio ou da sua **Fábrica de Munição**.
 - Fábrica: clique com pólvora, cobre e retalho para abastecer. Mão vazia pega a munição pronta. Agachado de mão vazia troca o tipo. Precisa de energia.
@@ -73,6 +87,8 @@ Mundos antigos não são alterados.
 - `testes/Teste.java`: desenha o mapa e testa as travessias sem abrir o jogo.
 - `corpo/Medidores.java`: velocidade da sede, do frio, da radiação e da cura.
 - `poder/Mundo.java`: guerras, alianças, golpes e economia.
-- `gente/Populacao.java`: quantos inimigos aparecem e onde.
+- `mundo/Lugares.java` e `mundo/Reinos.java`: acampamentos, ruínas e o desenho de cada reino.
+- `gente/Populacao.java`: quem nasce em cada vaga e quanto tempo ela fica vazia.
+- `gente/Missoes.java` e `gente/Socorro.java`: trabalhos e pedidos no rádio.
 - `armas/Armas.java`: dano, alcance, pente e coice.
 - `obras/Planta.java`: o desenho das construções. `obras/Construir.java`: a velocidade do trabalho.

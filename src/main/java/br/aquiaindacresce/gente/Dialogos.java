@@ -126,7 +126,7 @@ public final class Dialogos {
             m.servos.put(id, r.id);
             m.mudarRespeito(id, r.id, 15);
             falar(p, s, "Então de joelhos. Você recebe 3 fichas por dia e chega perto quando eu chamar.");
-        }, "Você entra e sai livre, e recebe por dia", "Um servo sempre está perto do trono..."));
+        }, "Passe livre e pagamento por dia", "Um servo sempre está perto do trono..."));
         b.add(botao(aliado || serve ? "Trair" : "Declarar guerra", p -> {
             if (aliado || serve) {
                 m.trair(r.id, eu);
@@ -181,7 +181,7 @@ public final class Dialogos {
         } else if (s.papel == Papel.ARMEIRO) for (var x : Itens.ESTRADA.pecas()) v.add(new Oferta(x.get(), 1, 26));
         List<Botao> b = new ArrayList<>();
         b.add(botao("Suas fichas: " + Bolso.contar(j, Armas.FICHA.get()), null));
-        for (Oferta o : v) b.add(produto(o.item, o.quantos, new net.minecraft.world.item.ItemStack(o.item).getHoverName().getString() + " x" + o.quantos, p -> {
+        for (Oferta o : v) b.add(produto(o.item, o.quantos, new net.minecraft.world.item.ItemStack(o.item).getHoverName().getString() + (o.quantos > 1 ? " x" + o.quantos : ""), p -> {
             if (!Bolso.tirar(p, Armas.FICHA.get(), o.preco)) falar(p, s, "Sem ficha, sem conversa.");
             else {
                 Bolso.dar(p, o.item, o.quantos);

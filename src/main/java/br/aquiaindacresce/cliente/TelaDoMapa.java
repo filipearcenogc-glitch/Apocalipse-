@@ -74,7 +74,7 @@ public final class TelaDoMapa extends Screen {
         boolean perto = zoom > 0.11;
         EstadoDoMapa e = EstadoDoMapa.atual;
         if (zoom < 0.2) for (Object[] z : new Object[][] {{Zona.A, 1900, 900}, {Zona.B, -1900, 1000}, {Zona.C, -1500, -1250}, {Zona.D, 1500, -1250}, {Zona.NUCLEO, 0, 420}})
-            meio(g, ((Zona) z[0]).nome.toUpperCase(), px((int) z[1]), pz((int) z[2]), 0x90F0E0C0);
+            meio(g, ((Zona) z[0]).nome.toUpperCase(), px((int) z[1]), pz((int) z[2]), 0xFFC8B890);
         for (Ilha.Sitio c : Ilha.SITIOS) if (c.tipo() != Ilha.Tipo.REINO) {
             ponto(g, mx, my, c.x(), c.z(), 2, 0xFFB8AC98, c.nome());
             if (perto) meio(g, c.nome(), px(c.x()), pz(c.z()) + 5, 0xFFD8CCB8);
@@ -152,6 +152,7 @@ public final class TelaDoMapa extends Screen {
         g.pose().pushPose();
         g.pose().translate(x, y, 1);
         g.pose().scale(0.75F, 0.75F, 1);
+        g.fill(-font.width(s) / 2 - 3, -2, font.width(s) / 2 + 3, 10, 0xA8100D0B);
         g.drawString(font, s, -font.width(s) / 2, 0, cor);
         g.pose().popPose();
     }

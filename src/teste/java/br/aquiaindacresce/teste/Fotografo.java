@@ -108,6 +108,16 @@ final class Fotografo {
                 mc.setScreen(null);
             }
             case "onde" -> System.out.println("[onde] " + j.position() + " vida " + j.getHealth() + " tela " + mc.screen);
+            case "musica" -> {
+                try {
+                    var f = net.minecraft.client.sounds.MusicManager.class.getDeclaredField("currentMusic");
+                    f.setAccessible(true);
+                    var m = (net.minecraft.client.resources.sounds.SoundInstance) f.get(mc.getMusicManager());
+                    System.out.println("[musica] " + (m == null ? "nenhuma" : m.getLocation() + " " + m.getSound().getLocation() + " tocando " + mc.getSoundManager().isActive(m)) + ", pedida " + mc.getSituationalMusic().getEvent().value().getLocation());
+                } catch (ReflectiveOperationException e) {
+                    System.out.println("[musica] " + e);
+                }
+            }
             case "fim" -> mc.stop();
             default -> System.out.println("[roteiro] não entendi: " + o);
         }

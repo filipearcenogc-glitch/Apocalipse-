@@ -66,7 +66,8 @@ public final class Fumacas {
         RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
         RenderSystem.setShaderTexture(0, PUFF);
         BufferBuilder b = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-        Matrix4f mat = e.getModelViewMatrix();
+        // A rotação da câmera já está na matriz do jogo nesta etapa; repetir aqui jogaria a fumaça para fora da tela.
+        Matrix4f mat = new Matrix4f();
         for (Coluna q : l) coluna(b, mat, q, c, luz, tempo, fundo);
         MeshData malha = b.build();
         if (malha != null) BufferUploader.drawWithShader(malha);
@@ -81,11 +82,11 @@ public final class Fumacas {
         float some = (float) Math.min(1, Math.max(0, (d - 14) / 26)) * (float) Math.min(1, (LONGE - d) / 140);
         if (some <= 0.02) return;
         double esc = d > fundo ? fundo / d : 1, ux = -dz / Math.max(d, 1), uz = dx / Math.max(d, 1);
-        int n = 13;
+        int n = 16;
         for (int i = 0; i < n; i++) {
-            float t = (i + tempo * 0.16F % 1) / n, larg = (1.6F + t * 9) * q.grossura, a = q.alfa * some * Math.min(1, t * 6) * (1 - t) * 1.25F;
+            float t = (i + tempo * 0.16F % 1) / n, larg = (2 + t * 13) * q.grossura, a = q.alfa * some * Math.min(1, t * 6) * (1 - t) * 1.25F;
             double vento = t * t * 26 * q.grossura, mexe = Math.sin(tempo * 0.25 + i * 1.9 + q.x) * t * 2.5;
-            double px = (dx + vento + ux * mexe) * esc, py = (q.y - c.y + t * q.altura) * esc, pz = (dz + vento * 0.4 + uz * mexe) * esc;
+            double px = (dx + vento + ux * mexe) * esc, py = (q.y - c.y + t * q.altura * 1.35) * esc, pz = (dz + vento * 0.4 + uz * mexe) * esc;
             float g = larg * (float) esc, f = (float) (i * 1.3 + tempo * 0.05 * (i % 2 == 0 ? 1 : -1));
             int cor = Math.min(255, (int) (Math.min(1, a) * 255)) << 24 | (int) ((q.cor >> 16 & 255) * luz) << 16 | (int) ((q.cor >> 8 & 255) * luz) << 8 | (int) ((q.cor & 255) * luz);
             for (int k = 0; k < 4; k++) {
