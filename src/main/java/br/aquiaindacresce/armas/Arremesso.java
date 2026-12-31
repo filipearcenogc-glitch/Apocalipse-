@@ -81,10 +81,13 @@ public final class Arremesso extends ThrowableItemProjectile {
         LivingEntity quem = getOwner() instanceof LivingEntity l ? l : null;
         if (forca > 0) {
             estourar(n, this, quem, onde.getLocation(), forca);
+            br.aquiaindacresce.guerra.Brechas.estouro(n, quem, onde.getLocation(), forca >= 2.6F ? 5 : 3, -1);
             return;
         }
         if (!(getItem().getItem() instanceof Bomba b) || !b.fogo) {
             estourar(n, this, quem, position().add(0, 0.3, 0), getItem().getItem() instanceof Bomba k ? k.forca : 3.2F);
+            int rompe = getItem().getItem() instanceof Bomba k ? k.rompe : -1;
+            br.aquiaindacresce.guerra.Brechas.estouro(n, quem, position(), rompe < 0 ? 2 : 10 << rompe, rompe);
             return;
         }
         n.playSound(null, blockPosition(), SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1, 0.8F);

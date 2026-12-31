@@ -208,6 +208,21 @@
           "type": "minecraft:item",
           "name": "aqui_ainda_cresce:lanca_foguetes",
           "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "weight": 2,
+          "name": "aqui_ainda_cresce:carga_perfurante"
+        },
+        {
+          "type": "minecraft:item",
+          "weight": 3,
+          "name": "aqui_ainda_cresce:gancho_de_escalada"
+        },
+        {
+          "type": "minecraft:item",
+          "weight": 3,
+          "name": "aqui_ainda_cresce:kit_de_sabotagem"
         }
       ]
     },

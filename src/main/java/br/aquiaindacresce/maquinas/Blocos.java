@@ -31,6 +31,9 @@ public final class Blocos {
     public static final DeferredBlock<BarricadaBlock> BARRICADA = bloco("barricada", BarricadaBlock::new, metal(4).noOcclusion());
     public static final DeferredBlock<TronoBlock> TRONO = bloco("trono", TronoBlock::new, BlockBehaviour.Properties.of().strength(6, 1200).sound(SoundType.METAL).noOcclusion());
     public static final DeferredBlock<br.aquiaindacresce.guerra.EstandarteBlock> ESTANDARTE = bloco("estandarte_de_cerco", br.aquiaindacresce.guerra.EstandarteBlock::new, BlockBehaviour.Properties.of().strength(2, 1200).sound(SoundType.WOOD).noOcclusion());
+    /** O portão dos reinos: fecha à noite e quando há guerra. Só explosivo, aríete ou kit de sabotagem passam por ele. */
+    public static final DeferredBlock<br.aquiaindacresce.guerra.PortaoBlock> PORTAO = BLOCOS.register("portao_do_reino",
+            () -> new br.aquiaindacresce.guerra.PortaoBlock(BlockBehaviour.Properties.of().strength(-1, 3600000).sound(SoundType.METAL).noLootTable()));
     public static final DeferredBlock<RadioBlock> RADIO = bloco("radio_velho", RadioBlock::new, BlockBehaviour.Properties.of().strength(0.5F).sound(SoundType.METAL).noOcclusion());
 
     public static final Supplier<BlockEntityType<MaquinaBE>> MAQUINA = ENTIDADES.register("maquina",

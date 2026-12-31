@@ -147,5 +147,10 @@
   "entity.aqui_ainda_cresce.carro_de_guerra": "Carro de Guerra",
   "entity.aqui_ainda_cresce.blindado": "Blindado",
   "entity.aqui_ainda_cresce.canhao_de_defesa": "Canhão de Defesa",
-  "key.aqui_ainda_cresce.recarregar": "Recarregar a arma"
+  "key.aqui_ainda_cresce.recarregar": "Recarregar a arma",
+  "item.aqui_ainda_cresce.carga_perfurante": "Carga Perfurante",
+  "item.aqui_ainda_cresce.carga_termica": "Carga Térmica",
+  "item.aqui_ainda_cresce.gancho_de_escalada": "Gancho de Escalada",
+  "item.aqui_ainda_cresce.kit_de_sabotagem": "Kit de Sabotagem",
+  "block.aqui_ainda_cresce.portao_do_reino": "Portão do Reino"
 }

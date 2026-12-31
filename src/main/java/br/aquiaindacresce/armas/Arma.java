@@ -119,6 +119,8 @@ public final class Arma extends Item {
         else {
             if (!j.hasInfiniteMaterials()) a.set(Armas.BALAS.get(), balas(a) - 1);
             disparar((ServerLevel) nivel, j, f, 1, firmeza(j));
+            // Besta e injetor não acordam ninguém.
+            if (f.efeito != Efeito.FLECHA && f.efeito != Efeito.CACA && f.efeito != Efeito.TOXICO) br.aquiaindacresce.gente.Vigilancia.barulho(j);
             mostrar((ServerPlayer) j, a);
         }
     }

@@ -62,7 +62,11 @@ public final class Armas {
     public static final DeferredItem<Bomba> GRANADA = ITENS.register("granada", () -> new Bomba(new Item.Properties().stacksTo(8), false, 3.2F));
     public static final DeferredItem<Bomba> MOLOTOV = ITENS.register("coquetel_molotov", () -> new Bomba(new Item.Properties().stacksTo(8), true, 0));
     /** Pesada: cai perto. Feita para derrubar canhão. */
-    public static final DeferredItem<Bomba> CARGA = ITENS.register("carga_de_demolicao", () -> new Bomba(new Item.Properties().stacksTo(4), false, 5.2F));
+    public static final DeferredItem<Bomba> CARGA = ITENS.register("carga_de_demolicao", () -> new Bomba(new Item.Properties().stacksTo(4), false, 5.2F, 0));
+    public static final DeferredItem<Bomba> PERFURANTE = ITENS.register("carga_perfurante", () -> new Bomba(new Item.Properties().stacksTo(4), false, 5.4F, 1));
+    public static final DeferredItem<Bomba> TERMICA = ITENS.register("carga_termica", () -> new Bomba(new Item.Properties().stacksTo(2), false, 6F, 2));
+    public static final DeferredItem<br.aquiaindacresce.guerra.Gancho> GANCHO = ITENS.register("gancho_de_escalada", () -> new br.aquiaindacresce.guerra.Gancho(new Item.Properties().durability(12)));
+    public static final DeferredItem<br.aquiaindacresce.guerra.Sabotagem> SABOTAGEM = ITENS.register("kit_de_sabotagem", () -> new br.aquiaindacresce.guerra.Sabotagem(new Item.Properties().durability(4)));
     public static final DeferredItem<Item> FOGUETE = ITENS.registerSimpleItem("foguete", new Item.Properties().stacksTo(16));
     public static final DeferredItem<Arma> LANCA_FOGUETES = arma("lanca_foguetes", new Arma.Ficha(28, 70, 30, 1, 60, 1, 0.006, 5, 0.7F, Arma.Efeito.FOGUETE), FOGUETE);
 

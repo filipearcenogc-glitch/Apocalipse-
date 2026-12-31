@@ -66,6 +66,12 @@ public final class Mundo {
     private final Map<String, long[]> ganhos = new LinkedHashMap<>();
     /** jogador|reino → {x, y, z} da casa onde o servo leal guarda as coisas dele. */
     public final Map<String, int[]> moradias = new LinkedHashMap<>();
+    /** jogador → quem ele tem lá dentro. Um por vez. */
+    public final Map<String, Infiltrado> infiltrados = new LinkedHashMap<>();
+    /** Reino → último dia em que o portão fica destrancado por dentro. */
+    private final Map<String, Long> destrancados = new LinkedHashMap<>();
+    /** Reino → pedaços arrancados da muralha, "x|y|z|bloco". */
+    public final Map<String, List<String>> brechas = new LinkedHashMap<>();
     private int contador;
 
     // ---------------------------------------------------------------- chegar à ilha
@@ -258,6 +264,141 @@ public final class Mundo {
         return m;
     }
 
+    // ---------------------------------------------------------------- por dentro
+
+    /** Nulo quando dá para infiltrar alguém neste reino. */
+    public String recusaInfiltrar(String uuid, Reino de, Reino alvo) {
+        if (infiltrados.containsKey(uuid)) return "Você já tem alguém em " + reinos.get(infiltrados.get(uuid).alvo).nome + ". Um de cada vez.";
+        if (alvo.deJogador() && alvo.novo()) return "Ali todos se conhecem. Um estranho não passaria do primeiro dia.";
+        if (!sabe(uuid, alvo.id)) return "Primeiro espie ou observe " + alvo.nome + ".";
+        if (de.fichas < Infiltrado.CUSTO) return "Infiltrar alguém custa " + Infiltrado.CUSTO + " fichas do cofre. Temos " + de.fichas + ".";
+        return de.forca < 1 ? "Não há ninguém para mandar." : null;
+    }
+
+    public Infiltrado infiltrar(String uuid, Reino de, Reino alvo, Random a) {
+        de.fichas -= Infiltrado.CUSTO;
+        Infiltrado i = new Infiltrado(de.id, alvo.id, nomeNovo(a));
+        infiltrados.put(uuid, i);
+        return i;
+    }
+
+    /** O dia de quem está infiltrado. Devolve o que cada jogador fica sabendo. */
+    public Map<String, String> diaDosInfiltrados(Random a) {
+        Map<String, String> l = new LinkedHashMap<>();
+        for (Map.Entry<String, Infiltrado> e : new ArrayList<>(infiltrados.entrySet())) {
+            Infiltrado i = e.getValue();
+            Reino r = reinos.get(i.alvo), de = reinos.get(i.de);
+            if (r == null || de == null || relacao(i.de, i.alvo) != -1) {
+                infiltrados.remove(e.getKey());
+                l.put(e.getKey(), i.nome + " voltou para casa. Não há mais o que fazer lá.");
+                continue;
+            }
+            if (i.modo == Infiltrado.Modo.SUBORNO && de.fichas < Infiltrado.SUBORNO_POR_DIA) i.modo = Infiltrado.Modo.AMIGOS;
+            switch (i.modo) {
+                case QUIETO -> {
+                    i.influencia += 2;
+                    i.suspeita -= 12;
+                }
+                case AMIGOS -> {
+                    i.influencia += 7 + a.nextInt(5);
+                    i.suspeita += 4 + a.nextInt(4);
+                }
+                case SUBORNO -> {
+                    de.fichas -= Infiltrado.SUBORNO_POR_DIA;
+                    i.influencia += 14 + a.nextInt(7);
+                    i.suspeita += 9 + a.nextInt(6);
+                }
+            }
+            i.influencia = Math.max(0, Math.min(100, i.influencia));
+            i.suspeita = Math.max(0, Math.min(100, i.suspeita));
+            if (a.nextInt(100) < i.risco(r)) l.put(e.getKey(), descoberto(e.getKey()));
+            else {
+                // Quem mora lá sabe de tudo.
+                observou(e.getKey(), r.id);
+                l.put(e.getKey(), i.nome + " mandou notícias de " + r.nome + ". Influência " + i.influencia + ", suspeita " + i.suspeita + (i.influencia >= Infiltrado.PARA_GOLPE ? ". Já dá para virar a guarda contra " + r.rei + "." : "."));
+            }
+        }
+        return l;
+    }
+
+    private String descoberto(String uuid) {
+        Infiltrado i = infiltrados.remove(uuid);
+        Reino r = reinos.get(i.alvo), de = reinos.get(i.de);
+        de.forca = Math.max(0, de.forca - 1);
+        r.somarForca(3);
+        r.tensao = Math.max(0, r.tensao - 10);
+        destrancados.remove(r.id);
+        mudarRespeito(uuid, r.id, -30);
+        return i.nome + " foi descoberto em " + r.nome + " e enforcado no portão. " + r.rei + " dobrou a guarda e sabe quem mandou.";
+    }
+
+    /** Nulo quando o infiltrado pode fazer este serviço hoje. */
+    public String recusaServico(String uuid, int precisa) {
+        Infiltrado i = infiltrados.get(uuid);
+        if (i == null) return "Você não tem ninguém lá dentro.";
+        if (i.influencia < precisa) return i.nome + " ainda não tem influência para isso: " + i.influencia + " de " + precisa + ".";
+        return i.servico == ultimoDia ? "Um serviço por dia. Mais do que isso é pedir para ser pego." : null;
+    }
+
+    /** Esta noite o portão fica só encostado. */
+    public void destrancar(String uuid) {
+        Infiltrado i = gastar(uuid, 8, 14);
+        destrancados.put(i.alvo, ultimoDia);
+    }
+
+    public boolean destrancado(String reino) {
+        return destrancados.getOrDefault(reino, -1L) >= ultimoDia;
+    }
+
+    /** Estraga um canhão por um dia e meio. Devolve a vaga do canhão, ou nulo se não há nenhum de pé. */
+    public String estragarCanhao(String uuid, long agora) {
+        Reino r = reinos.get(infiltrados.get(uuid).alvo);
+        for (int k = 0; k < r.defesas; k++) {
+            String v = vagaDoCanhao(r.id, k);
+            if (vagas.getOrDefault(v, 0L) > agora) continue;
+            gastar(uuid, 10, 20);
+            vagas.put(v, agora + 36000);
+            return v;
+        }
+        return null;
+    }
+
+    private Infiltrado gastar(String uuid, int influencia, int suspeita) {
+        Infiltrado i = infiltrados.get(uuid);
+        i.influencia = Math.max(0, i.influencia - influencia);
+        i.suspeita = Math.min(100, i.suspeita + suspeita);
+        i.servico = ultimoDia;
+        return i;
+    }
+
+    /** A guarda comprada se volta contra o rei. Dando certo, o trono cai sem batalha. */
+    public Noticia golpeDeDentro(String uuid, Random a) {
+        Infiltrado i = infiltrados.get(uuid);
+        Reino r = reinos.get(i.alvo), de = reinos.get(i.de);
+        String quem = fama(uuid).nome, rei = r.rei, era = r.nome;
+        if (a.nextInt(100) >= i.chanceDoGolpe(r)) {
+            descoberto(uuid);
+            r.forca = Math.max(2, r.forca - 4);
+            return new Noticia(Tipo.TRAICAO, r.id, de.id, "Um golpe contra " + rei + " fracassou em " + era + ". Os traidores foram enforcados e a guarda foi dobrada");
+        }
+        String nao = naoSegura(uuid, r);
+        infiltrados.remove(uuid);
+        destrancados.remove(r.id);
+        if (nao != null) {
+            // Derruba o rei, mas não tem peso para ficar com o trono.
+            trocarRei(r, nomeNovo(a), a);
+            r.forca = Math.max(2, r.forca / 2);
+            return new Noticia(Tipo.GOLPE, r.id, de.id, rei + " foi morto pela própria guarda em " + era + ", mas " + quem + " não teve força para segurar o trono. " + r.rei + " assume");
+        }
+        if (de.dono.equals(uuid)) {
+            conquistar(r.id, uuid);
+            return new Noticia(Tipo.CONQUISTA, r.id, chave(uuid), "A guarda de " + era + " abriu os portões e entregou " + rei + ". " + quem + " tomou o trono sem disparar um tiro");
+        }
+        merecer(uuid, 50);
+        mudarRespeito(uuid, de.id, 20);
+        return tomarPor(de, r, a);
+    }
+
     /** Capitão para cima está dentro do palácio: a guarda e os canhões não protegem o rei dele. */
     public boolean deDentro(String uuid, String reino) {
         if ((reino + "|" + ultimoDia).equals(golpistas.get(uuid))) return true;
@@ -270,7 +411,10 @@ public final class Mundo {
         // Reino de um rei caído em desgraça ou de um bando: basta ser alguém que poderia fundar o seu.
         if (alvo.nivel == 1 && feitos(uuid).falta(1).isEmpty()) return null;
         Reino meu = reinoDe(uuid), senhor = servindo(uuid) != null && carreira(uuid).cargo.ordinal() >= Cargo.CAPITAO.ordinal() ? servindo(uuid) : null;
-        if (meu != null && meu != alvo && meu.nivel >= alvo.nivel || senhor != null && senhor != alvo && senhor.nivel >= alvo.nivel) return null;
+        // Com metade da corte comprada, um reino um pouco menor já consegue mandar ali.
+        Infiltrado i = infiltrados.get(uuid);
+        int pede = Math.max(1, alvo.nivel - (i != null && i.alvo.equals(alvo.id) && i.influencia >= 60 ? 1 : 0));
+        if (meu != null && meu != alvo && meu.nivel >= pede || senhor != null && senhor != alvo && senhor.nivel >= pede) return null;
         return "Ninguém obedece a quem não tem um reino à altura. Para tomar " + alvo.nome + " você precisa ter, ou servir como Capitão, um reino de nível " + alvo.nivel + " (" + alvo.nomeDoNivel() + ")";
     }
 
@@ -987,6 +1131,9 @@ public final class Mundo {
         feitos.forEach((k, f) -> l.add(f.salvar(k)));
         noticias.forEach((k, d) -> { if (d >= ultimoDia) l.add("noticia\t" + k + "\t" + d); });
         espioes.forEach((k, e) -> l.add("espiao\t" + k + "\t" + e));
+        infiltrados.forEach((k, i) -> l.add(i.salvar(k)));
+        destrancados.forEach((k, d) -> { if (d >= ultimoDia) l.add("destrancado\t" + k + "\t" + d); });
+        brechas.forEach((k, b) -> b.forEach(x -> l.add("brecha\t" + k + "\t" + x)));
         campanhas.forEach((k, c) -> l.add("campanha\t" + k + "\t" + c.atacante + "\t" + c.defensor + "\t" + c.prazo + "\t" + c.saida + "\t" + c.x + "\t" + c.y + "\t" + c.z));
         vagas.forEach((k, v) -> l.add("vaga\t" + k + "\t" + v));
         return l;
@@ -1066,6 +1213,12 @@ public final class Mundo {
                 case "feitos" -> m.feitos.put(c[1], Feitos.ler(c));
                 case "noticia" -> m.noticias.put(c[1], Long.parseLong(c[2]));
                 case "espiao" -> m.espioes.put(c[1], c[2]);
+                case "infiltrado" -> m.infiltrados.put(c[1], Infiltrado.ler(c));
+                case "destrancado" -> m.destrancados.put(c[1], Long.parseLong(c[2]));
+                case "brecha" -> {
+                    m.brechas.computeIfAbsent(c[1], k -> new ArrayList<>()).add(c[2]);
+                    if (m.reinos.containsKey(c[1])) m.reinos.get(c[1]).brecha = true;
+                }
                 default -> { }
             }
         }

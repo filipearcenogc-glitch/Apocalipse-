@@ -307,6 +307,11 @@
               }
             }
           ]
+        },
+        {
+          "type": "minecraft:item",
+          "weight": 2,
+          "name": "aqui_ainda_cresce:carga_termica"
         }
       ]
     },

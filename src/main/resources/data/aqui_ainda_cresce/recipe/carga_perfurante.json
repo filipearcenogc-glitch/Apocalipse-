@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "IMI",
+    "PCP",
+    "IMI"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "M": {
+      "item": "aqui_ainda_cresce:municao_pesada"
+    },
+    "P": {
+      "item": "aqui_ainda_cresce:peca_de_arma"
+    },
+    "C": {
+      "item": "aqui_ainda_cresce:carga_de_demolicao"
+    }
+  },
+  "result": {
+    "id": "aqui_ainda_cresce:carga_perfurante",
+    "count": 1
+  }
+}

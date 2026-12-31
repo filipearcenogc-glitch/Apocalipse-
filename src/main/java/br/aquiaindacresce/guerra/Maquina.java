@@ -108,8 +108,14 @@ public abstract class Maquina extends PathfinderMob {
 
     protected LivingEntity procurar(double alcance) {
         Vec3 c = cano();
-        return level().getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(alcance, 14, alcance), e -> inimigo(e) && e.distanceToSqr(c) < alcance * alcance).stream()
+        return level().getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(alcance, 14, alcance), e -> inimigo(e) && e.distanceToSqr(c) < alcance * alcance * nitidez(e)).stream()
                 .sorted(Comparator.comparingDouble(e -> e.distanceToSqr(c))).limit(8).filter(this::enxerga).findFirst().orElse(null);
+    }
+
+    /** Quem se esconde de gente também se esconde de quem está atrás da mira. */
+    private double nitidez(LivingEntity e) {
+        double v = e instanceof ServerPlayer j && !reino.isEmpty() ? Math.min(1, br.aquiaindacresce.gente.Vigilancia.visao(j, this)) : 1;
+        return v * v;
     }
 
     protected boolean enxerga(LivingEntity e) {

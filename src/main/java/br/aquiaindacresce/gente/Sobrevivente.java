@@ -160,6 +160,38 @@ public final class Sobrevivente extends PathfinderMob {
         }));
     }
 
+    /** Fica parado em cima do muro e atira de longe. */
+    public boolean vigia;
+
+    /** Arma de vigia, conforme a terra e a riqueza do reino. */
+    void vigiar(boolean armadura, int nivel) {
+        vigia = true;
+        var a = getRandom();
+        equipar(armadura, false);
+        setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(switch (reino) {
+            case "A" -> nivel >= 4 ? Armas.PRECISAO.get() : um(a, Armas.CARABINA.get(), Armas.REVOLVER.get());
+            case "B" -> nivel >= 4 ? Armas.PRECISAO.get() : Armas.BESTA.get();
+            case "C" -> nivel >= 4 ? Armas.PESADONA.get() : um(a, Armas.CARABINA.get(), Armas.FUZIL.get());
+            case "D" -> um(a, Armas.PRECISAO.get(), Armas.FUZIL.get());
+            default -> um(a, Armas.CARABINA.get(), Armas.BESTA.get());
+        }));
+        getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(48);
+    }
+
+    /** Rei da ilha dorme de noite, se ninguém tocou o alarme. Dormindo, não há canhão que o proteja de uma faca. */
+    public boolean dormindo() {
+        if (papel != Papel.REI || getTarget() != null || !(level() instanceof net.minecraft.server.level.ServerLevel n) || !Vigilancia.noite(n)) return false;
+        Reino r = mundo().reinos.get(reino);
+        return r != null && !r.novo() && !r.deJogador() && !Vigilancia.alarmado(n, r);
+    }
+
+    /** Lâmina na mão de alguém que ele não viu chegar. */
+    private boolean pelasCostas(DamageSource d) {
+        if (!(d.getDirectEntity() instanceof ServerPlayer j) || !(j.getMainHandItem().getItem() instanceof net.minecraft.world.item.SwordItem) || getTarget() != null || !papel.deReino() && !papel.bandido()) return false;
+        if (dormindo()) return true;
+        return j.isShiftKeyDown() && getLastHurtByMob() == null && net.minecraft.world.phys.Vec3.directionFromRotation(0, getYHeadRot()).dot(j.position().subtract(position()).multiply(1, 0, 1).normalize()) < 0.1;
+    }
+
     /** Rei da ilha com canhão de pé: fica atrás da blindagem do trono. */
     public boolean abrigado() {
         Reino r = papel == Papel.REI ? mundo().reinos.get(reino) : null;
@@ -319,7 +351,7 @@ public final class Sobrevivente extends PathfinderMob {
     }
 
     public boolean inimigo(LivingEntity e) {
-        if (e == this || !e.isAlive() || !podeLutar()) return false;
+        if (e == this || !e.isAlive() || !podeLutar() || dormindo()) return false;
         if (e instanceof Monster) return true;
         Mundo m = mundo();
         if (e instanceof Player p) {
@@ -378,7 +410,7 @@ public final class Sobrevivente extends PathfinderMob {
         goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 0.75) {
             @Override
             public boolean canUse() {
-                return !rendido && papel != Papel.REI && super.canUse();
+                return !rendido && !vigia && papel != Papel.REI && super.canUse();
             }
         });
         goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 8));
@@ -425,7 +457,8 @@ public final class Sobrevivente extends PathfinderMob {
             s.getLookControl().setLookAt(alvo, 40, 40);
             double d = s.distanceTo(alvo);
             boolean ve = s.getSensing().hasLineOfSight(alvo);
-            if (!ve || d > Math.min(a.f.alcance() * 0.75, 28)) s.getNavigation().moveTo(alvo, 1.05);
+            if (s.vigia) s.getNavigation().stop();
+            else if (!ve || d > Math.min(a.f.alcance() * 0.75, 28)) s.getNavigation().moveTo(alvo, 1.05);
             else s.getNavigation().stop();
             if (--espera > 0 || !ve || d > a.f.alcance()) return;
             espera = Math.max(14, a.f.intervalo() + 12) + s.getRandom().nextInt(14);
@@ -501,6 +534,20 @@ public final class Sobrevivente extends PathfinderMob {
             else getNavigation().stop();
         }
         if (tickCount % 40 != 0) return;
+        if (papel == Papel.REI) {
+            boolean dorme = dormindo();
+            if (dorme) getLookControl().setLookAt(getX() + getLookAngle().x, getY(), getZ() + getLookAngle().z);
+            if (dorme != isCustomNameVisible()) {
+                setCustomNameVisible(dorme);
+                Reino r = mundo().reinos.get(reino);
+                if (r != null) setCustomName(Component.literal(r.rei + (dorme ? ", dormindo" : "")));
+            }
+        }
+        // Quem viu o inimigo há mais de um instante já gritou.
+        if (papel.deReino() && getTarget() instanceof ServerPlayer x && !traidor && getSensing().hasLineOfSight(x)) {
+            Reino r = mundo().reinos.get(reino);
+            if (r != null && !r.novo() && mundo().hostil(reino, x.getStringUUID())) Vigilancia.alarme((net.minecraft.server.level.ServerLevel) level(), mundo(), r, x);
+        }
         if (rendido && getHealth() > getMaxHealth() * 0.6F) rendido = false;
         if (tickCount % 200 == 0 && getTarget() == null) heal(1);
         if (senhor == null) return;
@@ -616,6 +663,12 @@ public final class Sobrevivente extends PathfinderMob {
 
     @Override
     public boolean hurt(DamageSource d, float v) {
+        if (!level().isClientSide && pelasCostas(d)) {
+            // Uma lâmina no escuro resolve sem barulho.
+            boolean foi = super.hurt(d, 400);
+            if (foi && d.getEntity() instanceof ServerPlayer k) k.displayClientMessage(Component.literal(isAlive() ? "Ele reagiu!" : "Golpe silencioso").withStyle(net.minecraft.ChatFormatting.DARK_GREEN), true);
+            return foi;
+        }
         // Bicho, infectado e bala perdida não deixam o reino sem mercador.
         if (!level().isClientSide && atende() && culpado(d) == null && !d.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) return false;
         if (!level().isClientSide && abrigado() && !d.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) {

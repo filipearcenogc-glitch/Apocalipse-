@@ -189,6 +189,21 @@ json.dump({"variants": {"": {"model": "aqui_ainda_cresce:block/estandarte_de_cer
 json.dump({"parent": "aqui_ainda_cresce:block/estandarte_de_cerco"}, open(f"{ASSETS}/models/item/estandarte_de_cerco.json", "w"))
 
 
+# ---------------------------------------------------------------- portão dos reinos, um feitio por material de muralha
+for k, (mat, extra) in enumerate((("madeira_escura", ""), ("ferrugem", "rebite"), ("aco", "rebite"))):
+    rp = np.random.default_rng(90 + k)
+    t = pintar(16, 16, mat, rp, extra)
+    for x in (0, 5, 10): t[:, x] = t[:, x] * .55  # tábuas ou chapas em pé
+    for y in (3, 12):  # travessas
+        t[y:y + 2] = pintar(16, 2, ("escuro", "aco", "claro")[k], rp, ""); t[y + 2 if y < 12 else 14] *= .6
+        for x in (2, 7, 12): t[y, x] = (196, 190, 172)
+    if k == 2:
+        for x in range(16):
+            for y in (7, 8): t[y, x] = (198, 152, 36) if (x + y) % 6 < 3 else (30, 30, 32)
+    Image.fromarray(t.clip(0, 255).astype(np.uint8)).save(f"{ASSETS}/textures/block/portao_{k}.png")
+    json.dump({"parent": "minecraft:block/cube_all", "textures": {"all": f"aqui_ainda_cresce:block/portao_{k}"}}, open(f"{ASSETS}/models/block/portao_{k}.json", "w"))
+json.dump({"variants": {f"feitio={k}": {"model": f"aqui_ainda_cresce:block/portao_{k}"} for k in range(3)}}, open(f"{ASSETS}/blockstates/portao_do_reino.json", "w"))
+
 # ---------------------------------------------------------------- projetos: papel azul com o desenho a giz
 DESENHOS = {
     "projeto_de_armaduras": ["..##....##..", ".####..####.", "############", "############", "##.######.##", "...######...", "...######...", "...######..."],

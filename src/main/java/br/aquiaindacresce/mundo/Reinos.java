@@ -23,6 +23,42 @@ public final class Reinos {
         };
     }
 
+    /** O sítio original deste ponto central, ou nulo quando não é um dos cinco. */
+    public static Ilha.Sitio sitio(int x, int z) {
+        for (Ilha.Sitio s : Ilha.SITIOS) if (s.tipo() == Ilha.Tipo.REINO && s.x() == x && s.z() == z) return s;
+        return null;
+    }
+
+    /** Quanto falta (negativo) ou sobra (positivo) para a muralha, saindo do centro. */
+    public static double alemDoMuro(Ilha.Sitio s, double x, double z) {
+        return Math.hypot(x - s.x(), z - s.z()) - muro(s, Math.atan2(z - s.z(), x - s.x()));
+    }
+
+    /** Portões deste reino: {x, z, para fora em x, para fora em z, lado}, em blocos do mundo. */
+    public static List<int[]> entradas(Ilha.Sitio s) {
+        List<int[]> l = new ArrayList<>();
+        for (int i = 0; i < 4; i++) if (portoes(s.zona())[i]) {
+            int r = (int) Math.round(muro(s, Math.atan2(LADO[i][1], LADO[i][0])));
+            l.add(new int[] {s.x() + LADO[i][0] * r, s.z() + LADO[i][1] * r, LADO[i][0], LADO[i][1], i});
+        }
+        return l;
+    }
+
+    /** Pontos da muralha onde fica um vigia, longe dos portões: {x, z} no eixo do muro. */
+    public static List<double[]> ameias(Ilha.Sitio s, int quantas) {
+        List<double[]> l = new ArrayList<>();
+        for (int i = 0; i < quantas; i++) {
+            double a = (i + 0.5) * 2 * Math.PI / quantas + 0.13;
+            // Ninguém fica pendurado no vão do portão: anda de lado até achar muro.
+            for (int k = 0; k < 12; k++, a += 0.05) {
+                double r = muro(s, a);
+                if (!noPortao(s.zona(), (int) Math.round(Math.cos(a) * r), (int) Math.round(Math.sin(a) * r), 9)) break;
+            }
+            l.add(new double[] {a, muro(s, a)});
+        }
+        return l;
+    }
+
     /** Tira as pontas do hexágono de cima das estradas. */
     private static final double GIRO_DO_COVIL = 0.26;
     private static final int[][] LADO = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};

@@ -68,9 +68,9 @@ public final class Caixas {
 
     static Tipo tipo(ItemStack s) {
         Item i = s.getItem();
-        if (i instanceof Arma || i instanceof SwordItem || i instanceof TieredItem || i == Items.BOW || i == Items.CROSSBOW || i == Items.SHIELD || i == Items.TRIDENT || i == Items.SHEARS) return Tipo.ARMAS;
+        if (i instanceof Arma || i instanceof SwordItem || i instanceof TieredItem || i == Items.BOW || i == Items.CROSSBOW || i == Items.SHIELD || i == Items.TRIDENT || i == Items.SHEARS || i == Armas.GANCHO.get() || i == Armas.SABOTAGEM.get()) return Tipo.ARMAS;
         if (i == Armas.LEVE.get() || i == Armas.PESADA.get() || i == Armas.CARTUCHO.get() || i == Armas.GASOLINA.get() || i == Armas.DARDO.get() || i == Armas.FOGUETE.get() || i == Armas.GRANADA.get()
-                || i == Armas.MOLOTOV.get() || i == Armas.CARGA.get() || i == Items.ARROW || i == Items.SPECTRAL_ARROW || i == Items.TIPPED_ARROW || i == Items.GUNPOWDER) return Tipo.MUNICAO;
+                || i == Armas.MOLOTOV.get() || i instanceof br.aquiaindacresce.armas.Bomba || i == Items.ARROW || i == Items.SPECTRAL_ARROW || i == Items.TIPPED_ARROW || i == Items.GUNPOWDER) return Tipo.MUNICAO;
         if (i instanceof ArmorItem || i == Items.ELYTRA) return Tipo.ROUPAS;
         if (s.has(DataComponents.FOOD) || i == Itens.AGUA_LIMPA.get() || i == Itens.BANDAGEM.get() || i == Itens.IODO.get() || i == Itens.FILTRO.get() || i == Itens.RACAO.get() || i == Items.POTION || i == Items.WHEAT) return Tipo.COMIDA;
         if (i instanceof BlockItem || i == AquiAindaCresce.RETALHO.get() || i == Itens.TRAPO.get() || i == Armas.PECA.get() || i == Items.IRON_INGOT || i == Items.GOLD_INGOT || i == Items.COPPER_INGOT || i == Items.DIAMOND || i == Items.REDSTONE

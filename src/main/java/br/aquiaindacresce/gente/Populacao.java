@@ -101,6 +101,7 @@ public final class Populacao {
         for (Reino r : m.reinos.values()) if (perto(js, r.x, r.z, r.raio + 80)) guarnicao(n, m, r);
         for (int i = 0; i < POSTOS.size(); i++) if (perto(js, POSTOS.get(i).x, POSTOS.get(i).z, POSTOS.get(i).raio + 80)) posto(n, m, POSTOS.get(i), i);
         for (ServerPlayer j : js) {
+            Vigilancia.entrada(j, m);
             Pedagio.vigiar(j);
             Jardim.vigiar(j, m);
             br.aquiaindacresce.jogo.Mapas.segundo(j, m);
@@ -163,8 +164,13 @@ public final class Populacao {
         return null;
     }
 
+    /** Falta alguém nesta vaga, e já é hora de outro chegar? */
+    static boolean aberta(ServerLevel n, Mundo m, String chave) {
+        return !vivos.containsKey(chave) && m.vagas.getOrDefault(chave, 0L) <= n.getGameTime();
+    }
+
     /** Põe alguém na vaga, se ela estiver aberta. Nulo quando não é a hora ou não há lugar. */
-    private static <T extends Mob> T ocupar(ServerLevel n, Mundo m, String chave, int x, int y, int z, int raio, int distancia, EntityType<T> tipo, Consumer<T> preparo) {
+    static <T extends Mob> T ocupar(ServerLevel n, Mundo m, String chave, int x, int y, int z, int raio, int distancia, EntityType<T> tipo, Consumer<T> preparo) {
         long antes = m.vagas.getOrDefault(chave, 0L);
         if (vivos.containsKey(chave) || antes > n.getGameTime() || !n.isPositionEntityTicking(new BlockPos(x, y, z))) return null;
         // Substituto não surge na cara de ninguém.
@@ -211,6 +217,7 @@ public final class Populacao {
             });
         }
         defesas(n, m, r, c, assento);
+        Vigilancia.segundo(n, m, r);
     }
 
     /** Quem atende no reino: o servo leal do trono e os mercadores. Reino que você fundou atrai um a cada nível. */

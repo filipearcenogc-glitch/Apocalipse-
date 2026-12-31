@@ -96,6 +96,10 @@ public final class Poder {
             ServerPlayer j = s.getPlayerList().getPlayer(java.util.UUID.fromString(id));
             if (j != null) j.sendSystemMessage(Component.literal(t).withStyle(ChatFormatting.AQUA));
         });
+        m.diaDosInfiltrados(new Random(n.getRandom().nextLong())).forEach((id, t) -> {
+            ServerPlayer j = s.getPlayerList().getPlayer(java.util.UUID.fromString(id));
+            if (j != null) j.sendSystemMessage(Component.literal(t).withStyle(ChatFormatting.AQUA));
+        });
         for (Mundo.Noticia x : m.dia(new Random(n.getRandom().nextLong()), protegidos)) {
             anunciar(s, x.texto());
             Reino alvo = m.reinos.get(x.outro());

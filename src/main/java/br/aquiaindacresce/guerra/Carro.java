@@ -230,6 +230,13 @@ public final class Carro extends Maquina {
             }
             return;
         }
+        // Carro de guarda volta para o lugar dele quando a briga acaba.
+        if (!seguindo && hasRestriction() && relogio-- <= 0) {
+            relogio = 40;
+            net.minecraft.core.BlockPos b = getRestrictCenter();
+            if (b.distSqr(blockPosition()) > 36) getNavigation().moveTo(b.getX() + 0.5, b.getY(), b.getZ() + 0.5, 0.7);
+            return;
+        }
         ServerPlayer j = chefe();
         if (!seguindo || j == null || j.level() != level() || relogio-- > 0) return;
         relogio = 10;

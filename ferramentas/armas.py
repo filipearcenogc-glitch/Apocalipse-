@@ -257,3 +257,13 @@ a = Arma("carga_de_demolicao")
 for i, x in enumerate((3, 6.4, 9.8)): a.c(x, 4, x + 3, 12, 1.5, "vermelho", "ranhura", z0=-1.2).c(x, 4, x + 3, 12, 1.5, "vermelho", "ranhura", z0=1.8)
 a.c(2.6, 6, 13.2, 7.4, 3.5, "fita").c(2.6, 9, 13.2, 10.4, 3.5, "fita").c(5, 6.4, 11, 10.8, 4.1, "escuro", "rebite").c(5.8, 8.4, 10.2, 10, 4.3, "verde_acido").c(6, 7, 7, 7.8, 4.4, "vermelho").c(8.6, 7, 9.6, 7.8, 4.4, "latao").c(4.4, 12, 5, 14, .3, "latao").c(5, 13.4, 10, 14, .3, "borracha").c(10, 10.8, 10.6, 14, .3, "borracha")
 a.salvar(tela_de_fogo(.55, [0, 2, 0], .55, [1.5, 4, -1], .95, [0, 0, 0]))
+# Perfurante: tubo de aço com ponta, para atravessar lata.
+a = Arma("carga_perfurante")
+a.c(3, 5, 12, 11, 6, "aco", "rebite").c(12, 6, 14, 10, 4, "latao").c(14, 7, 15.4, 9, 2, "latao").c(1.8, 5.6, 3, 10.4, 5, "escuro").c(4.4, 4.7, 5.8, 11.3, 6.6, "fita").c(9.4, 4.7, 10.8, 11.3, 6.6, "fita").c(6.2, 11, 9, 12.4, 3, "escuro", "rebite").c(6.8, 12.4, 7.4, 13.2, .6, "vermelho").c(6.3, 6.4, 8.9, 9.6, 6.3, "amarelo", "faixa")
+a.salvar(tela_de_fogo(.55, [0, 2, 0], .55, [1.5, 4, -1], .95, [0, 0, 0]))
+# Térmica: dois cilindros de gasolina presos a um prato que derrete aço.
+a = Arma("carga_termica")
+a.c(2.6, 3, 13.4, 13, 1.6, "escuro", "rebite", z0=-3).c(3.6, 4, 12.4, 12, .8, "laranja", "ranhura", z0=-3.8)
+for x in (3.4, 8.6): a.c(x, 3.6, x + 4, 12.4, 3.6, "vermelho", "ranhura", z0=.6).c(x + .8, 12.4, x + 3.2, 13.4, 2, "latao", z0=.6)
+a.c(2.8, 5, 13.2, 6.2, 4.4, "aco", z0=.4).c(2.8, 9.8, 13.2, 11, 4.4, "aco", z0=.4).c(6, 6.8, 10, 9.4, 1, "escuro", z0=3).c(6.6, 7.4, 9.4, 8.8, .5, "verde_acido", z0=3.7).c(4.6, 13.4, 11.4, 14, .6, "borracha", z0=.6)
+a.salvar(tela_de_fogo(.55, [0, 2, 0], .55, [1.5, 4, -1], .95, [0, 0, 0]))

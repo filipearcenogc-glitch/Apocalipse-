@@ -14,9 +14,16 @@ public final class Bomba extends Item {
     public final boolean fogo;
     /** Tamanho da explosão. */
     public final float forca;
+    /** Muralha que esta carga abre: 0 madeira, 1 sucata, 2 metal. -1 não abre nenhuma. */
+    public final int rompe;
 
     public Bomba(Properties p, boolean fogo, float forca) {
+        this(p, fogo, forca, -1);
+    }
+
+    public Bomba(Properties p, boolean fogo, float forca, int rompe) {
         super(p);
+        this.rompe = rompe;
         this.fogo = fogo;
         this.forca = forca;
     }
@@ -33,5 +40,10 @@ public final class Bomba extends Item {
         }
         s.consume(1, j);
         return InteractionResultHolder.sidedSuccess(s, n.isClientSide);
+    }
+
+    @Override
+    public void appendHoverText(ItemStack s, TooltipContext c, java.util.List<net.minecraft.network.chat.Component> l, net.minecraft.world.item.TooltipFlag f) {
+        if (rompe >= 0) l.add(net.minecraft.network.chat.Component.literal("Abre brecha em muralha de " + (rompe == 0 ? "madeira" : rompe == 1 ? "sucata ou madeira" : "metal, sucata ou madeira")).withStyle(net.minecraft.ChatFormatting.GRAY));
     }
 }

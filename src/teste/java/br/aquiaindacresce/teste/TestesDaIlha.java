@@ -1903,7 +1903,7 @@ public final class TestesDaIlha {
         ServerLevel n = h.getLevel();
         comecar(h);
         long receitas = n.getRecipeManager().getRecipes().stream().filter(r -> r.id().getNamespace().equals(AquiAindaCresce.ID)).count();
-        igual(receitas, 87L, "receitas carregadas");
+        igual(receitas, 91L, "receitas carregadas");
         for (var r : n.getRecipeManager().getRecipes()) if (r.id().getNamespace().equals(AquiAindaCresce.ID)) ok(!r.value().getResultItem(n.registryAccess()).isEmpty(), "receita vazia " + r.id());
         for (String s : List.of("carro", "ruina", "reino", "nucleo", "hospital", "militar", "acampamento", "saque", "mercado", "bunker", "navio")) {
             var t = n.getServer().reloadableRegistries().getLootTable(ResourceKey.create(Registries.LOOT_TABLE, AquiAindaCresce.id("chests/" + s)));
@@ -1948,6 +1948,257 @@ public final class TestesDaIlha {
             ok(inf > 0 && Cenario.nascidos > 0, "a ilha devia ter gente e infectados");
             igual(outros, 0, "mobs comuns na ilha");
             Cenario.povoar = false;
+        }).thenSucceed();
+    }
+
+    // ---------------------------------------------------------------- guerra pelas muralhas
+
+    private static List<Sobrevivente> vigias(ServerLevel n, Reino r) {
+        return n.getEntitiesOfClass(Sobrevivente.class, new AABB(new BlockPos(r.x, r.y, r.z)).inflate(r.raio + 20, 40, r.raio + 20), x -> x.vigia && x.reino.equals(r.id));
+    }
+
+    private static int portoesFechados(ServerLevel n, Reino r) {
+        int q = 0;
+        for (int[] p : br.aquiaindacresce.mundo.Reinos.entradas(br.aquiaindacresce.mundo.Reinos.sitio(r.x, r.z))) if (n.getBlockState(new BlockPos(p[0], r.y + 1, p[1])).is(Blocos.PORTAO.get())) q++;
+        return q;
+    }
+
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "muralhas", timeoutTicks = 2400)
+    public static void muralhasTemVigiasCarrosEPortao(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        GameTestSequence s = h.startSequence();
+        List<Boneco> js = new ArrayList<>();
+        for (String id : List.of("A", "B", "C", "D", "N")) {
+            Reino r = m.reinos.get(id);
+            s.thenExecute(() -> {
+                n.setDayTime(6000);
+                js.forEach(Boneco::sair);
+                js.clear();
+                Cenario.carregar(n, r.x, r.z, (r.raio >> 4) + 3);
+                r.forca = 30;
+                r.carros = 3;
+                js.add(jogador(n, "Visita" + id, salaDoRei(n, r).south(5)));
+                js.get(0).setInvulnerable(true);
+                Cenario.povoar = true;
+            }).thenExecuteAfter(120, () -> {
+                List<Sobrevivente> v = vigias(n, r);
+                int portoes = br.aquiaindacresce.mundo.Reinos.entradas(br.aquiaindacresce.mundo.Reinos.sitio(r.x, r.z)).size();
+                List<br.aquiaindacresce.guerra.Carro> c = n.getEntitiesOfClass(br.aquiaindacresce.guerra.Carro.class, new AABB(new BlockPos(r.x, r.y, r.z)).inflate(r.raio + 40, 30, r.raio + 40), q -> br.aquiaindacresce.mundo.Reinos.alemDoMuro(br.aquiaindacresce.mundo.Reinos.sitio(r.x, r.z), q.getX(), q.getZ()) > 3);
+                System.out.println("[cerco] " + r.nome + ": vigias " + v.size() + " em alturas " + v.stream().map(q -> (int) q.getY() - r.y).toList() + ", carros na frente " + c.size() + " de " + portoes + " portões");
+                ok(v.size() >= 7, "vigias de " + r.nome + ": " + v.size());
+                for (Sobrevivente q : v) ok(q.getY() >= r.y + 3.5 && !q.isInWall() && q.getMainHandItem().getItem() instanceof Arma, "vigia de " + r.nome + " devia estar em cima do muro: " + q.position());
+                ok(c.size() >= Math.min(portoes, 3) - 1 && c.size() >= 1 && c.stream().allMatch(q -> q.getFirstPassenger() != null), "carros diante de " + r.nome + ": " + c.size());
+                igual(portoesFechados(n, r), 0, "de dia o portão de " + r.nome + " fica aberto");
+                n.setDayTime(15000);
+                js.get(0).ir(r.x + 0.5, r.y + 60, r.z + 0.5);
+                js.get(0).setNoGravity(true);
+            }).thenExecuteAfter(45, () -> {
+                Cenario.povoar = false;
+                int todos = br.aquiaindacresce.mundo.Reinos.entradas(br.aquiaindacresce.mundo.Reinos.sitio(r.x, r.z)).size();
+                igual(portoesFechados(n, r), todos, "de noite os portões de " + r.nome + " fecham");
+                // Fechado quer dizer fechado: ninguém passa a pé pelo vão.
+                for (int[] p : br.aquiaindacresce.mundo.Reinos.entradas(br.aquiaindacresce.mundo.Reinos.sitio(r.x, r.z))) for (int k = -6; k <= 6; k++) {
+                    int x = p[0] + Math.abs(p[3]) * k, z = p[1] + Math.abs(p[2]) * k;
+                    boolean passa = true;
+                    // Procura um corredor livre de 2 de altura atravessando o muro nesta coluna.
+                    for (int t = -2; t <= 2 && passa; t++) for (int y = 1; y <= 2; y++) if (!n.getBlockState(new BlockPos(x + p[2] * t, r.y + y, z + p[3] * t)).getCollisionShape(n, new BlockPos(x + p[2] * t, r.y + y, z + p[3] * t)).isEmpty()) passa = false;
+                    ok(!passa, "fresta no portão de " + r.nome + " em " + x + ", " + z);
+                }
+            });
+        }
+        s.thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "brecha", timeoutTicks = 2400)
+    public static void cargaAbreBrechaEOReinoConserta(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        Reino r = m.reinos.get("B");
+        var sitio = br.aquiaindacresce.mundo.Reinos.sitio(r.x, r.z);
+        double[] a = br.aquiaindacresce.mundo.Reinos.ameias(sitio, 10).get(3);
+        Cenario.carregar(n, r.x, r.z, (r.raio >> 4) + 3);
+        int mx = (int) Math.round(r.x + Math.cos(a[0]) * a[1]), mz = (int) Math.round(r.z + Math.sin(a[0]) * a[1]);
+        Boneco j = jogador(n, "Sapador", new BlockPos(r.x, r.y + 60, r.z));
+        j.setNoGravity(true);
+        j.setInvulnerable(true);
+        int cheio = r.carrosParaRomper();
+        java.util.function.IntSupplier muro = () -> {
+            int q = 0;
+            for (BlockPos p : BlockPos.betweenClosed(new BlockPos(mx - 5, r.y + 1, mz - 5), new BlockPos(mx + 5, r.y + 12, mz + 5))) if (!n.getBlockState(p).isAir()) q++;
+            return q;
+        };
+        int[] antes = new int[1];
+        h.startSequence().thenExecuteAfter(5, () -> {
+            antes[0] = muro.getAsInt();
+            Vec3 b = new Vec3(mx + 0.5, r.y + 1.5, mz + 0.5);
+            r.muralha = r.muralhaPronta = 2;
+            br.aquiaindacresce.guerra.Brechas.estouro(n, j, b, 20, 1);
+            ok(muro.getAsInt() == antes[0] && j.leu("Use uma carga térmica"), "carga fraca não abre metal: " + j.lido);
+            br.aquiaindacresce.guerra.Brechas.estouro(n, j, b, 40, 2);
+            int q = antes[0] - muro.getAsInt();
+            System.out.println("[cerco] a carga térmica arrancou " + q + " de " + antes[0] + " blocos");
+            ok(q >= 12 && r.brecha && j.leu("Brecha aberta"), "brecha pequena: " + q);
+            ok(cheio > 0 && r.carrosParaRomper() == 0, "com brecha não precisa de carro");
+            // Dá para andar de fora para dentro?
+            for (double t = -3; t <= 1.8; t += 0.5) {
+                BlockPos p = BlockPos.containing(r.x + 0.5 + Math.cos(a[0]) * (a[1] + t), r.y + 1, r.z + 0.5 + Math.sin(a[0]) * (a[1] + t));
+                ok(n.getBlockState(p).getCollisionShape(n, p).isEmpty() && n.getBlockState(p.above()).getCollisionShape(n, p.above()).isEmpty(), "entulho na brecha a " + t + ": " + n.getBlockState(p) + n.getBlockState(p.above()));
+            }
+            List<String> salvo = m.salvar();
+            Mundo w = Mundo.ler(salvo);
+            ok(w.salvar().equals(salvo) && w.reinos.get("B").brecha && w.brechas.get("B").size() == m.brechas.get("B").size(), "brecha salva");
+            br.aquiaindacresce.guerra.Brechas.consertar(n, m, r);
+            ok(r.brecha, "conserto só depois de dois dias");
+            m.vagas.put(br.aquiaindacresce.guerra.Brechas.vagaDaObra("B"), 0L);
+            for (int i = 0; i < 30; i++) br.aquiaindacresce.guerra.Brechas.consertar(n, m, r);
+            ok(!r.brecha && muro.getAsInt() == antes[0], "muro inteiro de novo: " + muro.getAsInt() + " de " + antes[0]);
+        }).thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "furtivo", timeoutTicks = 2400)
+    public static void entrarDesarmadoOuNaCaladaDaNoite(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        Reino r = m.reinos.get("A"), casa = m.reinos.get("C");
+        BlockPos sala = salaDoRei(n, r);
+        Boneco j = jogador(n, "Sombra", sala.south(5));
+        String id = j.getStringUUID();
+        Sobrevivente[] g = new Sobrevivente[3];
+        h.startSequence().thenExecuteAfter(5, () -> {
+            // De mãos limpas entra em paz; mesmo de farda inimiga.
+            g[0] = gente(n, Papel.SOLDADO, "A", sala.getX() + 0.5, sala.getY(), sala.getZ() + 9.5);
+            g[0].setNoAi(true);
+            j.setInvulnerable(true);
+            Cenario.povoar = true;
+        }).thenExecuteAfter(45, () -> {
+            ok(m.desarmados.contains(id) && !g[0].inimigo(j), "desarmado anda em paz");
+            j.segurar(Armas.PISTOLA.get(), 1);
+        }).thenWaitUntil(() -> ok(j.leu("só anda armado quem é da casa"), "aviso ao entrar armado")).thenExecute(() -> {
+            ok(!m.hostil("A", id), "aviso ainda não é guerra");
+            j.segurar(Items.AIR, 0);
+        }).thenWaitUntil(() -> ok(j.leu("Assim está melhor"), "guardou a tempo")).thenExecute(() -> j.segurar(Armas.PISTOLA.get(), 1))
+                .thenWaitUntil(() -> ok(m.hostil("A", id) && j.leu("O alarme de Alfândega tocou"), "armado lá dentro é guerra")).thenExecute(() -> {
+            Cenario.povoar = false;
+            for (Sobrevivente x : n.getEntitiesOfClass(Sobrevivente.class, new AABB(sala).inflate(120))) x.discard();
+            br.aquiaindacresce.gente.Vigilancia.zerar();
+            m.intrusos.clear();
+            m.mudarRespeito(id, "A", -60);
+            // Noite: o rei dorme, e de longe ninguém vê quem anda agachado no escuro.
+            n.setDayTime(15000);
+            BlockPos p = palco(n, 20);
+            j.ir(p.getX() + 0.5, p.getY(), p.getZ() - 9.5);
+            g[1] = gente(n, Papel.SOLDADO, "A", p.getX() + 0.5, p.getY(), p.getZ() + 9.5);
+            g[1].setNoAi(true);
+            g[1].setYHeadRot(180);
+            double emPe = br.aquiaindacresce.gente.Vigilancia.visao(j, g[1]);
+            j.setShiftKeyDown(true);
+            double frente = br.aquiaindacresce.gente.Vigilancia.visao(j, g[1]);
+            g[1].setYHeadRot(0);
+            double costas = br.aquiaindacresce.gente.Vigilancia.visao(j, g[1]);
+            System.out.println("[furtivo] em pé " + emPe + ", agachado " + frente + ", pelas costas " + costas);
+            ok(costas < 0.06 && frente < 0.3 && frente < emPe && emPe < 0.6, "visão: " + emPe + " " + frente + " " + costas);
+            br.aquiaindacresce.gente.Vigilancia.barulho(j);
+            ok(br.aquiaindacresce.gente.Vigilancia.visao(j, g[1]) > 1, "tiro entrega a posição");
+            br.aquiaindacresce.gente.Vigilancia.zerar();
+            // Faca pelas costas: um golpe. Pela frente: só um corte.
+            j.segurar(Armas.FACA.get(), 1);
+            j.ir(p.getX() + 0.5, p.getY(), p.getZ() + 11);
+            j.setShiftKeyDown(true);
+            g[1].hurt(n.damageSources().playerAttack(j), 3);
+            ok(g[1].isAlive(), "pela frente ele aguenta");
+            g[2] = gente(n, Papel.SOLDADO, "A", p.getX() + 5.5, p.getY(), p.getZ() + 9.5);
+            g[2].setYHeadRot(0);
+            j.ir(p.getX() + 5.5, p.getY(), p.getZ() + 8);
+            j.setShiftKeyDown(true);
+            g[2].hurt(n.damageSources().playerAttack(j), 3);
+            ok(!g[2].isAlive() && j.leu("Golpe silencioso"), "pelas costas é um só");
+            Sobrevivente rei = gente(n, Papel.REI, "A", p.getX() - 5.5, p.getY(), p.getZ() + 0.5);
+            ok(rei.dormindo() && !rei.inimigo(j), "o rei dorme de noite");
+            casa.nivel = 4;
+            rei.hurt(n.damageSources().playerAttack(j), 3);
+            ok(!rei.isAlive() && j.leu("Ninguém obedece"), "canhão nenhum protege quem dorme, mas o trono pede um reino à altura: " + j.lido);
+            m.jurar(id, "C");
+            m.merecer(id, 500);
+            m.mudarRespeito(id, "C", 60);
+            while (m.promover(id) != null);
+            Sobrevivente outro = gente(n, Papel.REI, "A", p.getX() - 5.5, p.getY(), p.getZ() + 0.5);
+            br.aquiaindacresce.gente.Vigilancia.alarme(n, m, r, jogador(n, "Barulhento", sala));
+            ok(!outro.dormindo(), "alarme acorda o rei");
+            outro.hurt(n.damageSources().playerAttack(j), 3);
+            ok(outro.isAlive(), "acordado, está atrás dos canhões");
+            br.aquiaindacresce.gente.Vigilancia.zerar();
+            outro.hurt(n.damageSources().playerAttack(j), 3);
+            igual(r.dono, id, "golpe na calada da noite");
+        }).thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "infiltrado", timeoutTicks = 1200)
+    public static void ganchoSabotagemEInfiltrado(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        BlockPos p = palco(n, 12);
+        Boneco j = jogador(n, "Rato", p);
+        String id = j.getStringUUID();
+        for (BlockPos q : BlockPos.betweenClosed(p.offset(-3, 0, 3), p.offset(3, 7, 4))) n.setBlock(q, Blocks.STONE.defaultBlockState(), 2);
+        Canhao c = por(n, br.aquiaindacresce.guerra.Guerra.CANHAO.get(), p.getX() + 0.5, p.getY(), p.getZ() - 4.5);
+        c.preparar(m.reinos.get("A"));
+        c.setNoAi(true);
+        h.startSequence().thenExecuteAfter(5, () -> {
+            j.segurar(Armas.GANCHO.get(), 1);
+            j.ir(p.getX() + 0.5, p.getY(), p.getZ() + 1.8);
+            j.usarItem();
+            ok(j.isUsingItem(), "gancho preso: " + j.lido);
+        }).thenWaitUntil(() -> {
+            // O boneco não tem cliente: o empurrão do gancho é aplicado aqui.
+            j.move(net.minecraft.world.entity.MoverType.SELF, j.getDeltaMovement());
+            ok(!j.isUsingItem(), "subindo: " + j.position());
+        }).thenExecuteAfter(1, () -> {
+            for (int i = 0; i < 6; i++) j.move(net.minecraft.world.entity.MoverType.SELF, new Vec3(0, -0.2, 0.12));
+            ok(j.getY() >= p.getY() + 7.9 && j.getHealth() == j.getMaxHealth(), "devia estar em cima do muro: " + j.position());
+            j.segurar(Armas.SABOTAGEM.get(), 1);
+            j.ir(p.getX() + 0.5, p.getY(), p.getZ() - 2);
+            j.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, c.position().add(0, 1, 0));
+            j.usarItem();
+            ok(j.isUsingItem(), "começou a sabotar: " + j.lido);
+        }).thenWaitUntil(() -> ok(c.isRemoved() && j.leu("Sabotando"), "canhão ainda de pé")).thenExecute(() -> {
+            igual(j.getMainHandItem().getDamageValue(), 1, "o kit gasta");
+            // Por dentro: o reino da Forja infiltra alguém no Covil.
+            Reino f = m.reinos.get("C"), d = m.reinos.get("D");
+            m.jurar(id, "C");
+            m.merecer(id, 500);
+            m.mudarRespeito(id, "C", 60);
+            while (m.promover(id) != null);
+            f.fichas = 500;
+            Sobrevivente rei = gente(n, Papel.REI, "C", p.getX() + 3.5, p.getY(), p.getZ() - 2.5);
+            j.ir(p.getX() + 2.5, p.getY(), p.getZ() - 2.5);
+            j.falarCom(rei);
+            j.clicar("Meu serviço");
+            j.clicar("Comandar o exército");
+            j.clicar("Covil");
+            j.clicar("Gente nossa lá dentro");
+            j.clicar("Infiltrar alguém");
+            ok(m.infiltrados.isEmpty() && j.leu("Primeiro espie"), "sem saber de nada não infiltra");
+            m.observou(id, "D");
+            j.clicar("Infiltrar alguém");
+            var i = m.infiltrados.get(id);
+            ok(i != null && f.fichas == 440 && i.alvo.equals("D"), "infiltrado: " + i);
+            j.clicar("Destrancar o portão");
+            ok(!m.destrancado("D"), "sem influência não faz nada");
+            i.influencia = 60;
+            j.clicar("Comprar guardas");
+            j.clicar("Destrancar o portão");
+            ok(m.destrancado("D") && i.influencia == 52, "portão destrancado");
+            j.clicar("Estragar um canhão");
+            igual(m.canhoes(d, n.getGameTime()), d.defesas, "um serviço por dia");
+            i.servico = -1;
+            j.clicar("Estragar um canhão");
+            igual(m.canhoes(d, n.getGameTime()), d.defesas - 1, "canhão estragado por dentro");
+            j.clicar("Voltar");
+            j.clicar("Derrubar a muralha");
+            j.clicar("Voltar");
+            j.clicar("Na calada da noite");
+            j.clicar("Voltar");
         }).thenSucceed();
     }
 }

@@ -20,6 +20,8 @@ public final class Reino {
     public int muralha, muralhaPronta;
     /** Quanto os súditos querem ver o rei morto, de 0 a 100. */
     public int tensao;
+    /** Há um buraco na muralha: a tropa entra por ele e não precisa de carros para romper. */
+    public boolean brecha;
     /** De 1 a 5. Os reinos originais já começam no 3. */
     public int nivel;
     /** Dia do último ataque ordenado por um jogador. */
@@ -79,7 +81,7 @@ public final class Reino {
 
     /** Carros que é preciso ter para romper a muralha deste reino. */
     public int carrosParaRomper() {
-        return 1 + muralha;
+        return brecha ? 0 : 1 + muralha;
     }
 
     /** Ninguém toma um reino maior que o seu. */
@@ -103,7 +105,11 @@ public final class Reino {
     /** O que um olheiro conta. */
     public String relatorio() {
         return forca + " soldados, " + armaduras + " de armadura e " + armas + " com arma pesada. " + carros + (carros == 1 ? " carro" : " carros") + ", " + defesas + (defesas == 1 ? " canhão" : " canhões") + " e muralha de "
-                + (muralha == 0 ? "madeira" : muralha == 1 ? "sucata" : "metal");
+                + nomeDaMuralha() + (brecha ? ", com uma brecha aberta" : "");
+    }
+
+    public String nomeDaMuralha() {
+        return muralha == 0 ? "madeira" : muralha == 1 ? "sucata" : "metal";
     }
 
     /** Peças de armadura achadas por aí. Quatro vestem um soldado. Devolve quantas couberam. */

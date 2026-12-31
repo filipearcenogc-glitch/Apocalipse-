@@ -3,6 +3,7 @@ package br.aquiaindacresce.gente;
 import static br.aquiaindacresce.gente.MenuDeBotoes.botao;
 
 import br.aquiaindacresce.poder.Campanha;
+import br.aquiaindacresce.poder.Infiltrado;
 import br.aquiaindacresce.poder.Estado;
 import br.aquiaindacresce.poder.Mundo;
 import br.aquiaindacresce.poder.Reino;
@@ -115,8 +116,75 @@ public final class Exercito {
             avisar(p, "Chegue a menos de " + (alvo.raio + 40) + " blocos de " + alvo.nome + " (" + alvo.x + ", " + alvo.z + ") e observe por " + OLHAR + " segundos sem ser visto.", ChatFormatting.AQUA);
             MenuDeBotoes.fechar(p);
         }, "De graça. Observe o castelo por " + OLHAR + " segundos sem ser visto"));
+        if (!alvo.novo()) {
+            b.add(botao("Gente nossa lá dentro", p -> dentro(p, rei, de, alvo, m, aqui), m.infiltrados.containsKey(id) && m.infiltrados.get(id).alvo.equals(alvo.id)
+                    ? "Influência " + m.infiltrados.get(id).influencia + ", suspeita " + m.infiltrados.get(id).suspeita : "Infiltrar alguém para abrir portão, estragar canhão e, com paciência, tomar o trono sem batalha"));
+            b.add(botao("Na calada da noite", p -> conselho(p, rei, alvo.nome, "Você, uma faca e o escuro.", aqui, "De noite os portões fecham e o rei dorme", "Agachado no escuro só veem você de perto; pelas costas, quase nunca",
+                    "Gancho de escalada sobe o muro. Kit de sabotagem abre portão e estraga canhão", "Lâmina pelas costas mata sem barulho. Tiro acorda todo mundo; besta, não", "Se virem você: alarme, portões fechados e reforço"), "Entrar sem ser visto. Se virem você, o reino inteiro acorda"));
+            b.add(botao("Derrubar a muralha", p -> conselho(p, rei, alvo.nome, "Pedra, lata ou aço, tudo cai.", aqui, "A muralha de lá é de " + alvo.nomeDaMuralha(), "Madeira: carga de demolição", "Sucata: carga perfurante", "Metal: carga térmica",
+                    "Com uma brecha aberta a tropa marcha sem precisar de carros", "Eles levam 2 dias para começar o conserto"), alvo.brecha ? "Já há uma brecha aberta!" : "Precisa de carga " + (alvo.muralha == 0 ? "de demolição" : alvo.muralha == 1 ? "perfurante" : "térmica")));
+        }
         b.add(botao("Voltar", voltar::accept));
         MenuDeBotoes.abrir(j, rei, alvo.nome, sabe ? "Agora a gente sabe com quem está lidando." : "Primeiro os olhos. Depois as botas.", b);
+    }
+
+    private static void conselho(ServerPlayer j, Sobrevivente rei, String titulo, String fala, java.util.function.Consumer<ServerPlayer> voltar, String... linhas) {
+        MenuDeBotoes.abrir(j, rei, titulo, fala, List.of(botao("Como se faz", null, linhas), botao("Voltar", voltar::accept)));
+    }
+
+    /** Ordens para quem está infiltrado. */
+    private static void dentro(ServerPlayer j, Sobrevivente rei, Reino de, Reino alvo, Mundo m, java.util.function.Consumer<ServerPlayer> voltar) {
+        String id = j.getStringUUID();
+        java.util.function.Consumer<ServerPlayer> aqui = p -> dentro(p, rei, de, alvo, m, voltar);
+        Infiltrado i = m.infiltrados.get(id);
+        List<MenuDeBotoes.Botao> b = new ArrayList<>();
+        if (i == null || !i.alvo.equals(alvo.id)) {
+            String nao = m.recusaInfiltrar(id, de, alvo);
+            b.add(botao("Infiltrar alguém", p -> {
+                String agora = m.recusaInfiltrar(id, de, alvo);
+                dizer(p, rei, agora != null ? agora : m.infiltrar(id, de, alvo, new Random(p.getRandom().nextLong())).nome + " parte esta noite, com roupa de refugiado.");
+                aqui.accept(p);
+            }, nao != null ? nao : "Custa " + Infiltrado.CUSTO + " fichas do cofre. Manda notícias todo dia"));
+            b.add(botao("Voltar", voltar::accept));
+            MenuDeBotoes.abrir(j, rei, alvo.nome, "Reino nenhum cai só por fora.", b);
+            return;
+        }
+        b.add(botao(i.nome, null, "Influência: " + i.influencia + " de 100", "Suspeita: " + i.suspeita + " de 100", "Chance de ser descoberto hoje: " + i.risco(alvo) + "%", "Agora: " + i.modo.nome));
+        for (Infiltrado.Modo x : Infiltrado.Modo.values()) if (x != i.modo) b.add(botao(x.nome, p -> {
+            i.modo = x;
+            aqui.accept(p);
+        }, x.efeito));
+        b.add(servico(aqui, m, id, "Destrancar o portão", Infiltrado.PARA_PORTAO, "Esta noite os portões não fecham", p -> {
+            m.destrancar(id);
+            dizer(p, rei, "Hoje à noite o portão de " + alvo.nome + " fica só encostado.");
+            aqui.accept(p);
+        }));
+        b.add(servico(aqui, m, id, "Estragar um canhão", Infiltrado.PARA_CANHAO, "Um canhão fora de combate por um dia e meio", p -> {
+            String v = m.estragarCanhao(id, p.level().getGameTime());
+            if (v != null) Vigilancia.tirarCanhao(p.serverLevel(), v);
+            dizer(p, rei, v == null ? "Não há mais nenhum canhão de pé lá." : "Areia na culatra. Restam " + m.canhoes(alvo, p.level().getGameTime()) + " canhões de pé.");
+            aqui.accept(p);
+        }));
+        b.add(servico(aqui, m, id, "Virar a guarda contra o rei", Infiltrado.PARA_GOLPE, "Chance de dar certo: " + i.chanceDoGolpe(alvo) + "%. Se falhar, " + i.nome + " morre", p -> {
+            Mundo.Noticia x = m.golpeDeDentro(id, new Random(p.getRandom().nextLong()));
+            Poder.anunciar(p.server, x.texto());
+            acalmar(p, alvo, List.of());
+            MenuDeBotoes.fechar(p);
+        }));
+        b.add(botao("Voltar", voltar::accept));
+        MenuDeBotoes.abrir(j, rei, alvo.nome, i.suspeita > 50 ? "Estão olhando torto para " + i.nome + "." : i.nome + " come na mesa deles.", b);
+    }
+
+    private static MenuDeBotoes.Botao servico(java.util.function.Consumer<ServerPlayer> aqui, Mundo m, String id, String nome, int precisa, String efeito, java.util.function.Consumer<ServerPlayer> faz) {
+        String nao = m.recusaServico(id, precisa);
+        return botao(nome, p -> {
+            String agora = m.recusaServico(id, precisa);
+            if (agora == null) faz.accept(p);
+            else {
+                MenuDeBotoes.respondeu(p, agora);
+                aqui.accept(p);
+            }
+        }, nao != null ? nao : efeito);
     }
 
     // ---------------------------------------------------------------- olheiro

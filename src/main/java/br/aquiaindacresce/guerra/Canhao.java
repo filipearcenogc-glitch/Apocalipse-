@@ -86,6 +86,21 @@ public final class Canhao extends Maquina {
         Poder.canhaoCaiu(this, d.getEntity());
     }
 
+    /** Fio cortado, culatra travada: sai de combate em silêncio. */
+    boolean sabotar(net.minecraft.server.level.ServerPlayer j) {
+        if (companheiro(j) || !reino.isEmpty() && mundo().daCasa(j.getStringUUID(), reino)) {
+            avisar(j, "Este canhão é do seu lado", ChatFormatting.RED);
+            return false;
+        }
+        String v = Populacao.vaga(this);
+        if (!v.isEmpty()) mundo().vagas.put(v, level().getGameTime() + 36000);
+        baixa();
+        ((ServerLevel) level()).sendParticles(ParticleTypes.LARGE_SMOKE, getX(), getY() + 1.4, getZ(), 12, 0.3, 0.2, 0.3, 0.01);
+        discard();
+        Poder.canhaoCaiu(this, j);
+        return true;
+    }
+
     private void baixa() {
         Mundo m = mundo();
         Reino r = defende.isEmpty() ? null : m.reinos.get(defende);

@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "GBG",
+    "PCP",
+    "GAG"
+  ],
+  "key": {
+    "G": {
+      "item": "aqui_ainda_cresce:galao_de_gasolina"
+    },
+    "B": {
+      "item": "aqui_ainda_cresce:projeto_de_armas"
+    },
+    "P": {
+      "item": "aqui_ainda_cresce:peca_de_arma"
+    },
+    "C": {
+      "item": "aqui_ainda_cresce:carga_perfurante"
+    },
+    "A": {
+      "item": "aqui_ainda_cresce:foguete"
+    }
+  },
+  "result": {
+    "id": "aqui_ainda_cresce:carga_termica",
+    "count": 1
+  }
+}
