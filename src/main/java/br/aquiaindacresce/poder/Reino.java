@@ -26,6 +26,8 @@ public final class Reino {
     public long ultimoAtaque = -1;
     /** O arsenal: conjuntos de armadura, armas pesadas, carros de guerra e canhões de defesa. Peça solta espera até fechar um conjunto de 4. */
     public int armaduras, pecas, armas, carros, defesas;
+    /** Metade do lado da área aplainada em volta do trono, 0 quando não há, e quantas colunas dela já foram limpas. */
+    public int plano, limpos;
 
     public Reino(String id, String nome, String rei, Ideologia ideologia, int x, int y, int z, int raio, int forca, int muralha) {
         this.id = id;

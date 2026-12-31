@@ -48,6 +48,11 @@ public final class Planta {
         return o.nivel == 0 ? TABUA : CHAPA;
     }
 
+    /** A muralha guarda a altura do trono, um bloco acima do chão. */
+    private static int chao(Obra o, int x, int z) {
+        return o.plano ? o.projeto == Projeto.MURALHA ? o.y - 1 : o.y : Ilha.altura(x, z);
+    }
+
     // ---------------------------------------------------------------- muralha
 
     private static void muralha(Obra o, List<Peca> p) {
@@ -63,13 +68,13 @@ public final class Planta {
         colunas.sort(Comparator.comparingDouble(c -> Math.atan2(c[1], c[0])));
         for (int[] c : colunas) {
             int dx = c[0], dz = c[1], ax = Math.abs(dx), az = Math.abs(dz), m = Math.max(ax, az);
-            int x = o.x + dx, z = o.z + dz, g = Ilha.altura(x, z);
+            int x = o.x + dx, z = o.z + dz, g = chao(o, x, z);
             boolean canto = ax >= r - 3 && az >= r - 3;
             int lateral = az >= r - 1 ? ax : az;
             if (canto) {
                 // A torre inteira parte da mesma altura, senão a escada fica solta em terreno torto.
                 int chao = g;
-                g = Ilha.altura(o.x + Integer.signum(dx) * (r - 1), o.z + Integer.signum(dz) * (r - 1));
+                g = chao(o, o.x + Integer.signum(dx) * (r - 1), o.z + Integer.signum(dz) * (r - 1));
                 for (int y = Math.max(chao, g - 8) + 1; y <= g; y++) p.add(new Peca(x, y, z, PEDREGULHO, false));
                 boolean casca = ax == r - 3 || az == r - 3 || ax == r + 1 || az == r + 1;
                 // Entrada virada para dentro do reino, para subir pela escada.
@@ -108,7 +113,7 @@ public final class Planta {
         for (int dx = -mx; dx <= mx; dx++)
             for (int dz = -mz; dz <= mz; dz++) {
                 int x = o.x + dx, z = o.z + dz;
-                for (int y = Math.max(o.y - 6, Ilha.altura(x, z) + 1); y < o.y; y++) p.add(new Peca(x, y, z, PEDREGULHO, false));
+                for (int y = Math.max(o.y - 6, chao(o, x, z) + 1); y < o.y; y++) p.add(new Peca(x, y, z, PEDREGULHO, false));
                 p.add(new Peca(x, o.y, z, chao, false));
                 for (int k = 1; k <= alt; k++) p.add(new Peca(x, o.y + k, z, AR, true));
             }

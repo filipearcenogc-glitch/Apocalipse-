@@ -10,6 +10,8 @@ public final class Obra {
     public final int tamanho;
     public final int x, y, z;
     public int feito, pagos;
+    /** Fica na área aplainada do reino: o chão ali tem a altura do trono, e não a da ilha. */
+    public boolean plano;
 
     public Obra(String reino, Projeto projeto, int nivel, int tamanho, int x, int y, int z) {
         this.reino = reino;
@@ -30,7 +32,7 @@ public final class Obra {
     }
 
     public String salvar() {
-        return String.join("\t", "obra", reino, projeto.name(), "" + nivel, "" + tamanho, "" + x, "" + y, "" + z, "" + feito, "" + pagos);
+        return String.join("\t", "obra", reino, projeto.name(), "" + nivel, "" + tamanho, "" + x, "" + y, "" + z, "" + feito, "" + pagos, plano ? "1" : "0");
     }
 
     public static Obra ler(String[] c) {
@@ -39,6 +41,7 @@ public final class Obra {
         Obra o = new Obra(c[1], Projeto.valueOf(c[2]), v[0], v[1], v[2], v[3], v[4]);
         o.feito = v[5];
         o.pagos = v[6];
+        o.plano = c.length > 10 && c[10].equals("1");
         return o;
     }
 }
