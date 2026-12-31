@@ -666,6 +666,7 @@ public final class TestesDaIlha {
             ok(!m.seTrairam("B", eu), "guerra sem juramento não é traição");
             // Com um trono, a conversa muda: quem se ajoelha para quem?
             Reino meu = m.fundar(id, -2900, 70, 0);
+            m.desarmados.remove(id);
             ok(a.inimigo(j), "rei novo está em guerra com todos");
             m.desarmados.add(id);
             ok(!a.inimigo(j), "de mãos limpas ainda se conversa");
@@ -1422,10 +1423,13 @@ public final class TestesDaIlha {
             j.setInvulnerable(true);
             v[0] = k.getHealth();
             j.segurar(Armas.LANCA_FOGUETES.get(), 1);
+        }).thenWaitUntil(() -> {
+            // Da cintura o foguete abre: errou, recarrega e tenta de novo.
             j.getMainHandItem().set(Armas.BALAS.get(), 1);
             j.olhar(k);
             j.atirar();
-        }).thenWaitUntil(() -> ok(k.getHealth() < v[0] - 15, "foguete devia doer no canhão: " + v[0] + " -> " + k.getHealth())).thenExecute(() -> {
+            ok(k.getHealth() < v[0] - 15, "foguete devia doer no canhão: " + v[0] + " -> " + k.getHealth());
+        }).thenExecute(() -> {
             // Carro: gasolina, volante, gatilho.
             j.segurar(Armas.GASOLINA.get(), 1);
             j.falarCom(carro);
