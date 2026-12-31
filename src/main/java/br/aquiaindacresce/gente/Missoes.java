@@ -157,6 +157,7 @@ public final class Missoes {
         guardar(j, null);
         Bolso.dar(j, Armas.FICHA.get(), m.premio);
         Mundo w = Estado.de(j.server);
+        w.feitos(j.getStringUUID()).missoes++;
         if (!m.rei.isEmpty()) {
             br.aquiaindacresce.poder.Reino r = w.reinos.get(m.rei);
             w.merecer(j.getStringUUID(), m.merito());
@@ -167,6 +168,13 @@ public final class Missoes {
                 else r.sucata += 12;
             }
             j.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.7F, 0.8F);
+            // Serviço perigoso às vezes rende um desenho da oficina do rei.
+            if (m.tipo != Tipo.ENTREGAR && j.getRandom().nextInt(3) == 0) {
+                ItemStack p = new ItemStack(br.aquiaindacresce.guerra.Projeto.de(br.aquiaindacresce.poder.Encomenda.values()[j.getRandom().nextInt(4)]));
+                String nome = p.getHoverName().getString().toLowerCase();
+                if (!j.getInventory().add(p)) j.drop(p, false);
+                return "Feito e bem feito. Toma, isto estava na mesa do armeiro: " + nome + ".";
+            }
             return "Feito e bem feito. Isso vai para a sua conta.";
         }
         w.mudarRespeito(j.getStringUUID(), "L" + m.de, 25);
@@ -189,6 +197,7 @@ public final class Missoes {
         if (quem == null) return;
         Lugares.Lugar l = s.lugar();
         Estado.de(quem.server).fama(quem.getStringUUID()).mudar(5, 0);
+        Estado.de(quem.server).feitos(quem.getStringUUID()).covis++;
         quem.sendSystemMessage(Component.literal(l.nome() + " caiu. A fumaça preta vai sumir por uns dias.").withStyle(ChatFormatting.GOLD));
         for (ServerPlayer j : quem.serverLevel().players()) {
             Missao m = atual(j);

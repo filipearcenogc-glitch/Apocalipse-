@@ -12,10 +12,13 @@ import net.minecraft.world.level.Level;
 /** Granada ou coquetel molotov: arremessa e sai de perto. */
 public final class Bomba extends Item {
     public final boolean fogo;
+    /** Tamanho da explosão. */
+    public final float forca;
 
-    public Bomba(Properties p, boolean fogo) {
+    public Bomba(Properties p, boolean fogo, float forca) {
         super(p);
         this.fogo = fogo;
+        this.forca = forca;
     }
 
     @Override
@@ -25,7 +28,7 @@ public final class Bomba extends Item {
         j.getCooldowns().addCooldown(this, 25);
         if (!n.isClientSide) {
             Arremesso a = new Arremesso(n, j, s);
-            a.shootFromRotation(j, j.getXRot(), j.getYRot(), -8, 1.05F, 0.6F);
+            a.shootFromRotation(j, j.getXRot(), j.getYRot(), -8, forca > 4 ? 0.7F : 1.05F, 0.6F);
             n.addFreshEntity(a);
         }
         s.consume(1, j);

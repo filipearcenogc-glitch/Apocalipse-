@@ -13,6 +13,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.Tiers;
@@ -58,8 +59,12 @@ public final class Armas {
     public static final DeferredItem<Arma> LOBO = arma("rifle_magnetico_do_lobo", new Arma.Ficha(26, 120, 26, 6, 60, 1, 0.001, 5, 1.7F, Arma.Efeito.IMA), PESADA);
     public static final DeferredItem<Arma> PROFESSOR = arma("injetor_do_professor", new Arma.Ficha(8, 45, 10, 8, 45, 1, 0.012, 1, 0.8F, Arma.Efeito.TOXICO), DARDO);
 
-    public static final DeferredItem<Bomba> GRANADA = ITENS.register("granada", () -> new Bomba(new Item.Properties().stacksTo(8), false));
-    public static final DeferredItem<Bomba> MOLOTOV = ITENS.register("coquetel_molotov", () -> new Bomba(new Item.Properties().stacksTo(8), true));
+    public static final DeferredItem<Bomba> GRANADA = ITENS.register("granada", () -> new Bomba(new Item.Properties().stacksTo(8), false, 3.2F));
+    public static final DeferredItem<Bomba> MOLOTOV = ITENS.register("coquetel_molotov", () -> new Bomba(new Item.Properties().stacksTo(8), true, 0));
+    /** Pesada: cai perto. Feita para derrubar canhão. */
+    public static final DeferredItem<Bomba> CARGA = ITENS.register("carga_de_demolicao", () -> new Bomba(new Item.Properties().stacksTo(4), false, 5.2F));
+    public static final DeferredItem<Item> FOGUETE = ITENS.registerSimpleItem("foguete", new Item.Properties().stacksTo(16));
+    public static final DeferredItem<Arma> LANCA_FOGUETES = arma("lanca_foguetes", new Arma.Ficha(28, 70, 30, 1, 60, 1, 0.006, 5, 0.7F, Arma.Efeito.FOGUETE), FOGUETE);
 
     public static final DeferredItem<SwordItem> PE_DE_CABRA = corte("pe_de_cabra", 3, -2.2F, 400);
     public static final DeferredItem<AxeItem> MACHADO = ITENS.register("machado_de_incendio", () -> new AxeItem(Tiers.IRON, new Item.Properties().durability(380).attributes(AxeItem.createAttributes(Tiers.IRON, 6, -3))));
@@ -74,6 +79,11 @@ public final class Armas {
     public static final DeferredItem<SwordItem> FACAO = corte("facao", 5, -2.5F, 320);
 
     public static void carregar() {}
+
+    /** Arma que conta no arsenal de um reino. */
+    public static boolean forte(ItemStack s) {
+        return s.getItem() instanceof Arma a && (a.municao.get() == PESADA.get() || a.municao.get() == FOGUETE.get());
+    }
 
     /** A arma que é só daquele rei. */
     public static Arma doRei(String reino) {

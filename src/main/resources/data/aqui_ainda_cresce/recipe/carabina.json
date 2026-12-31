@@ -4,7 +4,7 @@
   "pattern": [
     "CII",
     "PSW",
-    "  W"
+    "J W"
   ],
   "key": {
     "I": {
@@ -21,6 +21,9 @@
     },
     "C": {
       "item": "minecraft:copper_ingot"
+    },
+    "J": {
+      "item": "aqui_ainda_cresce:projeto_de_armas"
     }
   },
   "result": {

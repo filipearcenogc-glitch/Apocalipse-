@@ -67,7 +67,7 @@ public final class TelaDoManual extends Screen {
     }
 
     private static int grupo(ItemStack s) {
-        if (s.getItem() instanceof Arma || s.getItem() instanceof Bomba || s.is(Armas.LEVE.get()) || s.is(Armas.PESADA.get()) || s.is(Armas.CARTUCHO.get()) || s.is(Armas.PECA.get()) || s.is(Armas.GASOLINA.get()) || s.is(Armas.DARDO.get())) return 1;
+        if (s.getItem() instanceof Arma || s.getItem() instanceof Bomba || s.is(Armas.FOGUETE.get()) || s.is(Armas.LEVE.get()) || s.is(Armas.PESADA.get()) || s.is(Armas.CARTUCHO.get()) || s.is(Armas.PECA.get()) || s.is(Armas.GASOLINA.get()) || s.is(Armas.DARDO.get())) return 1;
         if (s.getItem() instanceof SwordItem || s.getItem() instanceof AxeItem) return 2;
         return s.getItem() instanceof ArmorItem ? 3 : s.getItem() instanceof BlockItem ? 5 : 4;
     }

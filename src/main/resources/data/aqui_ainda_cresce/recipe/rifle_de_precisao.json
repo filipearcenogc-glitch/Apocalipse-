@@ -4,7 +4,7 @@
   "pattern": [
     "G P",
     "IIP",
-    "LT "
+    "LTJ"
   ],
   "key": {
     "P": {
@@ -21,6 +21,9 @@
     },
     "G": {
       "item": "minecraft:glass_pane"
+    },
+    "J": {
+      "item": "aqui_ainda_cresce:projeto_de_armas"
     }
   },
   "result": {

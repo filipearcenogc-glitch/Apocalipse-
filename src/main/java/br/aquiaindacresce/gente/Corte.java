@@ -65,6 +65,7 @@ public final class Corte {
             abrir(x, s, r);
         }, c.merito >= p.merito ? "Você já fez por merecer" : "Faltam " + (p.merito - c.merito) + " de mérito"));
         b.add(botao("Contribuir com o reino", x -> contribuir(x, s, r), "Enche o cofre e rende até " + Carreira.DOACAO_POR_DIA + " de mérito por dia"));
+        if (k.ordinal() < Ordem.ATAQUE.cargo.ordinal()) b.add(botao("Arsenal", x -> Arsenal.abrir(x, s, r, y -> abrir(y, s, r)), "Guarde aqui as armaduras e armas que você achar. Vale mérito"));
         if (k.escolta > 0) {
             int tem = Exercito.escolta(j).size();
             b.add(botao(tem > 0 ? "Dispensar a escolta" : "Pedir escolta", x -> {
@@ -76,6 +77,7 @@ public final class Corte {
         }
         if (k.ordinal() >= Ordem.ATAQUE.cargo.ordinal()) {
             b.add(botao("Comandar o exército", x -> Exercito.escolherAlvo(x, s, r, m, (y, o) -> m.recusaOrdem(Ordem.ATAQUE, id, o), y -> abrir(y, s, r)), "Ataca um reino inimigo, com a permissão de " + r.rei));
+            b.add(botao("Arsenal", x -> Arsenal.abrir(x, s, r, y -> abrir(y, s, r)), "Armaduras: " + r.armaduras + ", armas: " + r.armas + ", carros: " + r.carros, "Guardar o que você achou e mandar a oficina trabalhar"));
             b.add(botao("Melhorar o reino", x -> melhorar(x, s, r), "Subir de nível, erguer muralha e recrutar"));
         }
         if (k.ordinal() >= Ordem.GUERRA.cargo.ordinal()) b.add(botao("Aconselhar guerra ou paz", x -> politica(x, s, r), "Escolhe amigos e inimigos do reino"));
@@ -211,7 +213,7 @@ public final class Corte {
                 return "Olha para isto. Nós fizemos isto.";
             });
             melhorar(x, s, r);
-        }, "Pede " + r.sucataParaSubir() + " de sucata e " + r.fichasParaSubir() + " fichas" + (r.faltaParaSubir().isEmpty() ? ". Já dá" : ". Falta " + r.faltaParaSubir()) + ". Vale 20 de mérito"));
+        }, "Pede " + r.sucataParaSubir() + " de sucata e " + r.fichasParaSubir() + " fichas" + (m.faltaParaSubir(r).isEmpty() ? ". Já dá" : ". Falta " + m.faltaParaSubir(r)) + ". Vale 20 de mérito"));
         if (!r.novo() && r.muralha < 2) b.add(botao("Muralha de " + (r.muralha == 0 ? "sucata" : "metal"), x -> {
             ordem(x, s, r, Ordem.MURALHA, null, () -> {
                 r.sucata -= Mundo.CUSTO_MURALHA;

@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "CCP",
+    "JPI",
+    "T P"
+  ],
+  "key": {
+    "C": {
+      "item": "aqui_ainda_cresce:chapa_enferrujada"
+    },
+    "P": {
+      "item": "aqui_ainda_cresce:peca_de_arma"
+    },
+    "J": {
+      "item": "aqui_ainda_cresce:projeto_de_armas"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "T": {
+      "item": "aqui_ainda_cresce:trapo"
+    }
+  },
+  "result": {
+    "id": "aqui_ainda_cresce:lanca_foguetes",
+    "count": 1
+  }
+}

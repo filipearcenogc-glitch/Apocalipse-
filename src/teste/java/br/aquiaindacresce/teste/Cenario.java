@@ -39,7 +39,7 @@ final class Cenario {
     static void nasceu(EntityJoinLevelEvent e) {
         if (povoar && e.getEntity() instanceof Sobrevivente) nascidos++;
         if (!TESTE || meu || povoar || e.getLevel().isClientSide) return;
-        if (e.getEntity() instanceof Sobrevivente || e.getEntity() instanceof Infectado || e.getEntity() instanceof Bicho) e.setCanceled(true);
+        if (e.getEntity() instanceof Sobrevivente || e.getEntity() instanceof Infectado || e.getEntity() instanceof Bicho || e.getEntity() instanceof br.aquiaindacresce.guerra.Maquina q && !q.tropa && q.senhor == null) e.setCanceled(true);
     }
 
     @SubscribeEvent
@@ -64,7 +64,7 @@ final class Cenario {
         n.setWeatherParameters(1000000, 0, false, false);
         Mundo m = Estado.de(n.getServer());
         try {
-            for (String c : new String[] {"relacoes", "traidos", "respeito", "carreiras"}) {
+            for (String c : new String[] {"relacoes", "traidos", "respeito", "carreiras", "golpistas", "feitos", "noticias", "espioes"}) {
                 Field f = Mundo.class.getDeclaredField(c);
                 f.setAccessible(true);
                 if (f.get(m) instanceof Map<?, ?> k) k.clear();
@@ -83,6 +83,14 @@ final class Cenario {
         m.vagas.clear();
         m.ultimoDia = 0;
         return m;
+    }
+
+    /** Alguém que já fez tudo que a ilha pede de um rei. */
+    static void veterano(Mundo m, Boneco j) {
+        var f = m.feitos(j.getStringUUID());
+        f.covis = f.missoes = 99;
+        for (int i = 0; i < 20; i++) f.ruinas.add(i);
+        f.projetos.addAll(java.util.List.of(br.aquiaindacresce.poder.Encomenda.values()));
     }
 
     static int chao(int x, int z) {

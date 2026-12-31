@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "CLC",
+    "CPC",
+    "KJK"
+  ],
+  "key": {
+    "C": {
+      "item": "aqui_ainda_cresce:chapa_enferrujada"
+    },
+    "L": {
+      "item": "aqui_ainda_cresce:metralhadora_pesada"
+    },
+    "P": {
+      "item": "aqui_ainda_cresce:peca_de_arma"
+    },
+    "K": {
+      "item": "aqui_ainda_cresce:concreto_rachado"
+    },
+    "J": {
+      "item": "aqui_ainda_cresce:projeto_de_canhao"
+    }
+  },
+  "result": {
+    "id": "aqui_ainda_cresce:canhao_de_defesa",
+    "count": 1
+  }
+}

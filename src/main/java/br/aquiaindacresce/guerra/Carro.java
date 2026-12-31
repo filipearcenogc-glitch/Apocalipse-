@@ -166,7 +166,7 @@ public final class Carro extends Maquina {
 
     @Override
     protected Vec3 cano() {
-        return blindado() ? position().add(0, 2.15, 0) : position().add(new Vec3(0, 1.95, -0.9).yRot(-getYRot() * Mth.DEG_TO_RAD));
+        return blindado() ? position().add(0, 2.15, 0) : position().add(new Vec3(0, 1.87, -0.7).yRot(-getYRot() * Mth.DEG_TO_RAD));
     }
 
     private void fogo(LivingEntity quem, Vec3 dir) {

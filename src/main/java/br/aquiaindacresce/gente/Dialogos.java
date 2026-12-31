@@ -387,14 +387,15 @@ public final class Dialogos {
         b.add(botao(r.nome, null, "Nível " + r.nivel + ": " + r.nomeDoNivel(), "Soldados: " + r.forca + " de " + r.teto(), "Comida: " + r.comida, "Sucata: " + r.sucata, "Fichas: " + r.fichas,
                 "Clima: " + (r.tensao > 60 ? "pesado demais" : r.tensao > 35 ? "tenso" : "calmo"), "Fama: " + f.titulo() + " (força " + f.forca + ", crueldade " + f.crueldade + ")"));
         if (r.proximoNivel() != null) b.add(botao("Subir para " + r.proximoNivel(), p -> {
-            if (r.subir()) {
+            if (m.faltaParaSubir(r).isEmpty() && r.subir()) {
                 Poder.anunciar(p.server, r.nome + " cresceu. Agora é " + r.nomeDoNivel());
                 p.playNotifySound(net.minecraft.sounds.SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, net.minecraft.sounds.SoundSource.PLAYERS, 0.7F, 0.8F);
                 MenuDeBotoes.respondeu(p, "O reino cresceu. Agora cabem " + r.teto() + " soldados.");
-            } else MenuDeBotoes.respondeu(p, "Ainda falta: " + r.faltaParaSubir() + ".");
+            } else MenuDeBotoes.respondeu(p, "Ainda falta: " + m.faltaParaSubir(r) + ".");
             trono(p, r);
-        }, r.faltaParaSubir().isEmpty() ? "Custa " + r.sucataParaSubir() + " de sucata e " + r.fichasParaSubir() + " fichas. Já dá" : "Falta " + r.faltaParaSubir()));
-        b.add(botao("Comandar o exército", p -> Exercito.escolherAlvo(p, null, r, m, (x, o) -> m.recusaAtaque(r, o, r.novo() ? 0 : 6), x -> trono(x, r)), "Ataca um reino com quem você está em guerra"));
+        }, m.faltaParaSubir(r).isEmpty() ? "Custa " + r.sucataParaSubir() + " de sucata e " + r.fichasParaSubir() + " fichas. Já dá" : "Falta " + m.faltaParaSubir(r)));
+        b.add(botao("Comandar o exército", p -> Exercito.escolherAlvo(p, null, r, m, (x, o) -> m.recusaAtaque(id, r, o, r.novo() ? 0 : 6), x -> trono(x, r)), "Espiões, cerco e ataque contra quem está em guerra com você"));
+        b.add(botao("Arsenal", p -> Arsenal.abrir(p, null, r, x -> trono(x, r)), "Armaduras: " + r.armaduras + ", armas: " + r.armas, "Carros: " + r.carros + ", canhões: " + r.defesas));
         if (!r.novo()) {
             int com = Exercito.escolta(j).size();
             b.add(botao(com > 0 ? "Dispensar a escolta" : "Chamar escolta", p -> {

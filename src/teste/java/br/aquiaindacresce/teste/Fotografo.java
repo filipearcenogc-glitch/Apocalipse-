@@ -88,6 +88,11 @@ final class Fotografo {
                 String[] a = v.split(" ");
                 if (mc.screen != null) mc.screen.mouseScrolled(Double.parseDouble(a[0]) / mc.getWindow().getGuiScale(), Double.parseDouble(a[1]) / mc.getWindow().getGuiScale(), 0, Double.parseDouble(a[2]));
             }
+            case "tecla" -> {
+                // tecla frente sim | tecla bater nao
+                KeyMapping k = switch (v.split(" ")[0]) { case "frente" -> mc.options.keyUp; case "esquerda" -> mc.options.keyLeft; case "direita" -> mc.options.keyRight; default -> mc.options.keyAttack; };
+                k.setDown(v.endsWith("sim"));
+            }
             case "agachar" -> mc.options.keyShift.setDown(v.equals("sim"));
             case "encarar" -> mc.level.getEntitiesOfClass(Entity.class, j.getBoundingBox().inflate(12), x -> x != j && BuiltInRegistries.ENTITY_TYPE.getKey(x.getType()).getPath().equals(v)).stream()
                     .min(Comparator.comparingDouble(x -> x.distanceToSqr(j))).ifPresentOrElse(x -> j.lookAt(EntityAnchorArgument.Anchor.EYES, x.getEyePosition().subtract(0, 0.3, 0)), () -> System.out.println("[roteiro] ninguém: " + v));

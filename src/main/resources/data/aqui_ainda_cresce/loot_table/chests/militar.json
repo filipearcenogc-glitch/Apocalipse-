@@ -183,6 +183,62 @@
           "type": "minecraft:item",
           "name": "aqui_ainda_cresce:botas_militar",
           "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:foguete",
+          "weight": 5,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 1,
+                "max": 3
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:carga_de_demolicao",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:lanca_foguetes",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:random_chance",
+          "chance": 0.14
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:projeto_de_armaduras",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:projeto_de_armas",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:projeto_de_carro",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:projeto_de_canhao",
+          "weight": 3
         }
       ]
     }

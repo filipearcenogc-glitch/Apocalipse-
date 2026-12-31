@@ -3,6 +3,7 @@ package br.aquiaindacresce.gente;
 import br.aquiaindacresce.armas.Arma;
 import br.aquiaindacresce.armas.Armas;
 import br.aquiaindacresce.corpo.Itens;
+import br.aquiaindacresce.guerra.Maquina;
 import br.aquiaindacresce.poder.Estado;
 import br.aquiaindacresce.poder.Fama;
 import br.aquiaindacresce.poder.Ideologia;
@@ -72,6 +73,8 @@ public final class Sobrevivente extends PathfinderMob {
     public int treino, oficio;
     private long ultimoDia = -1;
     private boolean ofendido;
+    /** Veste e carrega o que saiu do arsenal do reino. Se morrer, o reino perde. */
+    public boolean equipado;
 
     public Sobrevivente(EntityType<? extends Sobrevivente> tipo, Level nivel) {
         super(tipo, nivel);
@@ -129,6 +132,30 @@ public final class Sobrevivente extends PathfinderMob {
         setHealth(getMaxHealth());
         setCustomName(Component.literal(p == Papel.REI && mundo().reinos.containsKey(r) ? mundo().reinos.get(r).rei
                 : Mundo.nomeNovo(new Random(a.nextLong())) + (p.bandido() ? "" : ", " + p.nome.toLowerCase())));
+    }
+
+    /** Põe nele a armadura do reino e, se houver, uma arma pesada. */
+    public void equipar(boolean armadura, boolean arma) {
+        equipado = armadura || arma;
+        var a = getRandom();
+        if (armadura) for (var p : Corte.farda(reino).pecas()) {
+            ItemStack s = new ItemStack(p.get());
+            EquipmentSlot onde = getEquipmentSlotForItem(s);
+            setItemSlot(onde, s);
+            setDropChance(onde, 0);
+        }
+        if (arma) setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(switch (reino) {
+            case "A" -> um(a, Armas.CARABINA.get(), Armas.FUZIL.get(), Armas.CARABINA.get(), Armas.LANCA_FOGUETES.get());
+            case "B" -> um(a, Armas.PRECISAO.get(), Armas.CARABINA.get(), Armas.PRECISAO.get());
+            case "D" -> um(a, Armas.FUZIL.get(), Armas.PESADONA.get(), Armas.FUZIL.get(), Armas.LANCA_FOGUETES.get());
+            default -> um(a, Armas.FUZIL.get(), Armas.PESADONA.get(), Armas.CARABINA.get(), Armas.CARABINA.get(), Armas.LANCA_FOGUETES.get());
+        }));
+    }
+
+    /** Rei da ilha com canhão de pé: fica atrás da blindagem do trono. */
+    public boolean abrigado() {
+        Reino r = papel == Papel.REI ? mundo().reinos.get(reino) : null;
+        return r != null && !r.deJogador() && mundo().canhoes(r, level().getGameTime()) > 0;
     }
 
     private static Item um(net.minecraft.util.RandomSource a, Item... l) {
@@ -265,7 +292,14 @@ public final class Sobrevivente extends PathfinderMob {
             if (doAcampamento()) return m.respeito(id, reino) <= -20;
             return papel.deReino() && m.hostil(reino, id);
         }
+        if (e instanceof Maquina q) {
+            if (q.deNinguem() || traidor) return false;
+            // Bandido vê carro como vê quem está dentro dele.
+            if (papel.bandido()) return q.getFirstPassenger() instanceof Player p && inimigo(p) || q.getFirstPassenger() instanceof Sobrevivente;
+            return papel == Papel.ALIADO ? Maquina.guerra(m, "", senhor, q.reino, q.senhor) : papel.deReino() && Maquina.guerra(m, reino, null, q.reino, q.senhor);
+        }
         if (!(e instanceof Sobrevivente o) || o.papel == Papel.PRISIONEIRO || o.papel == Papel.REFEM || o.rendido) return false;
+        if (o.papel == Papel.REI && o.abrigado()) return false;
         if (papel.bandido() || o.papel.bandido()) return papel.bandido() != o.papel.bandido();
         if (papel == Papel.ALIADO) return o.papel == Papel.ALIADO ? !senhor.equals(o.senhor) && m.relacao(Mundo.chave(senhor.toString()), Mundo.chave(o.senhor.toString())) == -1
                 : o.papel.deReino() && m.hostil(o.reino, senhor.toString());
@@ -277,6 +311,7 @@ public final class Sobrevivente extends PathfinderMob {
     /** Gente do mesmo lado: não vira alvo e a bala não acerta. */
     public boolean companheiro(LivingEntity e) {
         if (e.getUUID().equals(senhor) && !traidor) return true;
+        if (e instanceof Maquina q) return !traidor && q.companheiro(this);
         return e instanceof Sobrevivente o && (papel.bandido() && o.papel.bandido() || doAcampamento() && reino.equals(o.reino) || papel.deReino() && o.papel.deReino() && o.reino.equals(reino)
                 || papel == Papel.ALIADO && !traidor && senhor != null && senhor.equals(o.senhor) && !o.traidor);
     }
@@ -386,7 +421,7 @@ public final class Sobrevivente extends PathfinderMob {
         @Override
         public void tick() {
             ServerPlayer j = s.chefe();
-            if (j == null || relogio-- > 0) return;
+            if (j == null || s.isPassenger() || relogio-- > 0) return;
             relogio = 10;
             // Quem está tramando algo demora a obedecer. É um dos sinais.
             Reino r = s.mundo().reinoDe(j.getStringUUID());
@@ -506,6 +541,18 @@ public final class Sobrevivente extends PathfinderMob {
 
     @Override
     public boolean hurt(DamageSource d, float v) {
+        if (!level().isClientSide && abrigado() && !d.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            ServerPlayer k = d.getEntity() instanceof ServerPlayer x ? x : culpado(d);
+            if (k == null || !mundo().deDentro(k.getStringUUID(), reino)) {
+                if (k != null) {
+                    Reino r = mundo().reinos.get(reino);
+                    k.displayClientMessage(Component.literal(r.rei + " está protegido. Derrube os canhões de defesa: " + mundo().canhoes(r, level().getGameTime()) + " de " + r.defesas + " de pé").withStyle(net.minecraft.ChatFormatting.RED), true);
+                    // Atirar no rei é guerra, mesmo que a bala não chegue.
+                    if (!mundo().hostil(reino, k.getStringUUID())) mundo().mudarRespeito(k.getStringUUID(), reino, -25);
+                }
+                return false;
+            }
+        }
         boolean ok = super.hurt(d, v);
         if (!ok || level().isClientSide || !isAlive()) return ok;
         ServerPlayer j = culpado(d);
@@ -554,11 +601,16 @@ public final class Sobrevivente extends PathfinderMob {
             spawnAtLocation(new ItemStack(Diversos.PEDACO_DE_MAPA.get()));
             spawnAtLocation(new ItemStack(Armas.PECA.get(), 3));
         } else if (a.nextInt(2) == 0) spawnAtLocation(new ItemStack(Armas.FICHA.get(), 1 + a.nextInt(4)));
-        if (papel == Papel.SOLDADO && a.nextInt(14) == 0) for (Itens.Conjunto c : Itens.CONJUNTOS) if (c.id().equals(switch (reino) { case "A" -> "alfandega"; case "B" -> "cacador"; case "C" -> "forja"; case "D" -> "militar"; case "N" -> "ossos"; default -> ""; }))
-            spawnAtLocation(new ItemStack(c.pecas().get(a.nextInt(4)).get()));
+        // O que o morto vestia é o que há para vestir os seus.
+        if (papel == Papel.SOLDADO) for (EquipmentSlot e : EquipmentSlot.values()) if (e.isArmor() && !getItemBySlot(e).isEmpty() && a.nextInt(100) < 30) {
+            ItemStack p = getItemBySlot(e).copy();
+            p.setDamageValue((int) (p.getMaxDamage() * (0.3 + a.nextDouble() * 0.5)));
+            spawnAtLocation(p);
+        }
         if (papel == Papel.CHEFE) {
             spawnAtLocation(new ItemStack(Armas.FICHA.get(), 12 + a.nextInt(14)));
             spawnAtLocation(new ItemStack(Armas.PECA.get(), 1 + a.nextInt(2)));
+            if (a.nextInt(5) < 2) spawnAtLocation(new ItemStack(br.aquiaindacresce.guerra.Projeto.de(br.aquiaindacresce.poder.Encomenda.values()[a.nextInt(2)])));
         }
         // Munição é rara: só às vezes sobra alguma no corpo.
         if (getMainHandItem().getItem() instanceof Arma arma && a.nextInt(papel == Papel.REI ? 1 : 4) == 0)
@@ -583,6 +635,15 @@ public final class Sobrevivente extends PathfinderMob {
             ItemStack velha = getMainHandItem().copy();
             setItemSlot(EquipmentSlot.MAINHAND, item.copyWithCount(1));
             setDropChance(EquipmentSlot.MAINHAND, 1);
+            item.shrink(1);
+            if (!velha.isEmpty() && !j.getInventory().add(velha)) j.drop(velha, false);
+            return InteractionResult.CONSUME;
+        }
+        if (papel == Papel.ALIADO && j.getUUID().equals(senhor) && !traidor && item.getItem() instanceof net.minecraft.world.item.ArmorItem couro) {
+            EquipmentSlot onde = couro.getEquipmentSlot();
+            ItemStack velha = getItemBySlot(onde).copy();
+            setItemSlot(onde, item.copyWithCount(1));
+            setDropChance(onde, 1);
             item.shrink(1);
             if (!velha.isEmpty() && !j.getInventory().add(velha)) j.drop(velha, false);
             return InteractionResult.CONSUME;

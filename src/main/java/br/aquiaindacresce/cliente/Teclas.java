@@ -30,7 +30,20 @@ public final class Teclas {
     @SubscribeEvent
     public static void tique(ClientTickEvent.Post e) {
         Minecraft mc = Minecraft.getInstance();
+        if (dirigindo(mc) && mc.screen == null && mc.options.keyAttack.isDown()) net.neoforged.neoforge.network.PacketDistributor.sendToServer(new br.aquiaindacresce.rede.Gatilho());
         while (MAPA.consumeClick()) if (mc.player != null && mc.screen == null && EstadoDoCorpo.atual != null) mc.setScreen(new TelaDoMapa());
+    }
+
+    private static boolean dirigindo(Minecraft mc) {
+        return mc.player != null && mc.player.getVehicle() instanceof br.aquiaindacresce.guerra.Carro c && c.getFirstPassenger() == mc.player;
+    }
+
+    /** Ao volante, o botão de bater é o gatilho do carro. */
+    @SubscribeEvent
+    public static void clicou(net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered e) {
+        if (!e.isAttack() || !dirigindo(Minecraft.getInstance())) return;
+        e.setSwingHand(false);
+        e.setCanceled(true);
     }
 
     @SubscribeEvent

@@ -132,5 +132,19 @@
   "item.aqui_ainda_cresce.botas_forja": "Botas da Forja",
   "key.aqui_ainda_cresce.mapa": "Abrir o mapa",
   "key.categories.aqui_ainda_cresce": "Aqui Ainda Cresce",
-  "entity.aqui_ainda_cresce.arremesso": "Bomba arremessada"
+  "entity.aqui_ainda_cresce.arremesso": "Bomba arremessada",
+  "item.aqui_ainda_cresce.carro_de_guerra": "Carro de Guerra",
+  "item.aqui_ainda_cresce.blindado": "Blindado",
+  "item.aqui_ainda_cresce.canhao_de_defesa": "Canhão de Defesa",
+  "item.aqui_ainda_cresce.lanca_foguetes": "Lança-Foguetes",
+  "item.aqui_ainda_cresce.foguete": "Foguete",
+  "item.aqui_ainda_cresce.carga_de_demolicao": "Carga de Demolição",
+  "item.aqui_ainda_cresce.projeto_de_armaduras": "Projeto de Armaduras",
+  "item.aqui_ainda_cresce.projeto_de_armas": "Projeto de Armas Pesadas",
+  "item.aqui_ainda_cresce.projeto_de_carro": "Projeto de Carro de Guerra",
+  "item.aqui_ainda_cresce.projeto_de_canhao": "Projeto de Canhão",
+  "block.aqui_ainda_cresce.estandarte_de_cerco": "Estandarte de Cerco",
+  "entity.aqui_ainda_cresce.carro_de_guerra": "Carro de Guerra",
+  "entity.aqui_ainda_cresce.blindado": "Blindado",
+  "entity.aqui_ainda_cresce.canhao_de_defesa": "Canhão de Defesa"
 }

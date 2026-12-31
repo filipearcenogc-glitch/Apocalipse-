@@ -3,7 +3,7 @@
   "category": "equipment",
   "pattern": [
     "XYX",
-    "X X"
+    "XJX"
   ],
   "key": {
     "X": {
@@ -11,6 +11,9 @@
     },
     "Y": {
       "item": "aqui_ainda_cresce:ficha"
+    },
+    "J": {
+      "item": "aqui_ainda_cresce:projeto_de_armaduras"
     }
   },
   "result": {

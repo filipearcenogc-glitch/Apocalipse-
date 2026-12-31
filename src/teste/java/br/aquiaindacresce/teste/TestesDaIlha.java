@@ -23,6 +23,7 @@ import br.aquiaindacresce.gente.Missoes;
 import br.aquiaindacresce.gente.Papel;
 import br.aquiaindacresce.gente.Pedagio;
 import br.aquiaindacresce.gente.Sobrevivente;
+import br.aquiaindacresce.guerra.Canhao;
 import br.aquiaindacresce.gente.Socorro;
 import br.aquiaindacresce.jogo.Fogueiras;
 import br.aquiaindacresce.maquinas.Blocos;
@@ -488,9 +489,20 @@ public final class TestesDaIlha {
     // ------------------------------------------------------------ poder
 
     private static Reino fundar(ServerLevel n, Boneco j, BlockPos p) {
+        Mundo m = br.aquiaindacresce.poder.Estado.de(n.getServer());
+        Cenario.veterano(m, j);
+        List<Sobrevivente> g = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            Sobrevivente s = gente(n, Papel.ANDARILHO, "", j.getX(), j.getY(), j.getZ());
+            s.virarAliado(j);
+            g.add(s);
+        }
         j.segurar(Blocos.TRONO.get(), 1);
         j.usarBloco(p.below());
-        return br.aquiaindacresce.poder.Estado.de(n.getServer()).reinoDe(j.getStringUUID());
+        g.forEach(Sobrevivente::discard);
+        Reino r = m.reinoDe(j.getStringUUID());
+        if (r != null) r.forca -= 3;
+        return r;
     }
 
     @GameTest(templateNamespace = "aac_teste", template = V, batch = "fundar", timeoutTicks = 600)
@@ -500,6 +512,10 @@ public final class TestesDaIlha {
         BlockPos p = palco(n, 10);
         Boneco j = jogador(n, "Fundador", p), o = jogador(n, "Vizinho", p.south(3));
         h.startSequence().thenExecuteAfter(5, () -> {
+            j.segurar(Blocos.TRONO.get(), 1);
+            j.usarBloco(p.east(3).below());
+            ok(m.reinoDe(j.getStringUUID()) == null && n.getBlockState(p.east(3)).isAir(), "desconhecido não funda reino");
+            ok(j.leu("derrubar mais 2 covis, cumprir mais 3 missões, explorar mais 5 ruínas, ter 3 aliados a mais"), "devia dizer o que falta: " + j.lido);
             Reino r = fundar(n, j, p.east(3));
             ok(r != null, "o trono devia fundar um reino: " + j.lido);
             igual(m.reinos.size(), 6, "seis reinos");
@@ -558,10 +574,24 @@ public final class TestesDaIlha {
                 String nome = rei.getName().getString();
                 igual(nome, r.rei, "nome do rei");
                 ok(rei.getMainHandItem().is(Armas.doRei(id)), "o rei de " + r.nome + " devia ter a arma dele, tem " + rei.getMainHandItem());
+                List<Canhao> canhoes = n.getEntitiesOfClass(Canhao.class, new AABB(sala).inflate(60));
+                System.out.println("[cerco] " + r.nome + ": canhões em " + canhoes.stream().map(q -> q.blockPosition().subtract(sala).toShortString()).toList() + " de " + r.defesas);
+                igual(canhoes.size(), r.defesas, "canhões em " + r.nome);
+                rei.hurt(n.damageSources().playerAttack(j), 1000);
+                ok(!rei.isDeadOrDying() && j.leu("Derrube os canhões de defesa: " + r.defesas), "canhão de pé protege o rei: " + j.lido);
+                int gente = n.getEntitiesOfClass(Sobrevivente.class, new AABB(sala).inflate(90), x -> x.papel == Papel.SOLDADO && !x.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).isEmpty()).size();
+                ok(gente > 1, "soldados deviam vestir a armadura do reino, vestem " + gente);
+                for (Canhao q : canhoes) q.hurt(n.damageSources().explosion(null, j), 1000);
+                ok(j.leu("está exposto"), "devia avisar que o rei ficou sem defesa");
                 rei.hurt(n.damageSources().playerAttack(j), 1000);
                 ok(rei.isDeadOrDying(), "o rei devia morrer");
+                ok(r.dono.isEmpty() && !r.rei.equals(nome) && j.leu("não tem um reino à altura"), "sem reino à altura outro rei assume em " + r.nome);
+                Cenario.veterano(m, j);
+                r.nivel = 1;
+                Sobrevivente outro = gente(n, Papel.REI, id, rei.getX(), rei.getY(), rei.getZ());
+                outro.hurt(n.damageSources().playerAttack(j), 1000);
                 igual(r.dono, j.getStringUUID(), "o trono devia mudar de dono em " + r.nome);
-                ok(n.getEntitiesOfClass(ItemEntity.class, rei.getBoundingBox().inflate(6), i -> i.getItem().is(Diversos.PEDACO_DE_MAPA.get())).size() == 1, "rei devia deixar um pedaço de mapa");
+                ok(n.getEntitiesOfClass(ItemEntity.class, rei.getBoundingBox().inflate(6), i -> i.getItem().is(Diversos.PEDACO_DE_MAPA.get())).size() >= 1, "rei devia deixar um pedaço de mapa");
                 j.segurar(Items.AIR, 0);
                 j.usarBloco(trono);
                 ok(j.temBotao("Regime"), "o novo dono devia governar pelo trono de " + r.nome);
@@ -751,17 +781,72 @@ public final class TestesDaIlha {
         c.forca = 30;
         j.setInvulnerable(true);
         Sobrevivente[] lobo = new Sobrevivente[1];
+        BlockPos[] campo = new BlockPos[1];
         h.startSequence().thenExecuteAfter(5, () -> {
             j.falarCom(fornalha);
             j.clicar("Meu serviço");
             j.clicar("Comandar o exército");
             ok(!j.temBotao("Alfândega"), "só ataca inimigo");
-            j.clicar("Atacar Covil");
+            j.clicar("Covil");
+            j.clicar("Marchar contra");
+            ok(j.leu("Ninguém marcha às cegas"), "sem espiar não marcha");
+            c.fichas = 100;
+            j.clicar("Mandar um espião");
+            igual(c.fichas, 75, "o espião custa");
+            m.observou(id, "D");
+            c.armaduras = c.armas = 0;
+            j.falarCom(fornalha);
+            j.clicar("Meu serviço");
+            j.clicar("Comandar o exército");
+            j.clicar("Covil");
+            j.clicar("Marchar contra");
+            ok(j.leu("12 armaduras, 12 armas pesadas") && m.campanhas.isEmpty(), "sem preparo não marcha: " + j.lido.get(j.lido.size() - 1));
+            // Agora com o arsenal cheio.
+            c.armaduras = c.armas = 30;
+            c.carros = 3;
+            c.comida = 200;
+            j.clicar("Marchar contra");
             j.clicar("Eu vou na frente");
             ok(m.campanhas.containsKey(id), "campanha marcada");
+            igual(c.comida, 152, "a marcha come");
+            igual(j.tem(Blocos.ESTANDARTE.get()), 1, "recebeu o estandarte");
             ok(m.recusaOrdem(br.aquiaindacresce.poder.Ordem.ATAQUE, id, d) != null, "um ataque por dia");
             igual(Exercito.tropa(j).size(), 0, "longe do alvo não há tropa");
+            j.segurar(Blocos.ESTANDARTE.get(), 1);
+            j.ir(sala.getX() + 3.5, sala.getY() + 30, sala.getZ() + 6.5);
+            n.setBlock(sala.offset(0, 28, 6), Blocks.STONE.defaultBlockState(), 3);
+            j.usarBloco(sala.offset(0, 28, 6));
+            ok(!m.campanhas.get(id).armado() && j.leu("Perto demais"), "cerco se arma fora dos muros: " + j.lido.subList(Math.max(0, j.lido.size() - 3), j.lido.size()) + j.getMainHandItem() + n.getBlockState(sala.offset(0, 29, 6)));
+            int x = d.x, z = d.z + d.raio + 40;
+            Cenario.carregar(n, x, z, 3);
+            campo[0] = new BlockPos(x, chao(x, z) + 6, z);
+            for (BlockPos q : BlockPos.betweenClosed(campo[0].offset(-14, -1, -14), campo[0].offset(14, 6, 14))) n.setBlock(q, (q.getY() < campo[0].getY() ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2);
+            j.ir(x + 2.5, campo[0].getY(), z + 0.5);
+            j.segurar(Blocos.ESTANDARTE.get(), 1);
+            j.usarBloco(campo[0].below());
+            ok(m.campanhas.get(id).armado() && n.getBlockState(campo[0]).is(Blocos.ESTANDARTE.get()), "cerco armado: " + j.lido.get(j.lido.size() - 1));
+            j.segurar(Items.AIR, 0);
+            j.usarBloco(campo[0]);
+            j.clicar("Avançar");
+            igual(Exercito.tropa(j).size(), 0, "no primeiro dia a tropa ainda não chegou");
+            m.ultimoDia++;
+            int antes = d.forca;
+            m.cercar();
+            igual(d.forca, antes - 2, "cercado perde gente");
+            Cenario.povoar = true;
+            j.usarBloco(campo[0]);
+            j.clicar("Avançar");
+            ok(Exercito.tropa(j).size() >= 12, "a tropa e os motoristas: " + Exercito.tropa(j).size());
+            List<br.aquiaindacresce.guerra.Carro> carros = n.getEntitiesOfClass(br.aquiaindacresce.guerra.Carro.class, new AABB(campo[0]).inflate(20));
+            ok(carros.size() >= 2 && carros.stream().anyMatch(q -> q.blindado()), "carros da tropa: " + carros.size());
+            for (Sobrevivente s : Exercito.tropa(j)) if (!s.isPassenger()) ok(s.equipado && Armas.forte(s.getMainHandItem()), "tropa vestida e armada");
+            // Quem comanda pode tomar o volante; o soldado passa para o lado.
+            j.falarCom(carros.get(0));
+            ok(carros.get(0).getControllingPassenger() == j && carros.get(0).getPassengers().size() == 2, "o comandante assume o volante");
+            j.stopRiding();
+            d.defesas = 0;
             j.ir(sala.getX() + 0.5, sala.getY(), sala.getZ() + 6.5);
+            for (Sobrevivente s : Exercito.tropa(j)) if (!s.isPassenger()) s.teleportTo(j.getX(), j.getY(), j.getZ());
             Cenario.povoar = true;
         }).thenWaitUntil(() -> ok(!Exercito.tropa(j).isEmpty(), "a tropa devia chegar")).thenExecuteAfter(30, () -> {
             ok(Exercito.tropa(j).size() >= 5, "tropa pequena: " + Exercito.tropa(j).size());
@@ -779,6 +864,7 @@ public final class TestesDaIlha {
             ok(m.campanhas.isEmpty() && j.leu("Vitória"), "campanha encerrada");
             // Agora com as próprias mãos: o servo escolhe.
             m.guerrear("C", "B");
+            m.reinos.get("B").defesas = 0;
             Sobrevivente mae = gente(n, Papel.REI, "B", j.getX() + 2, j.getY(), j.getZ());
             mae.hurt(n.damageSources().playerAttack(j), 1000);
             igual(m.reinos.get("B").dono, id, "quem mata leva");
@@ -812,12 +898,23 @@ public final class TestesDaIlha {
             ok(j.temBotao("Subir para Fortaleza"), "próximo degrau");
             m.guerrear(r.id, "A");
             j.clicar("Comandar o exército");
-            j.clicar("Atacar Alfândega");
+            j.clicar("Alfândega");
+            j.clicar("Marchar contra");
+            ok(m.campanhas.isEmpty() && j.leu("às cegas"), "vila não ataca às cegas");
+            m.observou(j.getStringUUID(), "A");
+            j.clicar("Marchar contra");
+            ok(m.campanhas.isEmpty() && j.leu("ser Fortaleza"), "vila não toma fortaleza: " + j.lido.get(j.lido.size() - 1));
+            r.nivel = 3;
+            r.armaduras = r.armas = 8;
+            r.carros = 2;
+            r.comida = 60;
+            j.clicar("Marchar contra");
             ok(!j.temBotao("sem mim"), "reino fundado não ataca sem o dono");
             j.clicar("Eu vou na frente");
             ok(m.campanhas.containsKey(j.getStringUUID()), "rei também comanda");
             // Outro jogador serve a esta rainha.
             m.jurar(o.getStringUUID(), r.id);
+            j.segurar(Items.AIR, 0);
             j.falarCom(o);
             j.clicar("Promover a Soldado");
             igual(m.carreira(o.getStringUUID()).cargo, Cargo.SOLDADO, "promovido pela rainha");
@@ -909,6 +1006,166 @@ public final class TestesDaIlha {
             a.falarCom(b);
             ok(br.aquiaindacresce.gente.EntreJogadores.cativo(b), "preso de novo");
         }).thenExecuteAfter(12100, () -> ok(!br.aquiaindacresce.gente.EntreJogadores.cativo(b), "em 10 minutos escapa")).thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "arsenal", timeoutTicks = 600)
+    public static void arsenalDoTrono(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        BlockPos p = palco(n, 12);
+        Boneco j = jogador(n, "Armeira", p);
+        h.startSequence().thenExecuteAfter(70, () -> {
+            Reino r = fundar(n, j, p.east(3));
+            m.feitos(j.getStringUUID()).projetos.clear();
+            j.segurar(Items.AIR, 0);
+            for (var q : Itens.CONJUNTOS.get(4).pecas()) j.dar(q.get(), 1);
+            j.dar(Itens.CONJUNTOS.get(0).pecas().get(0).get(), 1);
+            j.getInventory().setItem(20, new ItemStack(Armas.FUZIL.get()));
+            j.getInventory().setItem(21, new ItemStack(Armas.PISTOLA.get()));
+            j.usarBloco(p.east(3));
+            j.clicar("Arsenal");
+            j.clicar("Guardar armaduras");
+            igual(r.armaduras + "/" + r.pecas, "1/1", "cinco peças");
+            j.clicar("Guardar armas pesadas");
+            igual(r.armas, 1, "só a pesada conta");
+            igual(j.tem(Armas.PISTOLA.get()) + j.tem(Armas.FUZIL.get()), 1, "a pistola fica");
+            r.sucata = r.fichas = 500;
+            j.clicar("Forjar 5 armaduras");
+            ok(r.armaduras == 1 && j.leu("Ninguém sabe fazer"), "sem projeto não forja");
+            j.segurar(br.aquiaindacresce.guerra.Projeto.ARMADURAS.get(), 1);
+            j.usarItem();
+            j.segurar(br.aquiaindacresce.guerra.Projeto.CARRO.get(), 1);
+            j.usarItem();
+            j.segurar(br.aquiaindacresce.guerra.Projeto.CANHAO.get(), 1);
+            j.usarItem();
+            j.segurar(Items.AIR, 0);
+            j.clicar("Forjar 5 armaduras");
+            igual(r.armaduras, 6, "forjou");
+            j.clicar("Montar um carro");
+            ok(r.carros == 0 && j.leu("Só a partir de Vila"), "acampamento não tem oficina de carro: " + j.lido.get(j.lido.size() - 1));
+            r.nivel = 2;
+            j.clicar("Montar um carro");
+            igual(r.carros, 1, "vila monta um");
+            j.clicar("Tirar um carro");
+            ok(r.carros == 0 && j.tem(br.aquiaindacresce.guerra.Guerra.ITEM_CARRO.get()) == 1, "tirou da garagem");
+            j.clicar("Guardar um carro");
+            igual(r.carros, 1, "guardou");
+            j.clicar("Erguer um canhão");
+            j.closeContainer();
+            igual(r.defesas, 0, "só conta depois de posto");
+            j.getInventory().selected = j.getInventory().findSlotMatchingItem(new ItemStack(br.aquiaindacresce.guerra.Guerra.ITEM_CANHAO.get()));
+            j.usarBloco(p.offset(-5, -1, 0));
+            igual(r.defesas, 1, "canhão conta como defesa");
+            List<Canhao> k = n.getEntitiesOfClass(Canhao.class, new AABB(p).inflate(12));
+            igual(k.size(), 1, "canhão de pé");
+            j.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            j.setShiftKeyDown(true);
+            j.falarCom(k.get(0));
+            j.setShiftKeyDown(false);
+            ok(r.defesas == 0 && j.tem(br.aquiaindacresce.guerra.Guerra.ITEM_CANHAO.get()) == 1, "desmontado deixa de contar");
+        }).thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "maquinas_de_guerra", timeoutTicks = 1200)
+    public static void canhaoECarros(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        BlockPos p = palco(n, 22);
+        Boneco j = jogador(n, "Piloto", p);
+        String id = j.getStringUUID();
+        j.setInvulnerable(true);
+        Canhao k = Cenario.por(n, br.aquiaindacresce.guerra.Guerra.CANHAO.get(), p.getX() + 0.5, p.getY(), p.getZ() + 18.5);
+        k.preparar(m.reinos.get("D"));
+        var carro = Cenario.por(n, br.aquiaindacresce.guerra.Guerra.CARRO.get(), p.getX() + 6.5, p.getY(), p.getZ() + 0.5);
+        var tanque = Cenario.por(n, br.aquiaindacresce.guerra.Guerra.BLINDADO.get(), p.getX() - 6.5, p.getY(), p.getZ() + 0.5);
+        carro.senhor = tanque.senhor = j.getUUID();
+        Infectado z = Cenario.por(n, br.aquiaindacresce.gente.Gentes.INFECTADO.get(), p.getX() + 6.5, p.getY(), p.getZ() - 12.5);
+        z.setNoAi(true);
+        float[] v = new float[3];
+        h.startSequence().thenExecuteAfter(40, () -> {
+            ok(!k.inimigo(j), "em paz o canhão não atira");
+            igual(k.getHealth(), k.getMaxHealth(), "ninguém bateu nele");
+            k.hurt(n.damageSources().source(br.aquiaindacresce.armas.Arma.BALA, j), 20);
+            v[0] = k.getMaxHealth() - k.getHealth();
+            ok(v[0] > 0 && v[0] < 4, "bala só arranha: " + v[0]);
+            m.guerrear("D", Mundo.chave(id));
+            ok(k.inimigo(j), "em guerra atira");
+            j.setInvulnerable(false);
+            j.setHealth(20);
+        }).thenWaitUntil(() -> ok(j.getHealth() < 20, "o canhão devia acertar")).thenExecute(() -> {
+            j.setInvulnerable(true);
+            v[0] = k.getHealth();
+            j.segurar(Armas.LANCA_FOGUETES.get(), 1);
+            j.getMainHandItem().set(Armas.BALAS.get(), 1);
+            j.olhar(k);
+            j.usarItem();
+        }).thenWaitUntil(() -> ok(k.getHealth() < v[0] - 15, "foguete devia doer no canhão: " + v[0] + " -> " + k.getHealth())).thenExecute(() -> {
+            // Carro: gasolina, volante, gatilho.
+            j.segurar(Armas.GASOLINA.get(), 1);
+            j.falarCom(carro);
+            igual(carro.tanque(), br.aquiaindacresce.guerra.Carro.GALAO, "um galão");
+            j.falarCom(carro);
+            ok(j.getVehicle() == carro, "entrou");
+            j.setYRot(180);
+            j.setXRot(2);
+            v[1] = z.getHealth();
+            carro.gatilho(j);
+            ok(j.leu("Sem munição"), "sem bala não atira");
+            j.dar(Armas.PESADA.get(), 30);
+        }).thenExecuteAfter(20, () -> { }).thenExecuteFor(40, () -> {
+            j.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, z.getBoundingBox().getCenter());
+            carro.gatilho(j);
+        }).thenExecute(() -> {
+            ok(z.getHealth() < v[1] || !z.isAlive(), "a metralhadora devia acertar");
+            ok(j.tem(Armas.PESADA.get()) < 25, "gastou munição");
+            j.stopRiding();
+            // Desmontar devolve o carro.
+            j.getInventory().selected = 7;
+            j.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            carro.setHealth(carro.getMaxHealth());
+            j.setShiftKeyDown(true);
+            j.falarCom(carro);
+            j.setShiftKeyDown(false);
+            ok(carro.isRemoved() && j.tem(br.aquiaindacresce.guerra.Guerra.ITEM_CARRO.get()) == 1, "desmontou");
+            j.falarCom(tanque);
+            ok(j.getVehicle() == tanque, "entrou no blindado");
+            j.setInvulnerable(false);
+            j.setHealth(20);
+            v[2] = tanque.getHealth();
+            v[0] = k.getHealth();
+            j.dar(Armas.FOGUETE.get(), 16);
+        }).thenWaitUntil(() -> {
+            j.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, k.getBoundingBox().getCenter());
+            tanque.gatilho(j);
+            ok(!k.isAlive(), "o blindado devia derrubar o canhão: " + k.getHealth());
+        }).thenExecute(() -> {
+            igual(j.getHealth(), 20F, "dentro do blindado não se leva tiro");
+            ok(tanque.getHealth() < v[2] && tanque.isAlive(), "a lataria leva por ele");
+        }).thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "olheiro", timeoutTicks = 2400)
+    public static void olharDePerto(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        Reino d = m.reinos.get("D");
+        Boneco j = jogador(n, "Olheiro", palco(n, 8));
+        String id = j.getStringUUID();
+        m.jurar(id, "C");
+        Cenario.carregar(n, d.x, d.z + d.raio + 34, 2);
+        BlockPos p = new BlockPos(d.x, chao(d.x, d.z + d.raio + 34) + 30, d.z + d.raio + 34);
+        n.setBlock(p.below(), Blocks.STONE.defaultBlockState(), 3);
+        j.ir(p.getX() + 0.5, p.getY(), p.getZ() + 0.5);
+        j.setInvulnerable(true);
+        h.startSequence().thenExecuteAfter(200, () -> {
+            ok(j.leu("Observando Covil") && !m.sabe(id, "D"), "leva tempo: " + j.lido);
+            Sobrevivente s = gente(n, Papel.SOLDADO, "D", p.getX() + 0.5, p.getY(), p.getZ() + 0.5);
+            m.carreira(id).cargo = br.aquiaindacresce.poder.Cargo.CAPITAO;
+            s.setTarget(j);
+        }).thenExecuteAfter(40, () -> {
+            ok(j.leu("Viram você"), "visto perde o progresso");
+            for (Sobrevivente s : n.getEntitiesOfClass(Sobrevivente.class, new AABB(p).inflate(20))) s.discard();
+        }).thenWaitUntil(() -> ok(m.sabe(id, "D"), "devia acabar sabendo")).thenExecute(() -> ok(j.leu("canhões e muralha de metal"), "relatório")).thenSucceed();
     }
 
     // ------------------------------------------------------------ obras
@@ -1323,7 +1580,7 @@ public final class TestesDaIlha {
         ServerLevel n = h.getLevel();
         comecar(h);
         long receitas = n.getRecipeManager().getRecipes().stream().filter(r -> r.id().getNamespace().equals(AquiAindaCresce.ID)).count();
-        igual(receitas, 80L, "receitas carregadas");
+        igual(receitas, 87L, "receitas carregadas");
         for (var r : n.getRecipeManager().getRecipes()) if (r.id().getNamespace().equals(AquiAindaCresce.ID)) ok(!r.value().getResultItem(n.registryAccess()).isEmpty(), "receita vazia " + r.id());
         for (String s : List.of("carro", "ruina", "reino", "nucleo", "hospital", "militar", "acampamento", "saque", "mercado", "bunker", "navio")) {
             var t = n.getServer().reloadableRegistries().getLootTable(ResourceKey.create(Registries.LOOT_TABLE, AquiAindaCresce.id("chests/" + s)));

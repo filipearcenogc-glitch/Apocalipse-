@@ -3,6 +3,7 @@ package br.aquiaindacresce.armas;
 import br.aquiaindacresce.AquiAindaCresce;
 import br.aquiaindacresce.gente.Infectado;
 import br.aquiaindacresce.gente.Sobrevivente;
+import br.aquiaindacresce.guerra.Maquina;
 import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.ChatFormatting;
@@ -39,7 +40,7 @@ public final class Arma extends Item {
     /** O que o tiro faz além de ferir. OURO, FOGO, IMA, TOXICO e CACA são as marcas dos cinco reis. */
     public enum Efeito {
         BALA(""), PREGO("Barulho baixo"), FLECHA("Silenciosa: não chama ninguém"), OURO("Quem morre por ela paga em fichas"), CACA("Silenciosa. Prende a presa no lugar"),
-        FOGO("Jato de fogo em todos à frente"), IMA("Atravessa corpos e derruba"), TOXICO("Envenena e irradia");
+        FOGO("Jato de fogo em todos à frente"), IMA("Atravessa corpos e derruba"), TOXICO("Envenena e irradia"), FOGUETE("Explode. Derruba canhão e carro");
 
         final String texto;
 
@@ -110,7 +111,12 @@ public final class Arma extends Item {
     /** Serve para jogador e para gente da ilha. */
     public static void disparar(ServerLevel nivel, LivingEntity quem, Ficha f, float multiplicador, double imprecisao) {
         Vec3 olho = quem.getEyePosition();
-        for (int i = 0; i < f.projeteis; i++) {
+        if (f.efeito == Efeito.FOGUETE) {
+            // O dano que muda é o tamanho do estouro: na mão de gente da ilha ele é menor.
+            double e = f.espalha * imprecisao;
+            Vec3 dir = quem.getLookAngle().add(quem.getRandom().nextGaussian() * e, quem.getRandom().nextGaussian() * e, quem.getRandom().nextGaussian() * e).normalize();
+            Arremesso.foguete(nivel, quem, olho.add(dir.scale(0.6)).add(0, -0.1, 0), dir, Math.min(3, 1.2F + 1.4F * multiplicador), f.alcance / 2);
+        } else for (int i = 0; i < f.projeteis; i++) {
             double e = f.espalha * imprecisao;
             Vec3 dir = quem.getLookAngle().add(quem.getRandom().nextGaussian() * e, quem.getRandom().nextGaussian() * e, quem.getRandom().nextGaussian() * e).normalize();
             tiro(nivel, quem, olho, dir, f.alcance, f.dano * multiplicador, f.efeito);
@@ -121,6 +127,7 @@ public final class Arma extends Item {
             case FOGO -> SoundEvents.FIRECHARGE_USE;
             case IMA -> SoundEvents.WARDEN_SONIC_BOOM;
             case TOXICO -> SoundEvents.LLAMA_SPIT;
+            case FOGUETE -> SoundEvents.FIREWORK_ROCKET_LAUNCH;
             default -> SoundEvents.FIREWORK_ROCKET_LARGE_BLAST;
         };
         nivel.playSound(null, quem.getX(), quem.getY(), quem.getZ(), som, SoundSource.PLAYERS, f.efeito == Efeito.BALA || f.efeito == Efeito.OURO ? 2.2F : 0.9F, f.tom);
@@ -141,7 +148,8 @@ public final class Arma extends Item {
         if (parede.getType() != HitResult.Type.MISS) fim = parede.getLocation();
         Vec3 ate = fim;
         List<LivingEntity> alvos = nivel.getEntitiesOfClass(LivingEntity.class, new AABB(de, fim).inflate(1), x -> x != quem && x.isAlive() && !x.isSpectator() && x != quem.getVehicle()
-                && !(quem instanceof Sobrevivente s && s.companheiro(x)) && x.getBoundingBox().inflate(0.15).clip(de, ate).isPresent());
+                && !(quem instanceof Sobrevivente s && s.companheiro(x)) && !(quem instanceof Maquina q && q.companheiro(x)) && (quem.getVehicle() == null || x.getVehicle() != quem.getVehicle())
+                && x.getBoundingBox().inflate(0.15).clip(de, ate).isPresent());
         alvos.sort(java.util.Comparator.comparingDouble(x -> x.getBoundingBox().inflate(0.15).clip(de, ate).get().distanceToSqr(de)));
         int quantos = efeito == Efeito.IMA ? 5 : efeito == Efeito.FOGO ? 3 : 1;
         for (LivingEntity alvo : alvos.subList(0, Math.min(quantos, alvos.size()))) {
@@ -149,7 +157,9 @@ public final class Arma extends Item {
             if (quantos == 1) fim = toque;
             boolean cabeca = efeito != Efeito.FOGO && toque.y > alvo.getY() + alvo.getBbHeight() * 0.8;
             alvo.invulnerableTime = 0;
-            alvo.hurt(nivel.damageSources().source(BALA, quem), cabeca ? dano * 1.6F : dano);
+            // O rifle do Lobo fura até blindagem.
+            if (efeito == Efeito.IMA && alvo instanceof Maquina q) q.perfurar(nivel.damageSources().source(BALA, quem), dano);
+            else alvo.hurt(nivel.damageSources().source(BALA, quem), cabeca && !(alvo instanceof Maquina) ? dano * 1.6F : dano);
             nivel.sendParticles(ParticleTypes.DAMAGE_INDICATOR, toque.x, toque.y, toque.z, 2, 0.1, 0.1, 0.1, 0.1);
             acertou(nivel, quem, alvo, dir, efeito);
         }

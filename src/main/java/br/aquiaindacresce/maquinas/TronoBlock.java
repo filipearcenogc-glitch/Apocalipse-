@@ -56,6 +56,16 @@ public final class TronoBlock extends Block {
         if (!Fogueiras.naIlha(n)) erro = "Só na ilha";
         else if (m.reinoDe(id) != null) erro = "Você já tem um trono";
         else if (Ilha.zona(p.getX(), p.getZ()) == Zona.MAR) erro = "Ninguém reina sobre águas mortas";
+        // Reino não se compra na bancada: quem funda precisa ter nome na ilha e gente que o siga.
+        if (erro == null && !j.hasInfiniteMaterials()) {
+            String falta = m.feitos(id).falta(1);
+            int gente = aliados(n, j);
+            if (gente < 3) falta += (falta.isEmpty() ? "" : ", ") + "ter " + (3 - gente) + (gente == 2 ? " aliado" : " aliados") + " a mais por perto";
+            if (!falta.isEmpty()) {
+                erro = "Ninguém segue um desconhecido";
+                j.sendSystemMessage(Component.literal("Para fundar um reino falta: " + falta + ".").withStyle(ChatFormatting.YELLOW));
+            }
+        }
         Reino r = erro == null ? m.fundar(id, p.getX(), p.getY(), p.getZ()) : null;
         if (r == null) {
             j.displayClientMessage(Component.literal(erro != null ? erro : "Perto demais de outro reino").withStyle(ChatFormatting.RED), true);
@@ -63,8 +73,12 @@ public final class TronoBlock extends Block {
             return;
         }
         // Quem já seguia o fundador vira a primeira força do reino.
-        r.forca = n.getEntitiesOfClass(Sobrevivente.class, j.getBoundingBox().inflate(80), x -> x.papel == Papel.ALIADO && j.getUUID().equals(x.senhor)).size();
+        r.forca = aliados(n, j);
         Poder.anunciar(j.server, j.getGameProfile().getName() + " fundou um reino em " + Ilha.zona(p.getX(), p.getZ()).nome);
+    }
+
+    private static int aliados(ServerLevel n, ServerPlayer j) {
+        return n.getEntitiesOfClass(Sobrevivente.class, j.getBoundingBox().inflate(80), x -> x.papel == Papel.ALIADO && !x.traidor && j.getUUID().equals(x.senhor)).size();
     }
 
     @Override

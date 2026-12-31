@@ -228,6 +228,72 @@
           "type": "minecraft:item",
           "name": "aqui_ainda_cresce:botas_forja",
           "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:foguete",
+          "weight": 8,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 2,
+                "max": 4
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:carga_de_demolicao",
+          "weight": 5,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 1,
+                "max": 2
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:lanca_foguetes",
+          "weight": 2
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:random_chance",
+          "chance": 0.45
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:projeto_de_armaduras",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:projeto_de_armas",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:projeto_de_carro",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "aqui_ainda_cresce:projeto_de_canhao",
+          "weight": 3
         }
       ]
     }

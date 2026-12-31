@@ -132,5 +132,19 @@
   "item.aqui_ainda_cresce.botas_forja": "Forge Boots",
   "key.aqui_ainda_cresce.mapa": "Open map",
   "key.categories.aqui_ainda_cresce": "Aqui Ainda Cresce",
-  "entity.aqui_ainda_cresce.arremesso": "Thrown Bomb"
+  "entity.aqui_ainda_cresce.arremesso": "Thrown Bomb",
+  "item.aqui_ainda_cresce.carro_de_guerra": "War Car",
+  "item.aqui_ainda_cresce.blindado": "Armored Truck",
+  "item.aqui_ainda_cresce.canhao_de_defesa": "Defense Cannon",
+  "item.aqui_ainda_cresce.lanca_foguetes": "Rocket Launcher",
+  "item.aqui_ainda_cresce.foguete": "Rocket",
+  "item.aqui_ainda_cresce.carga_de_demolicao": "Demolition Charge",
+  "item.aqui_ainda_cresce.projeto_de_armaduras": "Armor Blueprint",
+  "item.aqui_ainda_cresce.projeto_de_armas": "Heavy Weapons Blueprint",
+  "item.aqui_ainda_cresce.projeto_de_carro": "War Car Blueprint",
+  "item.aqui_ainda_cresce.projeto_de_canhao": "Cannon Blueprint",
+  "block.aqui_ainda_cresce.estandarte_de_cerco": "Siege Banner",
+  "entity.aqui_ainda_cresce.carro_de_guerra": "War Car",
+  "entity.aqui_ainda_cresce.blindado": "Armored Truck",
+  "entity.aqui_ainda_cresce.canhao_de_defesa": "Defense Cannon"
 }

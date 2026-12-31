@@ -30,5 +30,6 @@ public final class Gentes {
         e.put(INFECTADO.get(), Infectado.atributos().build());
         e.put(CAO.get(), Bicho.cao().build());
         e.put(JAVALI.get(), Bicho.javali().build());
+        br.aquiaindacresce.guerra.Guerra.atributos(e);
     }
 }

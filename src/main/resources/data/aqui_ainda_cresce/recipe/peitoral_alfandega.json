@@ -2,7 +2,7 @@
   "type": "minecraft:crafting_shaped",
   "category": "equipment",
   "pattern": [
-    "X X",
+    "XJX",
     "YXY",
     "XXX"
   ],
@@ -12,6 +12,9 @@
     },
     "Y": {
       "item": "aqui_ainda_cresce:ficha"
+    },
+    "J": {
+      "item": "aqui_ainda_cresce:projeto_de_armaduras"
     }
   },
   "result": {

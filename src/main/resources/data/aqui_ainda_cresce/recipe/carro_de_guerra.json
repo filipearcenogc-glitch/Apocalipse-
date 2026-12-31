@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "CPC",
+    "BJB",
+    "CGC"
+  ],
+  "key": {
+    "C": {
+      "item": "aqui_ainda_cresce:chapa_enferrujada"
+    },
+    "P": {
+      "item": "aqui_ainda_cresce:peca_de_arma"
+    },
+    "B": {
+      "item": "minecraft:iron_block"
+    },
+    "J": {
+      "item": "aqui_ainda_cresce:projeto_de_carro"
+    },
+    "G": {
+      "item": "aqui_ainda_cresce:galao_de_gasolina"
+    }
+  },
+  "result": {
+    "id": "aqui_ainda_cresce:carro_de_guerra",
+    "count": 1
+  }
+}

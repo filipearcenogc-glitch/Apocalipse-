@@ -47,5 +47,14 @@
         "stream": true
       }
     ]
+  },
+  "motor": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "minecraft:minecart/base",
+        "volume": 0.8
+      }
+    ]
   }
 }

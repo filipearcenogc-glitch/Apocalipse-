@@ -58,6 +58,11 @@ public final class Mapas {
             j.displayClientMessage(Component.literal(l.nome()).withStyle(ChatFormatting.GOLD).append(Component.literal("  marcado no mapa (M)").withStyle(ChatFormatting.GRAY)), true);
             j.playNotifySound(SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 0.8F, 0.9F);
         }
+        // Explorar é entrar, não passar ao largo.
+        if (l != null && l.tipo().ruina() && !j.isSpectator() && Math.hypot(j.getX() - l.x(), j.getZ() - l.z()) < l.tipo().raio * 0.6 && m.feitos(j.getStringUUID()).ruinas.add(l.id())) {
+            int n = m.feitos(j.getStringUUID()).ruinas.size();
+            if (n <= 20) j.sendSystemMessage(Component.literal("Ruína explorada: " + l.nome() + " (" + n + ")").withStyle(ChatFormatting.DARK_GREEN));
+        }
         EstadoDoMapa e = montar(j, m);
         if (!e.equals(ENVIADO.put(j.getUUID(), e))) PacketDistributor.sendToPlayer(j, e);
     }

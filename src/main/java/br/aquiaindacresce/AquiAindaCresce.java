@@ -80,6 +80,8 @@ public final class AquiAindaCresce {
         Armas.COMPONENTES.register(bus);
         Diversos.carregar();
         Blocos.carregar();
+        br.aquiaindacresce.guerra.Guerra.carregar();
+        br.aquiaindacresce.guerra.Guerra.SONS.register(bus);
         Blocos.ENTIDADES.register(bus);
         Gentes.TIPOS.register(bus);
         bus.addListener(Gentes::atributos);
@@ -90,10 +92,13 @@ public final class AquiAindaCresce {
     public static java.util.function.Consumer<AbrirConversa> mostrarConversa = c -> {};
 
     private static void rede(RegisterPayloadHandlersEvent e) {
-        e.registrar("2").playToClient(EstadoDoCorpo.TIPO, EstadoDoCorpo.CODEC, (dados, contexto) -> EstadoDoCorpo.atual = dados)
+        e.registrar("3").playToClient(EstadoDoCorpo.TIPO, EstadoDoCorpo.CODEC, (dados, contexto) -> EstadoDoCorpo.atual = dados)
                 .playToClient(EstadoDoMapa.TIPO, EstadoDoMapa.CODEC, (dados, contexto) -> EstadoDoMapa.atual = dados)
                 .playToClient(AbrirConversa.TIPO, AbrirConversa.CODEC, (dados, contexto) -> mostrarConversa.accept(dados))
-                .playToServer(Escolha.TIPO, Escolha.CODEC, (dados, contexto) -> MenuDeBotoes.escolheu((net.minecraft.server.level.ServerPlayer) contexto.player(), dados));
+                .playToServer(Escolha.TIPO, Escolha.CODEC, (dados, contexto) -> MenuDeBotoes.escolheu((net.minecraft.server.level.ServerPlayer) contexto.player(), dados))
+                .playToServer(br.aquiaindacresce.rede.Gatilho.TIPO, br.aquiaindacresce.rede.Gatilho.CODEC, (dados, contexto) -> {
+                    if (contexto.player().getVehicle() instanceof br.aquiaindacresce.guerra.Carro c) c.gatilho((net.minecraft.server.level.ServerPlayer) contexto.player());
+                });
     }
 
     public static ResourceLocation id(String caminho) {

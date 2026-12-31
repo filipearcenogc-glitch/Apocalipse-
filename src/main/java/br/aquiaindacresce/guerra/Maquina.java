@@ -199,11 +199,6 @@ public abstract class Maquina extends PathfinderMob {
     public void knockback(double a, double b, double c) {}
 
     @Override
-    public boolean canBreatheUnderwater() {
-        return true;
-    }
-
-    @Override
     public boolean fireImmune() {
         return true;
     }

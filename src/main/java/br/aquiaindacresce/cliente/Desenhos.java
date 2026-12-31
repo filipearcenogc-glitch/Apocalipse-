@@ -7,6 +7,8 @@ import br.aquiaindacresce.gente.Fisico;
 import br.aquiaindacresce.gente.Gentes;
 import br.aquiaindacresce.gente.Infectado;
 import br.aquiaindacresce.gente.Sobrevivente;
+import br.aquiaindacresce.guerra.Guerra;
+import br.aquiaindacresce.guerra.Maquina;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.HumanoidArmorModel;
 import net.minecraft.client.model.HumanoidModel;
@@ -56,10 +58,17 @@ public final class Desenhos {
     private static final ModelLayerLocation CAO = new ModelLayerLocation(AquiAindaCresce.id("cao_radioativo"), "main");
     private static final ModelLayerLocation JAVALI = new ModelLayerLocation(AquiAindaCresce.id("javali_mutante"), "main");
 
+    private static final ModelLayerLocation CARRO = new ModelLayerLocation(AquiAindaCresce.id("carro_de_guerra"), "main");
+    private static final ModelLayerLocation BLINDADO = new ModelLayerLocation(AquiAindaCresce.id("blindado"), "main");
+    private static final ModelLayerLocation CANHAO = new ModelLayerLocation(AquiAindaCresce.id("canhao_de_defesa"), "main");
+
     private static void modelos(EntityRenderersEvent.RegisterLayerDefinitions e) {
         e.registerLayerDefinition(GENTE, ModeloDeGente::criar);
         e.registerLayerDefinition(CAO, BichoModel::cao);
         e.registerLayerDefinition(JAVALI, BichoModel::javali);
+        e.registerLayerDefinition(CARRO, Formas::carro_de_guerra);
+        e.registerLayerDefinition(BLINDADO, Formas::blindado);
+        e.registerLayerDefinition(CANHAO, Formas::canhao_de_defesa);
     }
 
     private static void desenhistas(EntityRenderersEvent.RegisterRenderers e) {
@@ -68,6 +77,9 @@ public final class Desenhos {
         e.registerEntityRenderer(Gentes.ARREMESSO.get(), net.minecraft.client.renderer.entity.ThrownItemRenderer::new);
         e.registerEntityRenderer(Gentes.CAO.get(), c -> new Animal(c, CAO, "cao_radioativo", 0.4F));
         e.registerEntityRenderer(Gentes.JAVALI.get(), c -> new Animal(c, JAVALI, "javali_mutante", 0.8F));
+        e.registerEntityRenderer(Guerra.CARRO.get(), c -> new Ferro<>(c, CARRO, "carro_de_guerra", 1.4F));
+        e.registerEntityRenderer(Guerra.BLINDADO.get(), c -> new Ferro<>(c, BLINDADO, "blindado", 1.9F));
+        e.registerEntityRenderer(Guerra.CANHAO.get(), c -> new Ferro<>(c, CANHAO, "canhao_de_defesa", 0.9F));
     }
 
     private static ResourceLocation[] peles(String nome, int n) {
@@ -135,6 +147,26 @@ public final class Desenhos {
         @Override
         public ResourceLocation getTextureLocation(Infectado i) {
             return PELES[Math.floorMod(i.tipo(), 3)];
+        }
+    }
+
+    private static final class Ferro<T extends Maquina> extends MobRenderer<T, MaquinaModel<T>> {
+        private final ResourceLocation pele;
+
+        Ferro(EntityRendererProvider.Context c, ModelLayerLocation camada, String nome, float sombra) {
+            super(c, new MaquinaModel<>(c.bakeLayer(camada)), sombra);
+            pele = AquiAindaCresce.id("textures/entity/" + nome + ".png");
+        }
+
+        /** Carro não tomba de lado quando acaba: some na explosão. */
+        @Override
+        protected float getFlipDegrees(T m) {
+            return 0;
+        }
+
+        @Override
+        public ResourceLocation getTextureLocation(T m) {
+            return pele;
         }
     }
 

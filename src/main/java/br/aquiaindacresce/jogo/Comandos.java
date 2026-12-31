@@ -57,6 +57,14 @@ public final class Comandos {
                     c.getSource().sendSuccess(() -> Component.literal("Cargo = " + k.cargo.nome), false);
                     return 1;
                 })))
+                .then(Commands.literal("veterano").executes(c -> {
+                    var f = Estado.de(c.getSource().getServer()).feitos(c.getSource().getPlayerOrException().getStringUUID());
+                    f.covis = f.missoes = 99;
+                    for (int i = 0; i < 20; i++) f.ruinas.add(i);
+                    f.projetos.addAll(java.util.List.of(br.aquiaindacresce.poder.Encomenda.values()));
+                    c.getSource().sendSuccess(() -> Component.literal("Já fez de tudo nesta ilha"), false);
+                    return 1;
+                }))
                 .then(Commands.literal("fama").then(Commands.argument("forca", IntegerArgumentType.integer(0, 100)).executes(c -> {
                     int v = IntegerArgumentType.getInteger(c, "forca");
                     Estado.de(c.getSource().getServer()).fama(c.getSource().getPlayerOrException().getStringUUID()).forca = v;

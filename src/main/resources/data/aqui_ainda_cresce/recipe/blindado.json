@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "CBC",
+    "BKB",
+    "PJP"
+  ],
+  "key": {
+    "C": {
+      "item": "aqui_ainda_cresce:chapa_enferrujada"
+    },
+    "B": {
+      "item": "minecraft:iron_block"
+    },
+    "K": {
+      "item": "aqui_ainda_cresce:carro_de_guerra"
+    },
+    "P": {
+      "item": "aqui_ainda_cresce:peca_de_arma"
+    },
+    "J": {
+      "item": "aqui_ainda_cresce:projeto_de_carro"
+    }
+  },
+  "result": {
+    "id": "aqui_ainda_cresce:blindado",
+    "count": 1
+  }
+}

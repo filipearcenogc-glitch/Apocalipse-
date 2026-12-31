@@ -52,7 +52,9 @@ public final class Guerra {
             ITEM_BLINDADO = montagem("blindado", BLINDADO, "Lento e grosso. O canhão derruba qualquer defesa"),
             ITEM_CANHAO = montagem("canhao_de_defesa", CANHAO, "Atira sozinho em quem é seu inimigo. Conta como defesa do seu reino");
 
-    public static void carregar() {}
+    public static void carregar() {
+        Projeto.carregar();
+    }
 
     public static void atributos(EntityAttributeCreationEvent e) {
         e.put(CANHAO.get(), Canhao.atributos().build());

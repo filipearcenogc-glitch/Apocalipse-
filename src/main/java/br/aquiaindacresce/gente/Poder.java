@@ -60,7 +60,12 @@ public final class Poder {
         ServerLevel n = s.overworld();
         Set<String> protegidos = new HashSet<>();
         for (Reino r : m.reinos.values()) if (dono(s, r) != null) protegidos.add(r.id);
+        m.cercar();
         Exercito.dia(s, m);
+        m.voltaDosEspioes(new Random(n.getRandom().nextLong())).forEach((id, t) -> {
+            ServerPlayer j = s.getPlayerList().getPlayer(java.util.UUID.fromString(id));
+            if (j != null) j.sendSystemMessage(Component.literal(t).withStyle(ChatFormatting.AQUA));
+        });
         for (Mundo.Noticia x : m.dia(new Random(n.getRandom().nextLong()), protegidos)) {
             anunciar(s, x.texto());
             Reino alvo = m.reinos.get(x.outro());
@@ -98,7 +103,21 @@ public final class Poder {
             if (s == null) continue;
             s.restrictTo(new net.minecraft.core.BlockPos(alvo.x, alvo.y + 1, alvo.z), 10);
             s.setTarget(j);
+            s.equipar(i < de.armaduras, i < de.armas);
             vieram++;
+        }
+        // Só leva carro para bater em reino que já vale a pena.
+        if (vieram > 0 && de.carros >= 2 && alvo.nivel >= 3) {
+            int x = (int) (alvo.x + Math.cos(ang) * (alvo.raio + 30)), z = (int) (alvo.z + Math.sin(ang) * (alvo.raio + 30));
+            net.minecraft.core.BlockPos b = Populacao.praca(n, x, n.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z, 2);
+            br.aquiaindacresce.guerra.Carro q = b == null ? null : br.aquiaindacresce.guerra.Guerra.CARRO.get().create(n);
+            if (q != null) {
+                q.moveTo(b.getX() + 0.5, b.getY(), b.getZ() + 0.5, 0, 0);
+                q.reino = de.id;
+                q.tropa = true;
+                n.addFreshEntity(q);
+                Populacao.tripular(n, q, de, null);
+            }
         }
         if (vieram > 0) n.playSound(null, j.blockPosition(), SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 40, 0.8F);
     }
@@ -109,6 +128,32 @@ public final class Poder {
         String id = j.getStringUUID();
         n.getEntitiesOfClass(Sobrevivente.class, new AABB(j.blockPosition()).inflate(70), s -> !s.traidor && (s.papel == Papel.ALIADO && s.senhor != null && s.senhor.toString().equals(id) || s.papel == Papel.SOLDADO && s.reino.equals(r.id)))
                 .stream().max(Comparator.comparingInt(s -> s.lealdade.risco(r.ideologia))).ifPresent(s -> s.trairAgora(j));
+    }
+
+    /** Um canhão de defesa veio abaixo. */
+    public static void canhaoCaiu(br.aquiaindacresce.guerra.Canhao c, Entity quem) {
+        Mundo m = Estado.de(c.getServer());
+        Reino r = m.reinos.get(c.reino);
+        if (r == null) return;
+        int restam = m.canhoes(r, c.level().getGameTime());
+        String t = restam == 0 ? "Nenhum canhão de pé. " + r.rei + " está exposto!" : "Um canhão caiu. " + (restam == 1 ? "Falta 1" : "Faltam " + restam);
+        for (ServerPlayer j : ((ServerLevel) c.level()).players()) if (j.distanceToSqr(c) < 160 * 160 && !r.dono.equals(j.getStringUUID())) j.displayClientMessage(Component.literal(t).withStyle(ChatFormatting.GOLD), false);
+        ServerPlayer j = quem instanceof ServerPlayer x ? x : quem instanceof Sobrevivente s ? s.chefe() : null;
+        if (j != null) {
+            m.fama(j.getStringUUID()).mudar(2, 0);
+            if (m.servindo(j.getStringUUID()) != null && m.relacao(r.id, m.servindo(j.getStringUUID()).id) == -1) m.merecer(j.getStringUUID(), 6);
+        }
+    }
+
+    /** O rei caiu, mas quem o matou não tem como segurar o trono: outro assume na mesma noite. */
+    private static void sucessor(MinecraftServer sv, Mundo m, Reino r, ServerPlayer j, String motivo) {
+        String antigo = r.rei;
+        r.rei = Mundo.nomeNovo(new Random());
+        r.forca = r.forca * 3 / 4;
+        r.ultimoAtaque = m.ultimoDia;
+        m.vagas.put("r:" + r.id + ":rei", sv.overworld().getGameTime() + 6000);
+        anunciar(sv, j.getGameProfile().getName() + " matou " + antigo + ", mas " + r.rei + " já se sentou no trono de " + r.nome);
+        j.sendSystemMessage(Component.literal(motivo + ".").withStyle(ChatFormatting.RED));
     }
 
     /** Alguém da ilha morreu. */
@@ -127,6 +172,7 @@ public final class Poder {
                 culpado = j;
             }
         }
+        if (s.equipado && r != null) r.perderEquipamento();
         // Milícia de reino fundado não sai da conta dos aliados.
         if (s.tropa && r != null && r.novo() && r.deJogador()) return;
         if (s.papel == Papel.ALIADO && s.senhor != null) {
@@ -144,7 +190,11 @@ public final class Poder {
             return;
         }
         String id = culpado.getStringUUID();
-        if (s.papel == Papel.REI && r != null && !r.deJogador()) {
+        String naoSegura = s.papel == Papel.REI && r != null && !r.deJogador() ? m.naoSegura(id, r) : null;
+        if (naoSegura != null) {
+            m.fama(id).mudar(6, 2);
+            sucessor(sv, m, r, culpado, naoSegura);
+        } else if (s.papel == Papel.REI && r != null && !r.deJogador()) {
             List<Sobrevivente> tropa = Exercito.tropa(culpado);
             anunciar(sv, m.conquistar(r.id, id).texto());
             Exercito.acalmar(culpado, r, tropa);

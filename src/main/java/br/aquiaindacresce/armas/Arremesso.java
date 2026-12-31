@@ -5,13 +5,18 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import br.aquiaindacresce.guerra.Maquina;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.ThrowableItemProjectile;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.ExplosionDamageCalculator;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 /** Explode ou incendeia onde cai. Fere gente e bicho, mas não abre buraco nem queima a casa dos outros. */
 public final class Arremesso extends ThrowableItemProjectile {
@@ -24,6 +29,44 @@ public final class Arremesso extends ThrowableItemProjectile {
         setItem(item.copyWithCount(1));
     }
 
+    /** Voa reto, e só explode em inimigo ou parede. */
+    public static void foguete(ServerLevel n, LivingEntity quem, Vec3 de, Vec3 dir, float forca, int dura) {
+        Arremesso a = new Arremesso(n, quem, new ItemStack(Armas.FOGUETE.get()));
+        a.forca = forca;
+        a.dura = dura;
+        a.setNoGravity(true);
+        a.setPos(de);
+        a.shoot(dir.x, dir.y, dir.z, 2.2F, 0);
+        n.addFreshEntity(a);
+    }
+
+    /** Estouro que não abre buraco nem fere quem está do mesmo lado de quem o causou. */
+    public static void estourar(ServerLevel n, Entity bomba, LivingEntity quem, Vec3 onde, float forca) {
+        n.explode(bomba, n.damageSources().explosion(bomba, quem), new ExplosionDamageCalculator() {
+            @Override
+            public boolean shouldDamageEntity(Explosion x, Entity e) {
+                return quem == null || e == quem || !Maquina.mesmoLado(quem, e);
+            }
+        }, onde.x, onde.y, onde.z, forca, false, Level.ExplosionInteraction.NONE);
+    }
+
+    private float forca;
+    private int dura;
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (forca <= 0 || !(level() instanceof ServerLevel n)) return;
+        n.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, getX(), getY(), getZ(), 1, 0, 0, 0, 0.005);
+        n.sendParticles(ParticleTypes.FLAME, getX(), getY(), getZ(), 2, 0.05, 0.05, 0.05, 0.01);
+        if (tickCount > dura) onHit(net.minecraft.world.phys.BlockHitResult.miss(position(), net.minecraft.core.Direction.UP, blockPosition()));
+    }
+
+    @Override
+    protected boolean canHitEntity(Entity e) {
+        return super.canHitEntity(e) && (forca <= 0 || getOwner() == null || e != getOwner().getVehicle() && e.getVehicle() != getOwner() && !Maquina.mesmoLado(getOwner(), e));
+    }
+
     @Override
     protected Item getDefaultItem() {
         return Armas.GRANADA.get();
@@ -33,9 +76,15 @@ public final class Arremesso extends ThrowableItemProjectile {
     protected void onHit(HitResult onde) {
         super.onHit(onde);
         if (!(level() instanceof ServerLevel n)) return;
+        if (isRemoved()) return;
         discard();
+        LivingEntity quem = getOwner() instanceof LivingEntity l ? l : null;
+        if (forca > 0) {
+            estourar(n, this, quem, onde.getLocation(), forca);
+            return;
+        }
         if (!(getItem().getItem() instanceof Bomba b) || !b.fogo) {
-            n.explode(this, getX(), getY() + 0.3, getZ(), 3.2F, Level.ExplosionInteraction.NONE);
+            estourar(n, this, quem, position().add(0, 0.3, 0), getItem().getItem() instanceof Bomba k ? k.forca : 3.2F);
             return;
         }
         n.playSound(null, blockPosition(), SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1, 0.8F);

@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "GTG",
+    "GRG",
+    "STS"
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:gunpowder"
+    },
+    "T": {
+      "item": "aqui_ainda_cresce:trapo"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "S": {
+      "item": "aqui_ainda_cresce:retalho_de_sucata"
+    }
+  },
+  "result": {
+    "id": "aqui_ainda_cresce:carga_de_demolicao",
+    "count": 1
+  }
+}

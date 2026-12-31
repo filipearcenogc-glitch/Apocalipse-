@@ -70,20 +70,75 @@ public final class Exercito {
     static void escolherAlvo(ServerPlayer j, Sobrevivente rei, Reino de, Mundo m, java.util.function.BiFunction<ServerPlayer, Reino, String> recusa, java.util.function.Consumer<ServerPlayer> voltar) {
         List<MenuDeBotoes.Botao> b = new ArrayList<>();
         b.add(botao(de.nome, null, "Soldados: " + de.forca + " de " + de.teto(), "Nível " + de.nivel + ": " + de.nomeDoNivel()));
-        for (Reino o : m.reinos.values()) if (o != de && m.relacao(de.id, o.id) == -1) {
-            String nao = recusa.apply(j, o);
-            b.add(botao("Atacar " + o.nome, p -> {
-                String agora = recusa.apply(p, o);
-                if (agora != null) {
-                    dizer(p, rei, agora);
-                    voltar.accept(p);
-                } else jeito(p, rei, de, o, m, voltar);
-            }, nao != null ? nao : o.forca + " soldados, muralha de " + (o.muralha == 0 ? "madeira" : o.muralha == 1 ? "sucata" : "metal")));
-        }
+        String id = j.getStringUUID();
+        for (Reino o : m.reinos.values()) if (o != de && m.relacao(de.id, o.id) == -1) b.add(botao(o.nome, p -> inimigo(p, rei, de, o, m, recusa, voltar),
+                m.sabe(id, o.id) ? o.relatorio() : "Ninguém sabe quantos são. Nível " + o.nivel + ": " + o.nomeDoNivel()));
         boolean paz = b.size() == 1;
         b.add(botao("Voltar", voltar::accept));
         MenuDeBotoes.abrir(j, rei, "Sala de guerra", paz ? "Não estamos em guerra com ninguém. Por enquanto." : "Quem a gente enterra primeiro?", b);
     }
+
+    /** Tudo que se pode fazer contra um inimigo: espiar, observar, conferir o preparo e marchar. */
+    private static void inimigo(ServerPlayer j, Sobrevivente rei, Reino de, Reino alvo, Mundo m, java.util.function.BiFunction<ServerPlayer, Reino, String> recusa, java.util.function.Consumer<ServerPlayer> voltar) {
+        String id = j.getStringUUID();
+        java.util.function.Consumer<ServerPlayer> aqui = p -> inimigo(p, rei, de, alvo, m, recusa, voltar);
+        boolean sabe = m.sabe(id, alvo.id);
+        List<MenuDeBotoes.Botao> b = new ArrayList<>();
+        String falta = de.faltaParaAtacar(alvo);
+        List<String> l = new ArrayList<>(List.of("Rei: " + alvo.rei, "Nível " + alvo.nivel + ": " + alvo.nomeDoNivel(), "Onde: " + alvo.x + ", " + alvo.z, sabe ? alvo.relatorio() : "Força: ninguém sabe"));
+        l.add(falta.isEmpty() ? "Nosso arsenal está pronto" : "Ainda falta: " + falta);
+        b.add(botao(alvo.nome, null, l.toArray(String[]::new)));
+        String nao = recusa.apply(j, alvo);
+        b.add(botao("Marchar contra " + alvo.nome, p -> {
+            String agora = recusa.apply(p, alvo);
+            if (agora != null) {
+                dizer(p, rei, agora);
+                aqui.accept(p);
+            } else jeito(p, rei, de, alvo, m, voltar);
+        }, nao != null ? nao : "Tudo pronto. A marcha leva " + de.comidaDaMarcha() + " de comida"));
+        String semEspiao = m.recusaEspiao(id, de);
+        b.add(botao("Mandar um espião", p -> {
+            String agora = m.recusaEspiao(id, de);
+            if (agora == null) m.espiar(id, de, alvo);
+            dizer(p, rei, agora != null ? agora : "Foi hoje à noite. Se voltar, volta amanhã.");
+            aqui.accept(p);
+        }, semEspiao != null ? semEspiao : "Custa " + Mundo.CUSTO_DO_ESPIAO + " fichas do cofre. Ele pode ser pego, e aí eles reforçam a guarda"));
+        b.add(botao("Vou ver de perto", p -> {
+            avisar(p, "Chegue a menos de " + (alvo.raio + 40) + " blocos de " + alvo.nome + " (" + alvo.x + ", " + alvo.z + ") e observe por " + OLHAR + " segundos sem ser visto.", ChatFormatting.AQUA);
+            MenuDeBotoes.fechar(p);
+        }, "De graça. Observe o castelo por " + OLHAR + " segundos sem ser visto"));
+        b.add(botao("Voltar", voltar::accept));
+        MenuDeBotoes.abrir(j, rei, alvo.nome, sabe ? "Agora a gente sabe com quem está lidando." : "Primeiro os olhos. Depois as botas.", b);
+    }
+
+    // ---------------------------------------------------------------- olheiro
+
+    private static final int OLHAR = 40;
+    private static final Map<UUID, int[]> OLHANDO = new java.util.HashMap<>();
+
+    /** Quem fica perto de um castelo inimigo sem ser visto acaba sabendo de tudo. */
+    static void olhar(ServerPlayer j, Mundo m) {
+        String id = j.getStringUUID();
+        Reino meu = m.reinoDe(id), senhor = m.servindo(id), alvo = null;
+        if (meu == null && senhor == null || j.isSpectator() || !j.isAlive()) return;
+        for (Reino r : m.reinos.values()) if (Math.hypot(j.getX() - r.x, j.getZ() - r.z) < r.raio + 40 && !m.sabe(id, r.id) && (meu != null && m.relacao(meu.id, r.id) == -1 || senhor != null && m.relacao(senhor.id, r.id) == -1)) alvo = r;
+        if (alvo == null) {
+            OLHANDO.remove(j.getUUID());
+            return;
+        }
+        String reino = alvo.id;
+        int[] v = OLHANDO.computeIfAbsent(j.getUUID(), k -> new int[1]);
+        boolean visto = !j.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, j.getBoundingBox().inflate(50), e -> e.getTarget() == j
+                && (e instanceof Sobrevivente s && s.reino.equals(reino) || e instanceof br.aquiaindacresce.guerra.Maquina q && q.reino.equals(reino))).isEmpty();
+        v[0] = visto ? Math.max(0, v[0] - 4) : v[0] + 1;
+        j.displayClientMessage(Component.literal(visto ? "Viram você! Suma daqui e tente de novo" : "Observando " + alvo.nome + ": " + v[0] * 100 / OLHAR + "%").withStyle(visto ? ChatFormatting.RED : ChatFormatting.AQUA), true);
+        if (v[0] < OLHAR) return;
+        OLHANDO.remove(j.getUUID());
+        m.observou(id, alvo.id);
+        avisar(j, alvo.nome + ": " + alvo.relatorio() + ". Vale por " + Mundo.DIAS_DE_NOTICIA + " dias.", ChatFormatting.AQUA);
+    }
+
+    // ---------------------------------------------------------------- cerco
 
     private static void jeito(ServerPlayer j, Sobrevivente rei, Reino de, Reino alvo, Mundo m, java.util.function.Consumer<ServerPlayer> voltar) {
         String id = j.getStringUUID();
@@ -92,9 +147,10 @@ public final class Exercito {
         b.add(botao("Eu vou na frente", p -> {
             m.marchar(id, de, alvo);
             Poder.anunciar(p.server, de.nome + " marcha contra " + alvo.nome + ". " + p.getGameProfile().getName() + " vai na frente");
-            avisar(p, "Vá até " + alvo.nome + " (" + alvo.x + ", " + alvo.z + "). A tropa se junta a você quando chegar perto. Você tem " + Campanha.PRAZO + " dias.", ChatFormatting.GOLD);
+            Arsenal.dar(p, br.aquiaindacresce.maquinas.Blocos.ESTANDARTE.get().asItem());
+            avisar(p, "Finque o estandarte de cerco perto de " + alvo.nome + " (" + alvo.x + ", " + alvo.z + "), fora dos muros. A tropa leva um dia para chegar até ele. Você tem " + Campanha.PRAZO + " dias.", ChatFormatting.GOLD);
             MenuDeBotoes.fechar(p);
-        }, tamanho(de) + " soldados lutam ao seu lado. Derrube o rei e o reino cai"));
+        }, de.tropa() + " soldados e " + Math.min(4, de.carros) + " de força em carros. Arme o cerco, segure um dia e mande avançar"));
         // Reino fundado por jogador não tem exército sem ele: os aliados andam com quem os recrutou.
         if (!(de.novo() && de.deJogador())) b.add(botao("Mandar o exército sem mim", p -> {
             List<Mundo.Noticia> n = new ArrayList<>();
@@ -103,7 +159,7 @@ public final class Exercito {
             for (Mundo.Noticia x : n) Poder.anunciar(p.server, x.texto());
             avisar(p, resultado(c, era), c.venceu() ? ChatFormatting.GREEN : ChatFormatting.RED);
             voltar.accept(p);
-        }, "Resolve na hora. Enfraquece o inimigo e saqueia o cofre"));
+        }, "Resolve na hora. Enfraquece o inimigo e saqueia o cofre, mas quase nunca toma o trono"));
         b.add(botao("Voltar", voltar::accept));
         MenuDeBotoes.abrir(j, rei, "Ataque", "Nós temos " + de.forca + ", eles têm " + alvo.forca + ". Como vai ser?", b);
     }
@@ -120,11 +176,6 @@ public final class Exercito {
         }
     }
 
-    /** Reino fundado manda milícia conforme o nível; os outros, um terço do exército. */
-    static int tamanho(Reino de) {
-        return de.novo() && de.deJogador() ? (de.nivel - 1) * 2 : Math.min(12, 2 + de.forca / 3);
-    }
-
     static void segundo(ServerLevel n, Mundo m) {
         for (Map.Entry<String, Campanha> e : new ArrayList<>(m.campanhas.entrySet())) {
             Campanha c = e.getValue();
@@ -138,36 +189,151 @@ public final class Exercito {
             if (j == null) {
                 if (c.emCampo) {
                     m.campanhas.remove(e.getKey());
-                    for (Entity x : n.getAllEntities()) if (x instanceof Sobrevivente s && s.tropa && e.getKey().equals(String.valueOf(s.senhor))) s.discard();
+                    for (Entity x : n.getAllEntities()) if (x instanceof Sobrevivente s && s.tropa && e.getKey().equals(String.valueOf(s.senhor)) || x instanceof br.aquiaindacresce.guerra.Carro q && q.tropa && e.getKey().equals(String.valueOf(q.senhor))) x.discard();
                 }
                 continue;
             }
             if (j.level() != n || !j.isAlive()) continue;
             double d = Math.hypot(j.getX() - alvo.x, j.getZ() - alvo.z);
             if (!c.emCampo) {
-                if (d < alvo.raio + 60 && j.onGround() && !j.isSpectator()) reunir(n, m, j, c, de, alvo);
+                if (c.armado()) vigiarCerco(n, m, j, c, alvo);
             } else if (d > alvo.raio + 190) recuar(j, m, "Você deixou o campo de batalha. A tropa voltou para casa.");
-            else if (tamanho(de) > 0 && tropa(j).isEmpty()) recuar(j, m, "A tropa inteira caiu. O ataque fracassou.");
+            else if (de.tropa() > 0 && tropa(j).isEmpty()) recuar(j, m, "A tropa inteira caiu. O ataque fracassou.");
         }
     }
 
-    private static void reunir(ServerLevel n, Mundo m, ServerPlayer j, Campanha c, Reino de, Reino alvo) {
-        int quer = tamanho(de), vieram = 0;
+    /** Sem estandarte não há cerco. */
+    private static void vigiarCerco(ServerLevel n, Mundo m, ServerPlayer j, Campanha c, Reino alvo) {
+        BlockPos b = new BlockPos(c.x, c.y, c.z);
+        if (!n.isLoaded(b) || n.getBlockState(b).is(br.aquiaindacresce.maquinas.Blocos.ESTANDARTE.get())) return;
+        c.desarmar();
+        avisar(j, "O estandarte caiu. O cerco a " + alvo.nome + " acabou até você fincar outro.", ChatFormatting.RED);
+    }
+
+    private static Campanha minha(ServerPlayer j, Mundo m) {
+        return m.campanhas.get(j.getStringUUID());
+    }
+
+    /** O comandante fincou o estandarte. Devolve false quando não vale ali. */
+    public static boolean armarCerco(ServerPlayer j, BlockPos b) {
+        Mundo m = Estado.de(j.server);
+        Campanha c = minha(j, m);
+        Reino alvo = c == null ? null : m.reinos.get(c.defensor);
+        String erro = null;
+        if (alvo == null) erro = "Você não está comandando nenhum ataque";
+        else if (c.armado()) erro = "O cerco já está armado em " + c.x + ", " + c.z;
+        else {
+            double d = Math.hypot(b.getX() - alvo.x, b.getZ() - alvo.z);
+            if (d < alvo.raio + 12) erro = "Perto demais dos muros. Afaste uns " + (int) (alvo.raio + 13 - d) + " blocos";
+            else if (d > alvo.raio + 90) erro = "Longe demais de " + alvo.nome + ". Chegue uns " + (int) (d - alvo.raio - 89) + " blocos";
+            else if (!j.serverLevel().canSeeSky(b)) erro = "A tropa precisa ver o estandarte. Finque a céu aberto";
+        }
+        if (erro != null) {
+            j.displayClientMessage(Component.literal(erro).withStyle(ChatFormatting.RED), true);
+            return false;
+        }
+        c.armar(b.getX(), b.getY(), b.getZ(), m.ultimoDia);
+        ServerLevel n = j.serverLevel();
+        n.playSound(null, b, SoundEvents.RAID_HORN.value(), SoundSource.PLAYERS, 40, 0.9F);
+        Poder.anunciar(j.server, m.reinos.get(c.atacante).nome + " cercou " + alvo.nome);
+        avisar(j, "Cerco armado. A tropa chega amanhã. Cada dia de cerco enfraquece " + alvo.nome + ". Eles vão tentar derrubar você antes disso.", ChatFormatting.GOLD);
+        patrulha(n, j, b, alvo);
+        return true;
+    }
+
+    /** De dentro dos muros sai gente para acabar com o cerco. */
+    private static void patrulha(ServerLevel n, ServerPlayer j, BlockPos b, Reino alvo) {
+        double a = Math.atan2(alvo.z - b.getZ(), alvo.x - b.getX());
+        for (int i = 0; i < 3 + alvo.nivel; i++) {
+            double k = a + (i - 3) * 0.12;
+            int x = b.getX() + (int) (Math.cos(k) * 34), z = b.getZ() + (int) (Math.sin(k) * 34);
+            Sobrevivente s = Populacao.criar(n, x, z, Papel.SOLDADO, alvo.id);
+            if (s == null) continue;
+            s.equipar(i < 2 && alvo.armaduras > 0, i < 2 && alvo.armas > 0);
+            s.restrictTo(b, 14);
+            s.setTarget(j);
+        }
+    }
+
+    /** Clique no estandarte. */
+    public static void acampamento(ServerPlayer j, BlockPos b) {
+        Mundo m = Estado.de(j.server);
+        Campanha c = minha(j, m);
+        if (c == null || !c.armado() || c.x != b.getX() || c.y != b.getY() || c.z != b.getZ()) {
+            j.displayClientMessage(Component.literal("Um estandarte de guerra sem guerra"), true);
+            return;
+        }
+        Reino de = m.reinos.get(c.atacante), alvo = m.reinos.get(c.defensor);
+        boolean chegou = m.ultimoDia >= c.saida;
+        List<MenuDeBotoes.Botao> l = new ArrayList<>();
+        l.add(botao("Cerco a " + alvo.nome, null, chegou ? "A tropa está pronta" : "A tropa chega amanhã", "Eles: " + alvo.relatorio(), "Nós: " + de.tropa() + " soldados, " + de.carros + (de.carros == 1 ? " carro" : " carros"),
+                "Canhões de pé: " + m.canhoes(alvo, j.level().getGameTime()), "A tropa espera mais " + Math.max(0, c.prazo - m.ultimoDia) + " dias"));
+        if (!c.emCampo) l.add(botao("Avançar!", p -> {
+            if (m.ultimoDia < c.saida) {
+                MenuDeBotoes.respondeu(p, "A tropa ainda está na estrada. Segure a posição até amanhã.");
+                acampamento(p, b);
+                return;
+            }
+            MenuDeBotoes.fechar(p);
+            if (minha(p, m) == c && !c.emCampo) reunir(p.serverLevel(), m, p, c, de, alvo, b);
+        }, chegou ? "Derrube os canhões, depois o rei" : "Só quando a tropa chegar"));
+        if (!c.emCampo) l.add(botao("Esperar mais", MenuDeBotoes::fechar, "Cada dia cercados eles perdem " + Campanha.FOME + " soldados e comem o que têm"));
+        l.add(botao("Levantar o cerco", p -> {
+            if (c.emCampo) recuar(p, m, "Você mandou recuar.");
+            else m.campanhas.remove(p.getStringUUID());
+            p.serverLevel().destroyBlock(b, false);
+            MenuDeBotoes.fechar(p);
+        }, "Desiste do ataque. A comida da marcha não volta"));
+        MenuDeBotoes.abrir(j, "Acampamento de cerco", chegou ? "Os homens olham para os muros e depois para você." : "Fogo baixo, olho aberto. Eles sabem que você está aqui.", l);
+    }
+
+    private static void reunir(ServerLevel n, Mundo m, ServerPlayer j, Campanha c, Reino de, Reino alvo, BlockPos campo) {
+        int quer = de.tropa(), vieram = 0;
         for (int i = 0; i < quer * 3 && vieram < quer; i++) {
             double a = i * 2.39996, r = 3 + i * 0.5;
-            BlockPos b = Populacao.achar(n, j.getBlockX() + (int) Math.round(Math.cos(a) * r), j.getBlockY(), j.getBlockZ() + (int) Math.round(Math.sin(a) * r));
-            if (b == null || Populacao.criarEm(n, b, Papel.SOLDADO, de.id, s -> {
+            BlockPos b = Populacao.achar(n, campo.getX() + (int) Math.round(Math.cos(a) * r), campo.getY(), campo.getZ() + (int) Math.round(Math.sin(a) * r));
+            Sobrevivente x = b == null ? null : Populacao.criarEm(n, b, Papel.SOLDADO, de.id, s -> {
                 s.treino = Math.min(10, 2 + (de.nivel - 1) * 2);
                 s.tropa = true;
                 s.senhor = j.getUUID();
                 s.seguindo = true;
-            }) == null) continue;
+            });
+            if (x == null) continue;
+            x.equipar(vieram < de.armaduras, vieram < de.armas);
             vieram++;
         }
-        if (vieram == 0 && quer > 0) return;
+        if (vieram == 0 && quer > 0) {
+            avisar(j, "A tropa não coube aqui. Finque o estandarte num lugar mais aberto.", ChatFormatting.RED);
+            return;
+        }
+        int forca = Math.min(4, de.carros), carros = 0;
+        for (int i = 0; forca > 0 && i < 4; i++) {
+            boolean pesado = forca >= 2 && de.nivel >= 3 && carros == 0;
+            BlockPos b = Populacao.praca(n, campo.getX() + (i % 2 == 0 ? 8 : -8), campo.getY(), campo.getZ() + (i < 2 ? 8 : -8), pesado ? 3 : 2);
+            br.aquiaindacresce.guerra.Carro q = b == null ? null : (pesado ? br.aquiaindacresce.guerra.Guerra.BLINDADO : br.aquiaindacresce.guerra.Guerra.CARRO).get().create(n);
+            if (q == null) continue;
+            q.moveTo(b.getX() + 0.5, b.getY(), b.getZ() + 0.5, j.getYRot(), 0);
+            q.reino = de.id;
+            q.senhor = j.getUUID();
+            q.tropa = q.seguindo = true;
+            q.abastecer(br.aquiaindacresce.guerra.Carro.CHEIO);
+            n.addFreshEntity(q);
+            Populacao.tripular(n, q, de, j);
+            forca -= pesado ? 2 : 1;
+            carros++;
+        }
         c.emCampo = true;
         n.playSound(null, j.blockPosition(), SoundEvents.RAID_HORN.value(), SoundSource.PLAYERS, 40, 1.1F);
-        avisar(j, (vieram == 0 ? "Você e os seus contra " + alvo.nome + "." : vieram + " soldados de " + de.nome + " chegaram. Eles seguem você.") + " Derrube " + alvo.rei + ".", ChatFormatting.GOLD);
+        avisar(j, vieram + " soldados" + (carros > 0 ? " e " + carros + (carros == 1 ? " carro" : " carros") : "") + " de " + de.nome + " seguem você. Clique num carro para assumir o volante. Derrube os canhões e depois " + alvo.rei + ".", ChatFormatting.GOLD);
+    }
+
+    /** A batalha acabou: carros da tropa vão embora com ela. */
+    private static void recolher(ServerPlayer j) {
+        for (Entity e : List.copyOf(com.google.common.collect.Lists.newArrayList(j.serverLevel().getAllEntities()))) if (e instanceof br.aquiaindacresce.guerra.Carro q && q.tropa && j.getUUID().equals(q.senhor)) {
+            q.ejectPassengers();
+            q.discard();
+        }
+        for (Sobrevivente s : tropa(j)) s.discard();
     }
 
     static void recuar(ServerPlayer j, Mundo m, String motivo) {
@@ -175,7 +341,7 @@ public final class Exercito {
         if (c == null) return;
         m.campanhas.remove(j.getStringUUID());
         if (!c.emCampo) return;
-        for (Sobrevivente s : tropa(j)) s.discard();
+        recolher(j);
         avisar(j, motivo, ChatFormatting.RED);
         if (c.atacante.equals(m.servos.get(j.getStringUUID()))) {
             m.merecer(j.getStringUUID(), -6);
@@ -201,6 +367,7 @@ public final class Exercito {
     /** A guerra ali acabou: ninguém mais tem por que atirar. */
     static void acalmar(ServerPlayer j, Reino r, List<Sobrevivente> tropa) {
         for (Sobrevivente s : tropa) s.seguindo = false;
+        for (Entity e : j.serverLevel().getAllEntities()) if (e instanceof br.aquiaindacresce.guerra.Carro q && q.tropa && j.getUUID().equals(q.senhor)) q.seguindo = false;
         for (Sobrevivente s : j.serverLevel().getEntitiesOfClass(Sobrevivente.class, new AABB(r.x, r.y, r.z, r.x, r.y, r.z).inflate(r.raio + 80), x -> x.getTarget() != null)) {
             s.setLastHurtByMob(null);
             if (!s.inimigo(s.getTarget())) s.setTarget(null);
@@ -246,6 +413,6 @@ public final class Exercito {
     public static void pontos(ServerPlayer j, Mundo m, List<EstadoDoMapa.Ponto> l) {
         Campanha c = m.campanhas.get(j.getStringUUID());
         Reino alvo = c == null ? null : m.reinos.get(c.defensor);
-        if (alvo != null) l.add(new EstadoDoMapa.Ponto(0, "Atacar " + alvo.nome, alvo.x, alvo.y, alvo.z));
+        if (alvo != null) l.add(c.armado() ? new EstadoDoMapa.Ponto(0, "Cerco a " + alvo.nome, c.x, c.y, c.z) : new EstadoDoMapa.Ponto(0, "Atacar " + alvo.nome, alvo.x, alvo.y, alvo.z));
     }
 }

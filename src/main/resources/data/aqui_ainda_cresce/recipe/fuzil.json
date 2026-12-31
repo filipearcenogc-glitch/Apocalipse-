@@ -4,7 +4,7 @@
   "pattern": [
     "PIP",
     "CSI",
-    "T P"
+    "TJP"
   ],
   "key": {
     "S": {
@@ -21,6 +21,9 @@
     },
     "C": {
       "item": "aqui_ainda_cresce:chapa_enferrujada"
+    },
+    "J": {
+      "item": "aqui_ainda_cresce:projeto_de_armas"
     }
   },
   "result": {

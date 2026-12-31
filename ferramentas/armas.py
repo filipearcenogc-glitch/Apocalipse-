@@ -242,3 +242,18 @@ a.c(5, -2, 11, 5, 2, "laranja", "rebite").c(5.6, -1, 10.4, 3, 2.3, "escuro", "ra
 for i in range(7): a.c(5.8, 7.4 + i * 2, 6.3, 8 + i * 2, .22, "claro").c(9.7, 6.6 + i * 2, 10.2, 7.2 + i * 2, .22, "claro", "sangue")
 a.c(6.4, -7, 9.6, -5.8, .7, "borracha").c(6.4, -6.4, 7.2, -2, .7, "borracha").c(8.8, -6.4, 9.6, -2, .7, "borracha").c(11, 1, 12.4, 5, .6, "borracha").c(3.4, 0, 5, 3, 1, "aco", "furos").c(10.6, -1.4, 11.8, .4, .7, "vermelho")
 a.salvar(tela_de_corte(.8, .54, .7, [-1, 0, 0]))
+
+# guerra
+a = Arma("lanca_foguetes")
+a.c(-8, 8, 18, 11.6, 1.8, "verde", "rebite").c(-9.6, 7.2, -8, 12.4, 2.6, "ferrugem", "ranhura").c(18, 7.6, 20, 12, 2.2, "aco", "rebite").c(20, 8.4, 20.1, 11.2, 1.4, "furo").c(-2, 7.7, 1, 11.9, 2.1, "fita").c(8, 7.7, 9.4, 11.9, 2.1, "amarelo", "faixa")
+a.c(20, 9, 24, 10.6, .8, "vermelho", "rebite").c(24, 9.3, 26, 10.3, .5, "claro").c(26, 9.6, 27, 10, .2, "claro").c(3, 11.6, 9, 13.6, .7, "escuro", z0=-1).c(8.6, 11.8, 9.4, 13.4, .5, "lente", z0=-1)
+a.c(1, 3, 3.4, 8, .9, "couro", giro=-1, eixo=(2.4, 8)).c(9, 3.6, 11, 8, .9, "madeira").c(3.4, 5.6, 6, 6, .35, "aco").c(4.2, 6, 4.6, 7.6, .25, "latao").c(-7, 5.2, -2.6, 8, 1.2, "couro").c(12, 11.6, 13, 13, .3, "aco").c(-6, 11.6, -4.6, 12.4, .5, "osso").c(14, 7.8, 15, 11.8, 2, "ferrugem", "rebite")
+a.salvar(tela_de_fogo(.8, [0, 1.6, 1], .66, [1.6, 3.4, -1], .54, [-1.2, -.6, 0]))
+a = Arma("foguete")
+a.c(2, 7, 11, 10, 1.5, "verde", "rebite").c(8, 6.9, 9.2, 10.1, 1.6, "amarelo", "faixa").c(11, 6.6, 14, 10.4, 1.9, "vermelho", "rebite").c(14, 7.4, 16, 9.6, 1.1, "vermelho").c(16, 8, 17.4, 9, .5, "claro").c(0, 7.6, 2, 9.4, .9, "escuro", "ranhura")
+a.c(0, 4.6, 3.4, 7, .25, "aco").c(0, 10, 3.4, 12.4, .25, "aco").c(0, 8.2, 3.4, 8.8, 3.8, "aco")
+a.salvar(tela_de_fogo(.5, [0, 2, 0], .5, [1.5, 4, -1], .8, [-.6, -.6, 0]))
+a = Arma("carga_de_demolicao")
+for i, x in enumerate((3, 6.4, 9.8)): a.c(x, 4, x + 3, 12, 1.5, "vermelho", "ranhura", z0=-1.2).c(x, 4, x + 3, 12, 1.5, "vermelho", "ranhura", z0=1.8)
+a.c(2.6, 6, 13.2, 7.4, 3.5, "fita").c(2.6, 9, 13.2, 10.4, 3.5, "fita").c(5, 6.4, 11, 10.8, 4.1, "escuro", "rebite").c(5.8, 8.4, 10.2, 10, 4.3, "verde_acido").c(6, 7, 7, 7.8, 4.4, "vermelho").c(8.6, 7, 9.6, 7.8, 4.4, "latao").c(4.4, 12, 5, 14, .3, "latao").c(5, 13.4, 10, 14, .3, "borracha").c(10, 10.8, 10.6, 14, .3, "borracha")
+a.salvar(tela_de_fogo(.55, [0, 2, 0], .55, [1.5, 4, -1], .95, [0, 0, 0]))

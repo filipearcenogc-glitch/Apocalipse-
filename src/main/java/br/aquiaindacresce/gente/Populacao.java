@@ -1,6 +1,8 @@
 package br.aquiaindacresce.gente;
 
 import br.aquiaindacresce.AquiAindaCresce;
+import br.aquiaindacresce.guerra.Carro;
+import br.aquiaindacresce.guerra.Guerra;
 import br.aquiaindacresce.maquinas.Blocos;
 import br.aquiaindacresce.maquinas.Muralhas;
 import br.aquiaindacresce.mundo.Ilha;
@@ -49,7 +51,7 @@ public final class Populacao {
     private static Map<String, Entity> vivos = Map.of();
 
     /** Vazio para quem não tem lugar fixo. */
-    static String vaga(Entity e) {
+    public static String vaga(Entity e) {
         return e.getPersistentData().getString(VAGA);
     }
 
@@ -63,7 +65,7 @@ public final class Populacao {
 
     private static long espera(String v, Entity e) {
         return switch (v.charAt(0)) {
-            case 'r' -> v.endsWith("rei") ? 0 : v.endsWith("loja") ? DIA / 2 : 8 * MINUTO;
+            case 'r' -> v.endsWith("rei") ? 0 : v.endsWith("loja") ? DIA / 2 : e instanceof br.aquiaindacresce.guerra.Maquina ? 3 * DIA / 2 : 8 * MINUTO;
             case 'p' -> 10 * MINUTO;
             case 'l' -> e instanceof Sobrevivente ? 3 * DIA : DIA;
             default -> DIA / 2;
@@ -103,6 +105,7 @@ public final class Populacao {
             Jardim.vigiar(j, m);
             br.aquiaindacresce.jogo.Mapas.segundo(j, m);
             Missoes.segundo(j);
+            Exercito.olhar(j, m);
             Socorro.segundo(j);
             if (j.isSpectator()) continue;
             for (Lugares.Lugar l : Lugares.aoRedor(j.getX(), j.getZ(), 115)) moradores(n, m, l);
@@ -197,13 +200,61 @@ public final class Populacao {
         List<int[]> postos = postos(r);
         for (int i = 0; i < Math.min(postos.size(), r.forca); i++) {
             int[] p = postos.get(i);
+            int k = i;
             boolean primeira = !m.vagas.containsKey(c + i);
             ocupar(n, m, c + i, r.x + p[0], r.y + (r.novo() ? 0 : 1), r.z + p[1], i < 3 ? 5 : 9, primeira ? 0 : 14, gente, s -> {
                 // Reino que cresceu tem guarda mais bem treinada.
                 s.treino = r.novo() ? (r.nivel - 1) * 2 : Math.max(0, r.nivel - 3) * 3;
                 s.preparar(Papel.SOLDADO, r.id);
+                s.equipar(k < r.armaduras, k < r.armas);
             });
         }
+        defesas(n, m, r, c, assento);
+    }
+
+    /** Canhões em volta da praça e, em reino que tem carros, um de guarda. */
+    private static void defesas(ServerLevel n, Mundo m, Reino r, String c, BlockPos assento) {
+        double longe = r.novo() ? 13 : Math.min(r.raio * 0.42, 24);
+        for (int i = 0; i < r.defesas; i++) {
+            String k = Mundo.vagaDoCanhao(r.id, i);
+            double a = Math.PI / 4 + i * Math.PI * 2 / Math.max(4, r.defesas);
+            int x = r.x + (int) Math.round(Math.cos(a) * longe), z = r.z + (int) Math.round(Math.sin(a) * longe);
+            boolean primeira = !m.vagas.containsKey(k);
+            // Canhão que não tem onde ficar não pode proteger o rei.
+            if (!vivos.containsKey(k) && m.vagas.getOrDefault(k, 0L) <= n.getGameTime() && n.isPositionEntityTicking(new BlockPos(x, r.y, z)) && praca(n, x, r.y + 1, z, 2) == null) {
+                m.vagas.put(k, n.getGameTime() + DIA);
+                continue;
+            }
+            BlockPos b = vivos.containsKey(k) ? null : praca(n, x, r.y + 1, z, 2);
+            if (b != null) ocupar(n, m, k, b.getX(), b.getY(), b.getZ(), 1, primeira ? 0 : 20, Guerra.CANHAO.get(), q -> q.preparar(r));
+        }
+        String k = c + "carro";
+        if (r.carros < 2 || r.novo() || vivos.containsKey(k)) return;
+        BlockPos b = praca(n, r.x - 9, r.y + 1, r.z + 18, 3);
+        Carro q = b == null ? null : ocupar(n, m, k, b.getX(), b.getY(), b.getZ(), 6, m.vagas.containsKey(k) ? 24 : 0, r.nivel >= 4 ? Guerra.BLINDADO.get() : Guerra.CARRO.get(), x -> x.reino = r.id);
+        if (q != null) tripular(n, q, r, null);
+    }
+
+    /** Põe um soldado ao volante. Com chefe, o carro é da tropa dele. */
+    static void tripular(ServerLevel n, Carro q, Reino r, ServerPlayer chefe) {
+        Sobrevivente s = criarEm(n, q.blockPosition(), Papel.SOLDADO, r.id, x -> {
+            x.treino = Math.min(10, 2 + (r.nivel - 1) * 2);
+            x.tropa = true;
+            if (chefe != null) x.senhor = chefe.getUUID();
+        });
+        if (s != null) s.startRiding(q, true);
+    }
+
+    /** Lugar aberto e plano, com folga em volta, perto do ponto marcado. */
+    static BlockPos praca(ServerLevel n, int x, int y, int z, int folga) {
+        for (int r = 0; r <= 8; r++) for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
+            if (Math.max(Math.abs(dx), Math.abs(dz)) != r || !n.hasChunk(x + dx >> 4, z + dz >> 4)) continue;
+            for (int k = 0; k < 7; k++) {
+                BlockPos b = new BlockPos(x + dx, y + ((k & 1) == 0 ? -k / 2 : (k + 1) / 2), z + dz);
+                if (cabe(n, b) && n.canSeeSky(b) && n.noCollision(new net.minecraft.world.phys.AABB(b).inflate(folga - 0.9, 0, folga - 0.9).expandTowards(0, 1.5, 0))) return b;
+            }
+        }
+        return null;
     }
 
     private static List<int[]> postos(Reino r) {
