@@ -41,7 +41,7 @@
 - **Teste rápido:** `/corpo sede 3`, `/corpo calor 10`, `/corpo radiacao 80` (precisa de permissão de administrador).
 
 ## Armas e munição
-- Botão direito atira. Agachado + botão direito recarrega. Acertar a cabeça causa mais dano.
+- Botão esquerdo atira, segurar o direito mira e **R** recarrega. Mirar fecha o tiro; correr ou atirar da cintura abre. Rifles têm luneta. Acertar a cabeça causa mais dano.
 - Granada e coquetel molotov: botão direito arremessa. Não abrem buraco no chão.
 - A roupa de caçador esquenta; a de ossos barra um pouco da radiação; a da Forja é a mais forte.
 - Tiro faz barulho e atrai infectados de até 38 blocos.

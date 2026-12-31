@@ -33,7 +33,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
-/** Arma de fogo. Botão direito atira; agachado, ou com o pente vazio, recarrega. O tiro acerta na hora. */
+/** Arma de fogo. Botão direito mira, esquerdo atira, R recarrega; com o pente vazio o gatilho também recarrega. O tiro acerta na hora. */
 public final class Arma extends Item {
     public static final ResourceKey<DamageType> BALA = ResourceKey.create(Registries.DAMAGE_TYPE, AquiAindaCresce.id("bala"));
 
@@ -72,21 +72,66 @@ public final class Arma extends Item {
         return a.getOrDefault(Armas.BALAS.get(), 0);
     }
 
+    /** Segurar o botão direito é levar a arma ao olho. */
     @Override
     public InteractionResultHolder<ItemStack> use(Level nivel, Player j, InteractionHand mao) {
-        ItemStack a = j.getItemInHand(mao);
-        if (balas(a) <= 0 || j.isShiftKeyDown() && balas(a) < f.pente) {
+        if (mao != InteractionHand.MAIN_HAND) return InteractionResultHolder.pass(j.getItemInHand(mao));
+        j.startUsingItem(mao);
+        return InteractionResultHolder.consume(j.getItemInHand(mao));
+    }
+
+    @Override
+    public int getUseDuration(ItemStack a, LivingEntity quem) {
+        return 72000;
+    }
+
+    /** Este jogador está mirando com uma arma de fogo? */
+    public static boolean mirando(Player j) {
+        return j.isUsingItem() && j.getUseItem().getItem() instanceof Arma;
+    }
+
+    /** Tem luneta: a mira cobre a tela. */
+    public boolean luneta() {
+        return f.alcance >= 75 && f.efeito != Efeito.FOGUETE;
+    }
+
+    /** Quanto o campo de visão fecha ao mirar. */
+    public float aproxima() {
+        return f.alcance >= 100 ? 0.16F : luneta() ? 0.3F : f.alcance >= 50 ? 0.6F : 0.78F;
+    }
+
+    /** Mirar fecha o tiro; correr ou atirar da cintura abre. Chumbo de cartucho espalha de qualquer jeito. */
+    private double firmeza(Player j) {
+        if (j.isSprinting()) return 2.5;
+        return mirando(j) ? (f.projeteis > 1 ? 0.6 : j.isShiftKeyDown() ? 0.12 : 0.2) : j.isShiftKeyDown() ? 0.9 : 1.3;
+    }
+
+    /** O dedo no gatilho. Roda nos dois lados, para o coice não esperar o servidor. */
+    public void gatilho(Level nivel, Player j) {
+        ItemStack a = j.getMainHandItem();
+        if (a.getItem() != this || j.isSpectator() || !j.isAlive() || j.getCooldowns().isOnCooldown(this)) return;
+        if (balas(a) <= 0) {
             if (!nivel.isClientSide) recarregar((ServerPlayer) j, a);
-            return InteractionResultHolder.consume(a);
+            return;
         }
         j.getCooldowns().addCooldown(this, f.intervalo);
-        if (nivel.isClientSide) j.setXRot(Math.max(-90, j.getXRot() - f.coice));
+        if (nivel.isClientSide) j.setXRot(Math.max(-90, j.getXRot() - f.coice * (mirando(j) ? 0.6F : 1)));
         else {
             if (!j.hasInfiniteMaterials()) a.set(Armas.BALAS.get(), balas(a) - 1);
-            disparar((ServerLevel) nivel, j, f, 1, j.isSprinting() ? 2.5 : 1);
+            disparar((ServerLevel) nivel, j, f, 1, firmeza(j));
             mostrar((ServerPlayer) j, a);
         }
-        return InteractionResultHolder.consume(a);
+    }
+
+    public void encher(ServerPlayer j) {
+        ItemStack a = j.getMainHandItem();
+        if (a.getItem() == this && balas(a) < f.pente && !j.getCooldowns().isOnCooldown(this)) recarregar(j, a);
+    }
+
+    /** Coronhada não existe: o botão esquerdo é o gatilho. */
+    @Override
+    public boolean canAttackBlock(net.minecraft.world.level.block.state.BlockState b, Level n, net.minecraft.core.BlockPos p, Player j) {
+        return false;
     }
 
     private void mostrar(ServerPlayer j, ItemStack a) {
@@ -95,6 +140,7 @@ public final class Arma extends Item {
 
     private void recarregar(ServerPlayer j, ItemStack a) {
         int falta = f.pente - balas(a), tem = j.hasInfiniteMaterials() ? falta : Math.min(falta, Bolso.contar(j, municao.get()));
+        j.stopUsingItem();
         if (tem <= 0) {
             j.displayClientMessage(Component.literal("Sem munição").withStyle(ChatFormatting.RED), true);
             j.level().playSound(null, j.blockPosition(), SoundEvents.LEVER_CLICK, SoundSource.PLAYERS, 0.6F, 1.8F);
@@ -220,5 +266,6 @@ public final class Arma extends Item {
         l.add(Component.literal("Dano " + (f.projeteis > 1 ? f.projeteis + " x " : "") + f.dano + " | Alcance " + f.alcance).withStyle(ChatFormatting.GRAY));
         if (!f.efeito.texto.isEmpty()) l.add(Component.literal(f.efeito.texto).withStyle(ChatFormatting.GOLD));
         l.add(Component.literal("Pente " + balas(a) + "/" + f.pente + " | Usa ").append(municao.get().getDescription()).withStyle(ChatFormatting.GRAY));
+        l.add(Component.literal("Esquerdo atira, direito mira" + (luneta() ? " pela luneta" : "") + ", R recarrega").withStyle(ChatFormatting.DARK_GRAY));
     }
 }

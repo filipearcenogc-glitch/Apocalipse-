@@ -101,6 +101,11 @@ final class Boneco extends ServerPlayer {
         gameMode.useItem(this, level(), getMainHandItem(), InteractionHand.MAIN_HAND);
     }
 
+    /** Puxa o gatilho da arma que está na mão. */
+    void atirar() {
+        new br.aquiaindacresce.rede.Gatilho(false).puxar(this);
+    }
+
     void usarBloco(BlockPos p) {
         usarBloco(p, Direction.UP);
     }

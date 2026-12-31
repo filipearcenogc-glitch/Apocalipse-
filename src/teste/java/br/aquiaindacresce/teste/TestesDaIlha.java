@@ -269,12 +269,12 @@ public final class TestesDaIlha {
             s.thenExecuteAfter(5, () -> {
                 j.getInventory().clearContent();
                 j.segurar(a, 1);
-                j.usarItem();
+                j.atirar();
                 igual(Arma.balas(j.getMainHandItem()), 0, nome + " sem munição");
                 ok(j.leu("Sem munição"), "devia avisar que falta munição");
                 j.dar(a.municao.get(), a.f.pente() + 3);
             }).thenExecuteAfter(30, () -> {
-                j.usarItem();
+                j.atirar();
                 igual(Arma.balas(j.getMainHandItem()), a.f.pente(), nome + " recarregada");
                 igual(j.tem(a.municao.get()), 3, nome + ": munição que sobra no bolso");
             }).thenExecuteAfter(a.f.recarga() + 5, () -> {
@@ -284,7 +284,7 @@ public final class TestesDaIlha {
             }).thenExecuteAfter(3, () -> {
                 float vida = alvo[0].getHealth();
                 j.olhar(alvo[0]);
-                j.usarItem();
+                j.atirar();
                 igual(Arma.balas(j.getMainHandItem()), a.f.pente() - 1, nome + " depois do tiro");
                 // Arma que espalha pode errar um tiro; cinco seguidos, não.
                 for (int i = 0; i < 5 && alvo[0].getHealth() >= vida; i++) Arma.disparar(n, j, a.f, 1, 1);
@@ -292,7 +292,33 @@ public final class TestesDaIlha {
                 alvo[0].discard();
             });
         }
-        s.thenSucceed();
+        // Com a arma no olho o tiro vai onde se aponta; da cintura, nem sempre.
+        Infectado[] z = new Infectado[1];
+        int[] certos = new int[2];
+        s.thenExecuteAfter(5, () -> {
+            z[0] = por(n, Gentes.INFECTADO.get(), p.getX() + 0.5, p.getY(), p.getZ() + 13.5);
+            z[0].setNoAi(true);
+            j.ir(p.getX() + 0.5, p.getY(), p.getZ() - 12.5);
+        });
+        for (int v = 0; v < 2; v++) for (int k = 0; k < 30; k++) {
+            int qual = v;
+            s.thenExecuteAfter(4, () -> {
+                j.segurar(Armas.METRALHADORA.get(), 1);
+                j.getMainHandItem().set(Armas.BALAS.get(), 25);
+                j.olhar(z[0]);
+                if (qual == 1 && !j.isUsingItem()) j.usarItem();
+                igual(Arma.mirando(j), qual == 1, "mirando");
+                z[0].setHealth(z[0].getMaxHealth());
+                j.atirar();
+                igual(Arma.balas(j.getMainHandItem()), 24, "atirou");
+                if (z[0].getHealth() < z[0].getMaxHealth()) certos[qual]++;
+            });
+        }
+        s.thenExecute(() -> {
+            System.out.println("[mira] a 26 blocos: da cintura " + certos[0] + " de 30, mirando " + certos[1] + " de 30");
+            ok(certos[1] >= 27 && certos[0] <= 22, "mirar devia valer a pena: " + certos[0] + " e " + certos[1]);
+            z[0].discard();
+        }).thenSucceed();
     }
 
     /** Bala de soldado passa pelo colega e a do aliado passa pelo chefe; as dos outros ferem. */
@@ -1394,7 +1420,7 @@ public final class TestesDaIlha {
             j.segurar(Armas.LANCA_FOGUETES.get(), 1);
             j.getMainHandItem().set(Armas.BALAS.get(), 1);
             j.olhar(k);
-            j.usarItem();
+            j.atirar();
         }).thenWaitUntil(() -> ok(k.getHealth() < v[0] - 15, "foguete devia doer no canhão: " + v[0] + " -> " + k.getHealth())).thenExecute(() -> {
             // Carro: gasolina, volante, gatilho.
             j.segurar(Armas.GASOLINA.get(), 1);

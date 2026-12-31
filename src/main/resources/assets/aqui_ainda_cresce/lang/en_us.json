@@ -146,5 +146,6 @@
   "block.aqui_ainda_cresce.estandarte_de_cerco": "Siege Banner",
   "entity.aqui_ainda_cresce.carro_de_guerra": "War Car",
   "entity.aqui_ainda_cresce.blindado": "Armored Truck",
-  "entity.aqui_ainda_cresce.canhao_de_defesa": "Defense Cannon"
+  "entity.aqui_ainda_cresce.canhao_de_defesa": "Defense Cannon",
+  "key.aqui_ainda_cresce.recarregar": "Recarregar a arma"
 }

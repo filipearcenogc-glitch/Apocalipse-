@@ -146,5 +146,6 @@
   "block.aqui_ainda_cresce.estandarte_de_cerco": "Estandarte de Cerco",
   "entity.aqui_ainda_cresce.carro_de_guerra": "Carro de Guerra",
   "entity.aqui_ainda_cresce.blindado": "Blindado",
-  "entity.aqui_ainda_cresce.canhao_de_defesa": "Canhão de Defesa"
+  "entity.aqui_ainda_cresce.canhao_de_defesa": "Canhão de Defesa",
+  "key.aqui_ainda_cresce.recarregar": "Recarregar a arma"
 }

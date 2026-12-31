@@ -51,6 +51,12 @@ public final class Desenhos {
             public HumanoidModel.ArmPose getArmPose(LivingEntity quem, InteractionHand mao, ItemStack arma) {
                 return mao == InteractionHand.MAIN_HAND && !quem.isSprinting() && !quem.isSwimming() ? HumanoidModel.ArmPose.BOW_AND_ARROW : null;
             }
+
+            @Override
+            public boolean applyForgeHandTransform(PoseStack p, net.minecraft.client.player.LocalPlayer j, net.minecraft.world.entity.HumanoidArm braco, ItemStack s, float parcial, float troca, float balanco) {
+                Mira.erguer(p, j, braco, s, parcial);
+                return false;
+            }
         }, armas);
     }
 

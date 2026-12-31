@@ -90,7 +90,7 @@ final class Fotografo {
             }
             case "tecla" -> {
                 // tecla frente sim | tecla bater nao
-                KeyMapping k = switch (v.split(" ")[0]) { case "frente" -> mc.options.keyUp; case "esquerda" -> mc.options.keyLeft; case "direita" -> mc.options.keyRight; default -> mc.options.keyAttack; };
+                KeyMapping k = switch (v.split(" ")[0]) { case "frente" -> mc.options.keyUp; case "esquerda" -> mc.options.keyLeft; case "direita" -> mc.options.keyRight; case "mirar" -> mc.options.keyUse; default -> mc.options.keyAttack; };
                 k.setDown(v.endsWith("sim"));
             }
             case "agachar" -> mc.options.keyShift.setDown(v.equals("sim"));
