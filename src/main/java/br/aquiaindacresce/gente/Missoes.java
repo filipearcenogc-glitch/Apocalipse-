@@ -40,6 +40,10 @@ public final class Missoes {
             return switch (tipo) { case ENTREGAR -> 8; case BUSCAR -> 12; case LIMPAR -> 16; };
         }
 
+        Missao pagando(int fichas) {
+            return new Missao(tipo, de, alvo, item, quantos, fichas, feita, posta, rei);
+        }
+
         public Lugares.Lugar lugar() {
             return Lugares.TODOS.get(alvo);
         }
@@ -118,6 +122,13 @@ public final class Missoes {
         return v.isEmpty() ? null : v.get(sorte % v.size());
     }
 
+    /** Os lugares mais próximos do reino que servem para um trabalho destes. */
+    static List<Lugares.Lugar> alvos(ServerLevel n, br.aquiaindacresce.poder.Reino r, Tipo t) {
+        Mundo m = Estado.de(n.getServer());
+        return Lugares.aoRedor(r.x, r.z, 1400).stream().filter(x -> t == Tipo.LIMPAR ? x.tipo().bandido() && !Populacao.limpo(n, m, x) : x.tipo().ruina())
+                .sorted(java.util.Comparator.comparingDouble(x -> Math.hypot(x.x() - r.x, x.z() - r.z))).limit(5).toList();
+    }
+
     /** O pedido, na boca de quem pede. */
     static String pedido(Missao m) {
         if (!m.rei.isEmpty()) return switch (m.tipo) {
@@ -155,16 +166,27 @@ public final class Missoes {
     static String receber(ServerPlayer j, Missao m) {
         if (m.tipo != Tipo.LIMPAR && !Bolso.tirar(j, m.oItem(), m.quantos)) return "Falta coisa aqui. Volta quando tiver tudo.";
         guardar(j, null);
-        Bolso.dar(j, Armas.FICHA.get(), m.premio);
         Mundo w = Estado.de(j.server);
+        br.aquiaindacresce.poder.Reino pagador = m.rei.isEmpty() ? null : w.reinos.get(m.rei);
+        // Rei jogador paga do próprio cofre, e só com o que tem.
+        int paga = pagador != null && pagador.deJogador() ? Math.min(m.premio, pagador.fichas) : m.premio;
+        if (pagador != null && pagador.deJogador()) pagador.fichas -= paga;
+        Bolso.dar(j, Armas.FICHA.get(), paga);
         w.feitos(j.getStringUUID()).missoes++;
         if (!m.rei.isEmpty()) {
             br.aquiaindacresce.poder.Reino r = w.reinos.get(m.rei);
             w.merecer(j.getStringUUID(), m.merito());
-            w.mudarRespeito(j.getStringUUID(), m.rei, 6);
+            if (r.deJogador()) {
+                // Aqui quem diz se o serviço valeu confiança é o próprio rei.
+                w.acesso(j.getStringUUID(), r.id).provas++;
+                Suditos.avisar(Suditos.online(j.server, r.dono), j.getGameProfile().getName() + " cumpriu a missão. Clique nele com a mão vazia, ou use o trono, para dizer se ele está preparado para ter mais confiança.", ChatFormatting.GOLD);
+            } else w.confiar(j.getStringUUID(), m.rei, 4);
             if (m.tipo == Tipo.LIMPAR) w.fama(j.getStringUUID()).mudar(4, 0);
             if (m.tipo == Tipo.ENTREGAR) {
                 if (m.oItem() == Itens.RACAO.get() || m.oItem() == Itens.AGUA_LIMPA.get()) r.comida += m.quantos * 6;
+                else if (m.oItem() == net.minecraft.world.item.Items.OAK_LOG) r.madeira += m.quantos * 4;
+                else if (m.oItem() == net.minecraft.world.item.Items.IRON_INGOT) r.metal += m.quantos * 4;
+                else if (m.oItem() == AquiAindaCresce.RETALHO.get()) r.sucata += m.quantos;
                 else r.sucata += 12;
             }
             j.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.7F, 0.8F);
@@ -177,7 +199,7 @@ public final class Missoes {
             }
             return "Feito e bem feito. Isso vai para a sua conta.";
         }
-        w.mudarRespeito(j.getStringUUID(), "L" + m.de, 25);
+        w.mudarRespeito(j.getStringUUID(), "L" + m.de, 10);
         w.fama(j.getStringUUID()).mudar(m.tipo == Tipo.LIMPAR ? 4 : 1, -1);
         j.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.7F, 0.8F);
         String mais = "";

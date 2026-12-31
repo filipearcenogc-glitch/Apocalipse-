@@ -75,6 +75,7 @@ public final class TronoBlock extends Block {
         // Quem já seguia o fundador vira a primeira força do reino.
         r.forca = aliados(n, j);
         Poder.anunciar(j.server, j.getGameProfile().getName() + " fundou um reino em " + Ilha.zona(p.getX(), p.getZ()).nome);
+        j.sendSystemMessage(Component.literal(br.aquiaindacresce.obras.Terraplanagem.marcar(r)).withStyle(ChatFormatting.YELLOW));
     }
 
     private static int aliados(ServerLevel n, ServerPlayer j) {

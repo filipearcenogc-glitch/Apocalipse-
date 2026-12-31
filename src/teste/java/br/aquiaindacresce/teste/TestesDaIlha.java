@@ -568,6 +568,13 @@ public final class TestesDaIlha {
                 Sobrevivente rei = reis.get(0);
                 ok(!rei.isInWall(), "o rei de " + r.nome + " nasceu dentro da parede");
                 ok(n.getEntitiesOfClass(Sobrevivente.class, new AABB(sala).inflate(90), x -> x.papel == Papel.COMERCIANTE).size() == 1, "falta o comerciante de " + r.nome);
+                for (Papel q : new Papel[] {Papel.COMERCIANTE, Papel.ARMEIRO, Papel.MEDICO, Papel.SERVO_LEAL}) {
+                    List<Sobrevivente> g = n.getEntitiesOfClass(Sobrevivente.class, new AABB(sala).inflate(60), x -> x.papel == q);
+                    igual(g.size(), 1, q.nome + " em " + r.nome);
+                    ok(!g.get(0).isInWall() && Math.abs(g.get(0).getY() - r.y) < 4 && g.get(0).isCustomNameVisible(), q.nome + " de " + r.nome + " fora do lugar: " + g.get(0).position());
+                    g.get(0).hurt(n.damageSources().generic(), 100);
+                    ok(g.get(0).isAlive(), "ninguém mata " + q.nome + " sem querer");
+                }
                 ok(n.getEntitiesOfClass(Sobrevivente.class, new AABB(sala).inflate(90), x -> x.papel == Papel.SOLDADO).size() > 1, "faltam soldados em " + r.nome);
                 for (BlockPos q : BlockPos.betweenClosed(sala.offset(-12, -3, -12), sala.offset(12, 12, 12))) if (n.getBlockState(q).is(Blocos.TRONO.get())) trono = q.immutable();
                 ok(trono != null, "falta o trono de " + r.nome);
@@ -618,8 +625,22 @@ public final class TestesDaIlha {
             j.dar(Armas.FICHA.get(), 10);
             j.falarCom(a);
             j.clicar("Oferecer tributo");
-            igual(m.respeito(id, "A"), 12, "respeito pelo tributo");
+            igual(m.respeito(id, "A"), 4, "confiança pelo tributo");
+            j.dar(Armas.FICHA.get(), 10);
+            j.falarCom(a);
+            j.clicar("Oferecer tributo");
+            ok(m.respeito(id, "A") == 4 && j.tem(Armas.FICHA.get()) == 10 && j.leu("Já peguei o seu hoje"), "um tributo por dia");
             m.fama(id).forca = 60;
+            j.falarCom(a);
+            j.clicar("Propor aliança");
+            ok(m.relacao("A", eu) == 0 && j.leu("Confiança, não"), "medo não basta para aliança");
+            for (int i = 0; i < 9; i++) {
+                m.ultimoDia++;
+                j.dar(Armas.FICHA.get(), 10);
+                j.falarCom(a);
+                j.clicar("Oferecer tributo");
+            }
+            igual(m.respeito(id, "A"), 20, "ficha só compra o começo da confiança");
             j.falarCom(a);
             j.clicar("Propor aliança");
             igual(m.relacao("A", eu), 1, "aliança");
@@ -664,6 +685,7 @@ public final class TestesDaIlha {
             ok(q != null && q.rei().equals("C") && q.merito() > 0, "missão do rei: " + q);
             j.clicar("Sobre a minha missão");
             for (int i = 0; i < 40 && q.tipo() != Missoes.Tipo.ENTREGAR; i++) {
+                m.carreira(id).missoes = 0;
                 j.clicar("Não vou conseguir");
                 m.carreira(id).merito = i + 1;
                 j.clicar("Pedir uma missão");
@@ -671,12 +693,22 @@ public final class TestesDaIlha {
                 q = Missoes.atual(j);
             }
             m.carreira(id).merito = 0;
+            m.carreira(id).missoes = 1;
             igual(q.tipo(), Missoes.Tipo.ENTREGAR, "alguma entrega");
             j.dar(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(q.item())), q.quantos());
             corte.run();
             j.clicar("Missão cumprida");
             igual(m.carreira(id).merito, q.merito(), "mérito da missão");
             ok(j.tem(Armas.FICHA.get()) >= q.premio() && Missoes.atual(j) == null, "missão paga e encerrada");
+            igual(m.respeito(id, "C"), 9, "confiança do juramento e da missão");
+            j.clicar("Pedir uma missão");
+            j.clicar("Considere feito");
+            Missoes.Missao seg = Missoes.atual(j);
+            ok(seg != null, "segunda missão do dia");
+            j.clicar("Não vou conseguir");
+            j.clicar("Pedir uma missão");
+            ok(Missoes.atual(j) == null && j.leu("Por hoje chega"), "duas missões por dia");
+            m.carreira(id).merito = q.merito();
             // Doação.
             j.dar(AquiAindaCresce.RETALHO.get(), 64);
             int sucata = r.sucata;
@@ -687,6 +719,10 @@ public final class TestesDaIlha {
             j.clicar("Voltar");
             // Soldado: farda e desconto.
             m.merecer(id, 20);
+            m.mudarRespeito(id, "C", 5 - m.respeito(id, "C"));
+            j.clicar("Pedir promoção");
+            ok(m.carreira(id).cargo == Cargo.SERVO && j.leu("3 de confiança"), "mérito sem confiança não sobe");
+            m.mudarRespeito(id, "C", 20);
             j.clicar("Pedir promoção");
             igual(m.carreira(id).cargo, Cargo.SOLDADO, "promovido");
             ok(j.tem(Itens.CONJUNTOS.stream().filter(c -> c.id().equals("forja")).findFirst().orElseThrow().pecas().get(1).get()) == 1, "ganhou a farda");
@@ -718,6 +754,7 @@ public final class TestesDaIlha {
             j.ir(p.getX() + 0.5, p.getY(), p.getZ() + 0.5);
             // Capitão: melhorar o reino.
             m.merecer(id, 100);
+            m.mudarRespeito(id, "C", 15);
             corte.run();
             j.clicar("Dispensar a escolta");
             ok(a.senhor == null && !b.seguindo, "dispensados");
@@ -736,8 +773,8 @@ public final class TestesDaIlha {
             ok(!j.temBotao("Aconselhar guerra"), "capitão não faz política");
             // General e Mão do Rei.
             m.merecer(id, 500);
-            j.clicar("Pedir promoção");
             m.mudarRespeito(id, "C", 60);
+            j.clicar("Pedir promoção");
             j.clicar("Aconselhar guerra");
             j.clicar("Guerra contra Toca Verde");
             igual(m.relacao("C", "B"), -1, "guerra pedida pelo general");
@@ -775,9 +812,9 @@ public final class TestesDaIlha {
         Sobrevivente fornalha = gente(n, Papel.REI, "C", p.getX() + 2.5, p.getY(), p.getZ() + 0.5);
         m.ultimoDia = 5;
         m.jurar(id, "C");
-        m.merecer(id, 80);
-        while (m.promover(id) != null) { }
+        m.merecer(id, 130);
         m.mudarRespeito(id, "C", 40);
+        while (m.promover(id) != null) { }
         c.forca = 30;
         j.setInvulnerable(true);
         Sobrevivente[] lobo = new Sobrevivente[1];
@@ -916,6 +953,11 @@ public final class TestesDaIlha {
             m.jurar(o.getStringUUID(), r.id);
             j.segurar(Items.AIR, 0);
             j.falarCom(o);
+            j.clicar("Cuidar deste servo");
+            j.clicar("Promover a Soldado");
+            igual(m.carreira(o.getStringUUID()).cargo, Cargo.SERVO, "a rainha também espera mérito e confiança");
+            m.merecer(o.getStringUUID(), 20);
+            m.mudarRespeito(o.getStringUUID(), r.id, 5);
             j.clicar("Promover a Soldado");
             igual(m.carreira(o.getStringUUID()).cargo, Cargo.SOLDADO, "promovido pela rainha");
             o.getInventory().selected = 8;
@@ -923,6 +965,247 @@ public final class TestesDaIlha {
             o.usarBloco(p.east(3));
             ok(o.temBotao("Contribuir"), "o servo usa a corte pelo trono: " + o.lido);
         }).thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "reijogador", timeoutTicks = 900)
+    public static void reiJogadorDaMissaoEPermissao(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        BlockPos p = palco(n, 12), t = p.east(3), bau = p.west(4);
+        Boneco a = jogador(n, "Ana", p), b = jogador(n, "Bruno", p.south(2)), c = jogador(n, "Caio", p.south(4));
+        String ib = b.getStringUUID();
+        List<Sobrevivente> g = new ArrayList<>();
+        Reino[] r = new Reino[1];
+        h.startSequence().thenExecuteAfter(70, () -> {
+            r[0] = fundar(n, a, t);
+            ok(r[0] != null, "fundou");
+            r[0].fichas = 50;
+            for (int i = 0; i < 3; i++) {
+                Sobrevivente s = gente(n, Papel.ANDARILHO, "", p.getX() - 2.5 + i, p.getY(), p.getZ() - 4.5);
+                s.virarAliado(a);
+                s.seguindo = false;
+                g.add(s);
+            }
+            for (Boneco x : List.of(a, b, c)) x.getInventory().selected = 8;
+            for (Boneco x : List.of(a, b, c)) x.segurar(Items.AIR, 0);
+            b.falarCom(a);
+            b.clicar("Jurar servir");
+            ok(m.servindo(ib) == null && b.leu("Primeiro vocês precisam ser aliados"), "só aliado serve");
+            b.falarE(a, "Propor aliança");
+            a.falarE(b, "Aceitar aliança");
+            b.falarE(a, "Jurar servir");
+            igual(m.servindo(ib), r[0], "jurou ao rei jogador");
+            // Baú do reino: só com licença.
+            n.setBlock(bau, Blocks.CHEST.defaultBlockState(), 3);
+            b.usarBloco(bau);
+            ok(!(b.containerMenu instanceof net.minecraft.world.inventory.ChestMenu) && b.leu("precisa liberar você"), "baú trancado: " + b.lido);
+            c.usarBloco(bau);
+            ok(!(c.containerMenu instanceof net.minecraft.world.inventory.ChestMenu), "estranho não abre");
+            b.gameMode.destroyBlock(bau);
+            ok(n.getBlockState(bau).is(Blocks.CHEST), "nem quebra");
+            // Pede a missão; a rainha escolhe.
+            b.falarE(a, "Falar com o meu rei");
+            ok(!b.temBotao("escolta") && !b.temBotao("exército") && !b.temBotao("cofre"), "servo sem nada liberado");
+            b.clicar("Pedir uma missão");
+            ok(a.leu("Bruno pede uma missão") && m.acesso(ib, r[0].id).querMissao, "o pedido chega: " + a.lido);
+            a.usarBloco(t);
+            a.clicar("Meu pessoal");
+            a.clicar("Bruno");
+            a.clicar("Dar a missão que ele pediu");
+            a.clicar("Entregar material");
+            a.clicar("8 x Iron Ingot");
+            a.clicar("20 fichas");
+            ok(b.temBotao("Considere feito"), "a missão aparece para ele: " + b.lido);
+            b.clicar("Considere feito");
+            ok(a.leu("Bruno aceitou a missão") && Missoes.atual(b) != null, "aceitou");
+            b.dar(Items.IRON_INGOT, 8);
+            b.falarE(a, "Falar com o meu rei");
+            b.clicar("Missão cumprida");
+            igual(b.tem(Armas.FICHA.get()), 20, "pago");
+            igual(r[0].fichas, 30, "do cofre da rainha");
+            igual(r[0].metal, 32, "metal no depósito");
+            igual(m.carreira(ib).merito, 8, "mérito");
+            igual(m.respeito(ib, r[0].id), 5, "confiança espera o julgamento");
+            // A rainha julga.
+            a.falarE(b, "Cuidar deste servo");
+            a.clicar("Julgar o serviço");
+            a.clicar("Está preparado");
+            igual(m.respeito(ib, r[0].id), 13, "a confiança subiu");
+            ok(b.leu("confia mais em você") && !a.temBotao("Julgar"), "avisado");
+            // Soldados e baús.
+            a.clicar("Soldados: 0");
+            a.clicar("2 soldados");
+            a.clicar("Baús: negado");
+            ok(a.temBotao("Baús: liberado"), "liberado");
+            b.closeContainer();
+            b.usarBloco(bau);
+            ok(b.containerMenu instanceof net.minecraft.world.inventory.ChestMenu, "agora abre");
+            b.closeContainer();
+            b.falarE(a, "Falar com o meu rei");
+            b.clicar("Pedir escolta");
+            igual(Exercito.escolta(b).size(), 2, "dois emprestados");
+            ok(b.leu("2 homens vão"), "avisou");
+            b.closeContainer();
+            b.ir(p.getX() - 9.5, p.getY(), p.getZ() + 9.5);
+        }).thenExecuteAfter(120, () -> {
+            for (Sobrevivente s : Exercito.escolta(b)) ok(s.distanceTo(b) < 9 && a.getUUID().equals(s.senhor), "seguem o servo e continuam da rainha: " + s.distanceTo(b));
+            b.ir(p.getX() + 0.5, p.getY(), p.getZ() + 2.5);
+            a.falarE(b, "Cuidar deste servo");
+            a.clicar("Expulsar");
+            a.clicar("Expulsar");
+            ok(m.servindo(ib) == null && Exercito.escolta(b).isEmpty(), "expulso, sem soldados");
+            b.closeContainer();
+            b.usarBloco(bau);
+            ok(!(b.containerMenu instanceof net.minecraft.world.inventory.ChestMenu), "e sem baú");
+        }).thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "servoleal", timeoutTicks = 1200)
+    public static void servoLealGuardaOLoot(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        Reino r = m.reinos.get("A");
+        BlockPos sala = salaDoRei(n, r), casa = new BlockPos(r.x + 30, r.y + 1, r.z + 45);
+        Boneco j = jogador(n, "Morador", sala.south(6)), o = jogador(n, "Curioso", sala.south(7));
+        j.setInvulnerable(true);
+        o.setInvulnerable(true);
+        // Uma casinha de pedra com porta aberta.
+        for (BlockPos q : BlockPos.betweenClosed(casa.offset(-4, -1, -4), casa.offset(4, 4, 4))) {
+            boolean muro = Math.abs(q.getX() - casa.getX()) == 4 || Math.abs(q.getZ() - casa.getZ()) == 4 || q.getY() == casa.getY() - 1 || q.getY() == casa.getY() + 4;
+            boolean porta = q.getX() == casa.getX() && q.getZ() == casa.getZ() + 4 && (q.getY() == casa.getY() || q.getY() == casa.getY() + 1);
+            n.setBlock(q, muro && !porta ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+        }
+        Sobrevivente[] s = new Sobrevivente[1];
+        Cenario.povoar = true;
+        h.startSequence().thenExecuteAfter(100, () -> {
+            List<Sobrevivente> l = n.getEntitiesOfClass(Sobrevivente.class, new AABB(sala).inflate(60), x -> x.papel == Papel.SERVO_LEAL);
+            igual(l.size(), 1, "um servo leal");
+            s[0] = l.get(0);
+            j.falarCom(s[0]);
+            ok(j.leu("nada") || !j.temBotao("casa"), "sem confiança ele não serve");
+            m.mudarRespeito(j.getStringUUID(), "A", 25);
+        }).thenExecuteAfter(40, () -> {
+            ok(j.leu("Escolha uma casa aqui"), "ele se oferece: " + j.lido);
+            j.ir(s[0].getX() + 1, s[0].getY(), s[0].getZ());
+            j.falarCom(s[0]);
+            j.clicar("Escolher a minha casa");
+            j.ir(casa.getX() + 0.5, casa.getY(), casa.getZ() + 0.5);
+            s[0].teleportTo(casa.getX() + 1.5, casa.getY(), casa.getZ() + 1.5);
+        }).thenExecuteAfter(5, () -> {
+            j.falarCom(s[0]);
+            j.clicar("Minha casa é aqui");
+            j.getInventory().clearContent();
+            j.getInventory().setItem(0, new ItemStack(Armas.PISTOLA.get()));
+            j.getInventory().setItem(9, new ItemStack(Armas.FUZIL.get()));
+            j.getInventory().setItem(10, new ItemStack(Armas.LEVE.get(), 30));
+            j.getInventory().setItem(11, new ItemStack(Armas.LEVE.get(), 30));
+            j.getInventory().setItem(12, new ItemStack(Itens.RACAO.get(), 5));
+            j.getInventory().setItem(13, new ItemStack(Itens.CASACO.get()));
+            j.getInventory().setItem(14, new ItemStack(Items.IRON_INGOT, 7));
+            j.getInventory().setItem(15, new ItemStack(Armas.FICHA.get(), 9));
+        }).thenExecuteAfter(5, () -> {
+            java.util.Map<String, net.minecraft.world.level.block.entity.ChestBlockEntity> l = new java.util.HashMap<>();
+            for (BlockPos q : BlockPos.betweenClosed(casa.offset(-3, 0, -3), casa.offset(3, 1, 3))) if (n.getBlockEntity(q) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity c) l.put(c.getName().getString().split(" de Morador")[0], c);
+            igual(l.size(), 6, "seis baús com etiqueta: " + l.keySet());
+            s[0].teleportTo(j.getX() + 1, j.getY(), j.getZ());
+            j.falarCom(s[0]);
+            j.clicar("Guarde o que eu trouxe");
+            ok(j.leu("Guardei 83 coisas"), "guardou: " + j.lido.get(j.lido.size() - 1));
+            ok(j.tem(Armas.PISTOLA.get()) == 1 && j.tem(Armas.FUZIL.get()) == 0, "a barra fica com ele");
+            igual(l.get("Armas e ferramentas").countItem(Armas.FUZIL.get()), 1, "fuzil no baú de armas");
+            igual(l.get("Munição").countItem(Armas.LEVE.get()), 60, "munição");
+            igual(l.get("Munição").getItem(0).getCount(), 60, "pilhas juntas");
+            igual(l.get("Comida e remédio").countItem(Itens.RACAO.get()), 5, "comida");
+            igual(l.get("Armaduras e roupas").countItem(Itens.CASACO.get()), 1, "roupa");
+            igual(l.get("Material").countItem(Items.IRON_INGOT), 7, "material");
+            igual(l.get("Fichas e diversos").countItem(Armas.FICHA.get()), 9, "fichas");
+            BlockPos q = l.get("Munição").getBlockPos();
+            o.ir(casa.getX() + 0.5, casa.getY(), casa.getZ() + 0.5);
+            o.usarBloco(q);
+            ok(!(o.containerMenu instanceof net.minecraft.world.inventory.ChestMenu) && o.leu("Este baú é de Morador"), "só o dono abre");
+            j.closeContainer();
+            j.segurar(Items.AIR, 0);
+            j.usarBloco(q);
+            ok(j.containerMenu instanceof net.minecraft.world.inventory.ChestMenu, "o dono abre");
+            j.closeContainer();
+            j.falarCom(s[0]);
+            j.clicar("Traga uma coisa");
+            j.clicar("Munição");
+            igual(j.tem(Armas.LEVE.get()), 60, "trouxe a munição");
+            // Cheio, o baú ganha um irmão.
+            for (int i = 9; i < 36; i++) j.getInventory().setItem(i, new ItemStack(Items.IRON_SWORD));
+            j.clicar("Voltar");
+            j.clicar("Guarde o que eu trouxe");
+            igual(j.tem(Items.IRON_SWORD), 0, "coube tudo");
+            Cenario.povoar = false;
+        }).thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "aplainar", timeoutTicks = 4000)
+    public static void terrenoAplainado(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        // O pior terreno que ainda dá área inteira.
+        int[] pior = null;
+        int maior = -1;
+        for (int x = -2600; x < 2600; x += 90) for (int z = -2000; z < 1900; z += 90) {
+            if (Ilha.costa(x, z) < 60 || Ilha.altura(x, z) < Ilha.NIVEL_MAR + 2 || br.aquiaindacresce.obras.Terreno.limite(x, z).raio() < 40) continue;
+            int c = Ilha.altura(x, z), soma = 0;
+            for (int dx = -40; dx <= 40; dx += 8) for (int dz = -40; dz <= 40; dz += 8) soma += Math.abs(Ilha.altura(x + dx, z + dz) - c);
+            if (soma > maior) {
+                maior = soma;
+                pior = new int[] {x, z};
+            }
+        }
+        int X = pior[0], Z = pior[1], y = chao(X, Z);
+        Cenario.carregar(n, X, Z, 5);
+        BlockPos t = new BlockPos(X, y, Z);
+        n.setBlock(t, Blocks.AIR.defaultBlockState(), 3);
+        // Um abrigo do jogador no meio do caminho.
+        int ax = X + 20, az = Z + 20, ay = chao(ax, az);
+        for (int k = 0; k < 3; k++) n.setBlock(new BlockPos(ax, ay + k, az), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+        Boneco j = jogador(n, "Mestre", t.south(2));
+        j.setInvulnerable(true);
+        Reino[] r = new Reino[1];
+        h.startSequence().thenExecuteAfter(5, () -> {
+            r[0] = fundar(n, j, t);
+            ok(r[0] != null, "não fundou: " + j.lido);
+            igual(r[0].plano, 40, "área inteira: " + j.lido);
+        }).thenWaitUntil(() -> ok(!br.aquiaindacresce.obras.Terreno.pendente(r[0]), "ainda em " + r[0].limpos)).thenExecute(() -> {
+            int errado = 0, folha = 0;
+            StringBuilder q = new StringBuilder();
+            BlockPos.MutableBlockPos b = new BlockPos.MutableBlockPos();
+            for (int x = X - 40; x <= X + 40; x++) for (int z = Z - 40; z <= Z + 40; z++) {
+                if (Math.abs(x - ax) <= 2 && Math.abs(z - az) <= 2 || x == X && z == Z) continue;
+                boolean firme = n.getBlockState(b.set(x, y - 1, z)).isCollisionShapeFullBlock(n, b) && n.getBlockState(b.set(x, y - 2, z)).isCollisionShapeFullBlock(n, b);
+                boolean livre = true;
+                for (int k = 0; k < 30; k++) livre &= n.getBlockState(b.set(x, y + k, z)).isAir();
+                if (firme && livre) continue;
+                if (++errado < 8) q.append(x - X).append(",").append(z - Z).append(" ").append(n.getBlockState(b.set(x, y - 1, z))).append(n.getBlockState(b.set(x, y, z))).append("; ");
+            }
+            for (int x = X - 52; x <= X + 52; x++) for (int z = Z - 52; z <= Z + 52; z++) for (int k = 0; k < 40; k++)
+                if (n.getBlockState(b.set(x, y + k, z)).is(net.minecraft.tags.BlockTags.LEAVES)) {
+                    boolean galho = false;
+                    for (BlockPos g : BlockPos.betweenClosed(b.offset(-5, -8, -5), b.offset(5, 3, 5))) galho |= n.getBlockState(g).is(net.minecraft.tags.BlockTags.LOGS);
+                    if (!galho) folha++;
+                }
+            System.out.println("[obra] terreno em " + X + ", " + Z + ", desnível " + maiorDesnivel(X, Z) + ": " + errado + " colunas erradas, " + folha + " folhas soltas. " + q);
+            ok(errado == 0, errado + " colunas não ficaram planas: " + q);
+            ok(folha < 12, "folhas soltas no ar: " + folha);
+            for (int k = 0; k < 3; k++) ok(n.getBlockState(new BlockPos(ax, ay + k, az)).is(Blocks.OAK_PLANKS), "o abrigo do jogador devia continuar");
+            ok(j.leu("Terreno pronto") && !j.isInWall() && j.getY() >= y - 0.1, "jogador em pé no terreno: " + j.position());
+            // Salvar guarda o que já foi feito.
+            igual(Mundo.ler(m.salvar()).reinoDe(j.getStringUUID()).limpos, r[0].limpos, "salvo");
+        }).thenSucceed();
+    }
+
+    private static int maiorDesnivel(int x, int z) {
+        int min = 999, max = 0;
+        for (int dx = -40; dx <= 40; dx += 4) for (int dz = -40; dz <= 40; dz += 4) {
+            min = Math.min(min, Ilha.altura(x + dx, z + dz));
+            max = Math.max(max, Ilha.altura(x + dx, z + dz));
+        }
+        return max - min;
     }
 
     @GameTest(templateNamespace = "aac_teste", template = V, batch = "traido", timeoutTicks = 1500)
@@ -1208,7 +1491,8 @@ public final class TestesDaIlha {
                 g.add(s);
             }
             if (projeto != Projeto.MURALHA) j.ir(X + 0.5, chao(X, Z + 16), Z + 16.5);
-        }).thenExecuteAfter(40, () -> {
+        }).thenWaitUntil(() -> ok(!br.aquiaindacresce.obras.Terreno.pendente(r[0]), "aplainando: " + r[0].limpos)).thenExecuteAfter(40, () -> {
+            if (projeto != Projeto.MURALHA) j.ir(X + 0.5, r[0].y, Z + 16.5);
             j.segurar(Items.AIR, 0);
             j.falarCom(g.get(0));
             j.clicar("Construir");

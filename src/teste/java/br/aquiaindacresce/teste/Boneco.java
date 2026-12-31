@@ -91,6 +91,12 @@ final class Boneco extends ServerPlayer {
         interactOn(e, InteractionHand.MAIN_HAND);
     }
 
+    void falarE(Entity e, String nome) {
+        closeContainer();
+        falarCom(e);
+        clicar(nome);
+    }
+
     void usarItem() {
         gameMode.useItem(this, level(), getMainHandItem(), InteractionHand.MAIN_HAND);
     }

@@ -12,6 +12,7 @@ import br.aquiaindacresce.poder.Carreira;
 import br.aquiaindacresce.poder.Estado;
 import br.aquiaindacresce.poder.Mundo;
 import br.aquiaindacresce.poder.Ordem;
+import br.aquiaindacresce.poder.Permissao;
 import br.aquiaindacresce.poder.Reino;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,20 +39,24 @@ public final class Corte {
             return;
         }
         Cargo k = c.cargo, p = k.proximo();
+        boolean jogador = r.deJogador();
+        int homens = jogador ? m.acesso(id, r.id).soldados : k.escolta;
+        String falta = m.faltaParaCargo(id);
         List<Botao> b = new ArrayList<>();
-        b.add(botao(k.nome, null, p == null ? "Mérito: " + c.merito : "Mérito: " + c.merito + " de " + p.merito, "Recebe " + k.salario + " fichas por dia", "Confiança: " + m.respeito(id, r.id)));
+        b.add(botao(k.nome, null, p == null ? "Mérito: " + c.merito : "Mérito: " + c.merito + " de " + p.merito, "Recebe " + k.salario + " fichas por dia", p == null ? "Confiança: " + m.respeito(id, r.id) : "Confiança: " + m.respeito(id, r.id) + " de " + p.confianca,
+                "Missões que ainda cabem hoje: " + m.missoesHoje(id)));
         b.add(botao(r.nome, null, "Nível " + r.nivel + ": " + r.nomeDoNivel(), "Soldados: " + r.forca + " de " + r.teto()));
         Reino meu = m.reinoDe(id);
         if (meu != null && meu != r) b.add(botao("Entregar " + meu.nome, x -> Exercito.entregar(x, m, meu), "O trono que você tomou passa para " + r.rei + ". Muito mérito"));
         missao(j, s, r, m, b);
         if (p != null) b.add(botao("Pedir promoção a " + p.nome, x -> {
             if (r.deJogador()) {
-                dizer(x, s, r, "Só " + r.rei + " pode promover você. Fale com ele em pessoa.");
+                dizer(x, s, r, Suditos.pedir(x, r, true));
                 abrir(x, s, r);
                 return;
             }
             Cargo novo = m.promover(id);
-            if (novo == null) dizer(x, s, r, "Ainda não. Falta " + (p.merito - m.carreira(id).merito) + " de mérito. Trabalhe.");
+            if (novo == null) dizer(x, s, r, "Ainda não. Falta " + m.faltaParaCargo(id) + ". Trabalhe.");
             else {
                 premiar(x, r, novo);
                 dizer(x, s, r, switch (novo) {
@@ -63,26 +68,23 @@ public final class Corte {
                 });
             }
             abrir(x, s, r);
-        }, c.merito >= p.merito ? "Você já fez por merecer" : "Faltam " + (p.merito - c.merito) + " de mérito"));
+        }, falta.isEmpty() ? "Você já fez por merecer" : "Falta " + falta));
         b.add(botao("Contribuir com o reino", x -> contribuir(x, s, r), "Enche o cofre e rende até " + Carreira.DOACAO_POR_DIA + " de mérito por dia"));
-        if (k.ordinal() < Ordem.ATAQUE.cargo.ordinal()) b.add(botao("Arsenal", x -> Arsenal.abrir(x, s, r, y -> abrir(y, s, r)), "Guarde aqui as armaduras e armas que você achar. Vale mérito"));
-        if (k.escolta > 0) {
+        if (jogador || k.ordinal() < Ordem.ATAQUE.cargo.ordinal()) b.add(botao("Arsenal", x -> Arsenal.abrir(x, s, r, y -> abrir(y, s, r)), "Guarde aqui as armaduras e armas que você achar. Vale mérito" + (jogador && m.pode(id, r, Permissao.ARSENAL) ? ". A oficina também atende você" : "")));
+        if (homens > 0) {
             int tem = Exercito.escolta(j).size();
             b.add(botao(tem > 0 ? "Dispensar a escolta" : "Pedir escolta", x -> {
                 if (tem > 0) Exercito.dispensar(x);
-                int n = tem > 0 ? 0 : Exercito.chamar(x, r, k.escolta);
+                int n = tem > 0 ? 0 : Exercito.chamar(x, r, homens);
                 dizer(x, s, r, tem > 0 ? "De volta aos postos." : n == 0 ? "Não há guarda livre por perto." : n + (n == 1 ? " homem vai" : " homens vão") + " com você. Traga de volta inteiros.");
                 abrir(x, s, r);
-            }, tem > 0 ? tem + " soldados com você" : "Até " + k.escolta + " soldados seguem você"));
+            }, tem > 0 ? tem + " soldados com você" : "Até " + homens + " soldados seguem você"));
         }
-        if (k.ordinal() >= Ordem.ATAQUE.cargo.ordinal()) {
-            b.add(botao("Comandar o exército", x -> Exercito.escolherAlvo(x, s, r, m, (y, o) -> m.recusaOrdem(Ordem.ATAQUE, id, o), y -> abrir(y, s, r)), "Ataca um reino inimigo, com a permissão de " + r.rei));
-            b.add(botao("Arsenal", x -> Arsenal.abrir(x, s, r, y -> abrir(y, s, r)), "Armaduras: " + r.armaduras + ", armas: " + r.armas + ", carros: " + r.carros, "Guardar o que você achou e mandar a oficina trabalhar"));
-            b.add(botao("Melhorar o reino", x -> melhorar(x, s, r), "Subir de nível, erguer muralha e recrutar"));
-        }
-        if (k.ordinal() >= Ordem.GUERRA.cargo.ordinal()) b.add(botao("Aconselhar guerra ou paz", x -> politica(x, s, r), "Escolhe amigos e inimigos do reino"));
-        if (k == Cargo.MAO) {
-            b.add(botao("Mudar o regime", x -> {
+        if (jogador ? m.pode(id, r, Permissao.ATAQUE) : k.ordinal() >= Ordem.ATAQUE.cargo.ordinal()) b.add(botao("Comandar o exército", x -> Exercito.escolherAlvo(x, s, r, m, (y, o) -> m.recusaOrdem(Ordem.ATAQUE, id, o), y -> abrir(y, s, r)), "Ataca um reino inimigo, com a permissão de " + r.rei));
+        if (!jogador && k.ordinal() >= Ordem.ATAQUE.cargo.ordinal()) b.add(botao("Arsenal", x -> Arsenal.abrir(x, s, r, y -> abrir(y, s, r)), "Armaduras: " + r.armaduras + ", armas: " + r.armas + ", carros: " + r.carros, "Guardar o que você achou e mandar a oficina trabalhar"));
+        if (jogador ? m.pode(id, r, Permissao.OBRAS) : k.ordinal() >= Ordem.ATAQUE.cargo.ordinal()) b.add(botao("Melhorar o reino", x -> melhorar(x, s, r), "Subir de nível, erguer muralha e recrutar"));
+        if (jogador ? m.pode(id, r, Permissao.POLITICA) : k.ordinal() >= Ordem.GUERRA.cargo.ordinal()) b.add(botao("Aconselhar guerra ou paz", x -> politica(x, s, r), "Escolhe amigos e inimigos do reino"));
+        if (jogador ? m.pode(id, r, Permissao.POLITICA) : k == Cargo.MAO) b.add(botao("Mudar o regime", x -> {
                 String nao = m.recusaOrdem(Ordem.REGIME, id, null);
                 if (nao == null) {
                     m.ordenou(id, r);
@@ -93,7 +95,7 @@ public final class Corte {
                 dizer(x, s, r, nao != null ? nao : r.ideologia.nome + ". " + r.ideologia.descricao);
                 abrir(x, s, r);
             }, "Hoje: " + r.ideologia.nome + ". " + r.ideologia.descricao));
-            b.add(botao("Usar o cofre", x -> {
+        if (jogador ? m.pode(id, r, Permissao.COFRE) : k == Cargo.MAO) b.add(botao("Usar o cofre", x -> {
                 String nao = m.recusaOrdem(Ordem.COFRE, id, null);
                 Carreira e = m.carreira(id);
                 int q = Math.min(40, r.fichas);
@@ -106,7 +108,7 @@ public final class Corte {
                 dizer(x, s, r, nao != null ? nao : q + " fichas. Gaste como se fossem minhas.");
                 abrir(x, s, r);
             }, "Até 40 fichas por dia. O cofre tem " + r.fichas));
-        }
+        if (!jogador) b.add(botao("Onde ficam os mercadores?", x -> dizer(x, s, r, ServoLeal.mercado(x, r)), "Eles brilham por um tempo e aparecem no mapa"));
         b.add(botao("O que cada cargo pode fazer?", x -> cargos(x, s, r), "Do servo à Mão do Rei"));
         b.add(botao("Deixar o serviço", x -> MenuDeBotoes.abrir(x, s, r.rei, "Quer ir embora? Vai. Mas o que você construiu aqui fica.", List.of(
                 botao("Vou embora", y -> {
@@ -154,16 +156,30 @@ public final class Corte {
             }, "Abandona a missão. Perde 3 de mérito"));
             return;
         }
+        if (r.deJogador()) {
+            if (Suditos.enviada(j, r) != null) b.add(botao("Ver a missão de " + r.rei, x -> Suditos.oferta(x, r, y -> abrir(y, s, r)), "Ele escolheu este trabalho para você"));
+            else b.add(botao(m.acesso(j.getStringUUID(), r.id).querMissao ? "Missão já pedida" : "Pedir uma missão", x -> {
+                dizer(x, s, r, Suditos.pedir(x, r, false));
+                abrir(x, s, r);
+            }, r.rei + " escolhe o trabalho e o pagamento", "Depois ele diz se confia mais em você"));
+            return;
+        }
         b.add(botao("Pedir uma missão", x -> {
+            if (m.missoesHoje(x.getStringUUID()) <= 0) {
+                dizer(x, s, r, "Por hoje chega. Volte amanhã. Confiança não se ganha numa tarde.");
+                abrir(x, s, r);
+                return;
+            }
             Missoes.Missao q = Missoes.propostaDoRei(x.serverLevel(), m, r, x.getStringUUID());
             MenuDeBotoes.abrir(x, s, s == null ? r.nome : r.rei, Missoes.pedido(q), List.of(
                     botao("Considere feito", y -> {
+                        m.pegouMissao(y.getStringUUID());
                         Missoes.aceitar(y, q);
                         dizer(y, s, r, "Não volte de mãos vazias.");
                         abrir(y, s, r);
                     }, "+" + q.merito() + " de mérito e " + q.premio() + " fichas" + (minha == null ? "" : ". Larga o trabalho atual")),
                     botao("Agora não", y -> abrir(y, s, r))));
-        }, "O jeito mais rápido de ganhar mérito"));
+        }, "O jeito mais rápido de ganhar mérito", m.missoesHoje(j.getStringUUID()) == 0 ? "Volte amanhã" : "Até " + Carreira.MISSOES_POR_DIA + " por dia"));
     }
 
     private record Doacao(Item item, int quantos, String vira, int merito, java.util.function.Consumer<Reino> efeito) {}
@@ -184,7 +200,7 @@ public final class Corte {
                 else {
                     d.efeito.accept(r);
                     int g = m.contribuir(id, d.merito);
-                    if (g > 0) m.mudarRespeito(id, r.id, 1);
+                    if (g > 0 && !r.deJogador()) m.confiar(id, r.id, 1);
                     dizer(x, s, r, g == 0 ? "O reino agradece. Mas mérito, hoje, só com serviço." : "Anotado. Mais " + g + " de mérito.");
                 }
                 contribuir(x, s, r);

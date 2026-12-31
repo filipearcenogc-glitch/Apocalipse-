@@ -103,7 +103,10 @@ public final class TelaDoMapa extends Screen {
             boolean pisca = System.currentTimeMillis() / 400 % 2 == 0;
             for (EstadoDoMapa.Ponto p : e.pontos()) {
                 int x = px(p.x()), y = pz(p.z()), cor = p.tipo() == 1 ? 0xFFFF3B2A : 0xFFFFC83A;
-                if (pisca || p.tipo() == 0) {
+                if (p.tipo() == 2) {
+                    g.fill(x - 2, y - 2, x + 3, y + 3, 0xFF14110F);
+                    g.fill(x - 1, y - 1, x + 2, y + 2, 0xFF6FC8E8);
+                } else if (pisca || p.tipo() == 0) {
                     g.fill(x - 1, y - 9, x + 2, y - 3, 0xFF14110F);
                     g.fill(x, y - 8, x + 1, y - 4, cor);
                     g.fill(x - 1, y - 2, x + 2, y + 1, cor);
@@ -124,7 +127,7 @@ public final class TelaDoMapa extends Screen {
         String onde = minecraft.player == null ? "" : "Você: " + minecraft.player.getBlockX() + ", " + minecraft.player.getBlockZ();
         g.drawString(font, onde, ex + ew - font.width(onde) - 2, ey - 13, Painel.APAGADO);
         int lx = ex + 2, ly = ey + eh + 6;
-        for (Object[] o : new Object[][] {{0xFF7FD069, "Acampamento"}, {0xFFE0402E, "Bandidos"}, {0xFFD9C9A4, "Ruína"}, {0xFFFFB940, "Fogueira"}, {0xFFF0E6D2, "Reino"}, {0xFFFFC83A, "Missão"}, {0xFFFF3B2A, "Socorro"}}) {
+        for (Object[] o : new Object[][] {{0xFF7FD069, "Acampamento"}, {0xFFE0402E, "Bandidos"}, {0xFFD9C9A4, "Ruína"}, {0xFFFFB940, "Fogueira"}, {0xFFF0E6D2, "Reino"}, {0xFF6FC8E8, "Serviço"}, {0xFFFFC83A, "Missão"}, {0xFFFF3B2A, "Socorro"}}) {
             if (lx + font.width((String) o[1]) + 12 > ex + ew) break;
             g.fill(lx, ly + 1, lx + 5, ly + 6, (int) o[0]);
             g.drawString(font, (String) o[1], lx + 8, ly, Painel.APAGADO);

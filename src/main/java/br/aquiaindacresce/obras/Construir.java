@@ -25,7 +25,7 @@ public final class Construir extends Goal {
         if (s.senhor == null) return null;
         Mundo m = s.mundo();
         Reino r = m.reinoDe(s.senhor.toString());
-        return r == null ? null : m.obraDe(r.id);
+        return r == null || Terreno.pendente(r) ? null : m.obraDe(r.id);
     }
 
     @Override

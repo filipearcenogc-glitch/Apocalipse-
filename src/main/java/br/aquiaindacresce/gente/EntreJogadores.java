@@ -99,22 +99,23 @@ public final class EntreJogadores {
         }, "Ele decide se paga ou se briga"));
         if (rel != 1) b.add(botao(j.getUUID().equals(PROPOSTAS.get(o.getUUID())) ? "Aceitar aliança" : "Propor aliança", p -> aliar(p, o, m, eu, ele),
                 m.seTrairam(eu, ele) ? "Vocês já se traíram. Não tem volta" : "Os soldados de vocês param de se atacar"));
-        if (dele != null && m.reinoDe(j.getStringUUID()) == null) b.add(botao("Jurar servir", p -> {
+        Reino casa = m.reinoDe(j.getStringUUID()), senhor = m.servindo(j.getStringUUID());
+        if (dele != null && senhor == dele) b.add(botao("Falar com o meu rei", p -> Corte.abrir(p, null, dele), Suditos.enviada(j, dele) != null ? "Ele tem uma missão para você" : "Missões, promoção, soldados e o que você pode fazer"));
+        // Dois reis não podem servir um ao outro.
+        if (dele != null && senhor != dele && (casa == null || m.servindo(o.getStringUUID()) != casa)) b.add(botao("Jurar servir", p -> {
+            if (m.relacao(eu, ele) != 1) {
+                dizer(p, "Primeiro vocês precisam ser aliados. Proponha uma aliança.", ChatFormatting.YELLOW);
+                return;
+            }
             if (m.seTrairam(dele.id, eu)) {
                 dizer(p, "Traidor não serve ninguém", ChatFormatting.RED);
                 return;
             }
             m.jurar(p.getStringUUID(), dele.id);
             Poder.anunciar(p.server, nome(p) + " agora serve " + dele.nome);
-        }, "Entra e sai livre, e recebe por dia"));
-        Reino casa = m.reinoDe(j.getStringUUID());
-        if (casa != null && casa == m.servindo(o.getStringUUID()) && m.carreira(o.getStringUUID()).cargo.proximo() != null) {
-            br.aquiaindacresce.poder.Cargo sobe = m.carreira(o.getStringUUID()).cargo.proximo();
-            b.add(botao("Promover a " + sobe.nome, p -> {
-                m.merecer(o.getStringUUID(), Math.max(0, sobe.merito - m.carreira(o.getStringUUID()).merito));
-                if (m.promover(o.getStringUUID()) != null) Corte.premiar(o, casa, sobe);
-            }, sobe.poder));
-        }
+            dizer(o, "Clique em " + nome(p) + " com a mão vazia, ou use o trono: Meu pessoal. Você decide as missões, a confiança e o que ele pode mexer.", ChatFormatting.GOLD);
+        }, rel == 1 ? "Você cumpre missões dele e ganha a confiança dele" : "Só para aliados"));
+        if (casa != null && casa == m.servindo(o.getStringUUID())) b.add(botao("Cuidar deste servo", p -> Suditos.pessoa(p, casa, o.getStringUUID(), MenuDeBotoes::fechar), "Missões, confiança, cargo, soldados e permissões"));
         if (rel != -1) b.add(botao(rel == 1 ? "Trair" : "Declarar guerra", p -> {
             boolean traiu = m.guerrear(eu, ele);
             Reino meu = m.reinoDe(p.getStringUUID());

@@ -44,7 +44,9 @@ public final class Poder {
     @SubscribeEvent
     public static void tique(ServerTickEvent.Post e) {
         MinecraftServer s = e.getServer();
-        if (s.getTickCount() % 20 != 0 || !Fogueiras.naIlha(s.overworld())) return;
+        if (!Fogueiras.naIlha(s.overworld())) return;
+        br.aquiaindacresce.obras.Terraplanagem.tique(s.overworld(), Estado.de(s));
+        if (s.getTickCount() % 20 != 0) return;
         ServerLevel n = s.overworld();
         long dia = n.getDayTime() / 24000L;
         Mundo m = Estado.de(s);

@@ -45,7 +45,7 @@ public final class Exercito {
     private static List<Sobrevivente> meus(ServerPlayer j, boolean tropa) {
         List<Sobrevivente> l = new ArrayList<>();
         for (Entity e : j.serverLevel().getAllEntities())
-            if (e instanceof Sobrevivente s && s.isAlive() && s.papel == Papel.SOLDADO && s.tropa == tropa && j.getUUID().equals(s.senhor)) l.add(s);
+            if (e instanceof Sobrevivente s && s.isAlive() && (s.papel == Papel.SOLDADO && s.tropa == tropa && j.getUUID().equals(s.senhor) || !tropa && s.papel == Papel.ALIADO && j.getUUID().equals(s.emprestado))) l.add(s);
         return l;
     }
 
@@ -53,6 +53,14 @@ public final class Exercito {
     static int chamar(ServerPlayer j, Reino r, int limite) {
         int falta = limite - escolta(j).size();
         if (falta <= 0) return 0;
+        // Reino fundado não tem guarnição: quem vai são os aliados do rei.
+        if (r.novo() && r.deJogador()) {
+            List<Sobrevivente> a = j.serverLevel().getEntitiesOfClass(Sobrevivente.class, j.getBoundingBox().inflate(r.raio + 20),
+                    s -> s.papel == Papel.ALIADO && s.senhor != null && s.senhor.toString().equals(r.dono) && s.emprestado == null && !s.construtor && !s.traidor && !s.seguindo).stream()
+                    .sorted(Comparator.comparingDouble(s -> s.distanceToSqr(j))).limit(falta).toList();
+            a.forEach(s -> s.emprestar(j));
+            return a.size();
+        }
         List<Sobrevivente> l = j.serverLevel().getEntitiesOfClass(Sobrevivente.class, j.getBoundingBox().inflate(r.raio + 20),
                 s -> s.papel == Papel.SOLDADO && s.reino.equals(r.id) && s.senhor == null && !s.rendido && !s.tropa).stream()
                 .sorted(Comparator.comparingDouble(s -> s.distanceToSqr(j))).limit(falta).toList();
@@ -61,7 +69,7 @@ public final class Exercito {
     }
 
     static void dispensar(ServerPlayer j) {
-        for (Sobrevivente s : escolta(j)) s.voltarAoPosto();
+        for (Sobrevivente s : escolta(j)) if (s.emprestado != null) s.devolver(); else s.voltarAoPosto();
     }
 
     // ---------------------------------------------------------------- campanha

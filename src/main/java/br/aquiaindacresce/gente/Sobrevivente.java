@@ -64,6 +64,11 @@ public final class Sobrevivente extends PathfinderMob {
     public String reino = "";
     /** Jogador a quem obedece, ou que o mantém preso. */
     public UUID senhor;
+    /** Aliado que o rei jogador emprestou a quem serve a ele. Continua sendo do rei. */
+    UUID emprestado;
+    /** Servo leal indo receber alguém, e até quando. */
+    private ServerPlayer visita;
+    private int ateVisita;
     public final Lealdade lealdade = new Lealdade(20, 30, 0);
     public boolean seguindo, traidor, rendido, construtor;
     /** Veio para um ataque comandado por um jogador. Some quando a batalha acaba. */
@@ -101,6 +106,7 @@ public final class Sobrevivente extends PathfinderMob {
         Item arma = switch (p) {
             case REI -> Armas.doRei(r);
             case COMERCIANTE, MEDICO, REFEM, PERDIDO -> null;
+            case SERVO_LEAL -> net.minecraft.world.item.Items.CHEST;
             case ANDARILHO -> um(a, null, null, Armas.FACA.get(), Armas.PE_DE_CABRA.get());
             case SAQUEADOR -> um(a, Armas.PISTOLA.get(), Armas.TACO.get(), Armas.FACA.get(), Armas.MACHADO.get(), Armas.PE_DE_CABRA.get(), Armas.LANCA.get(), Armas.REVOLVER.get());
             case COLETOR -> um(a, Armas.ESPINGARDA.get(), Armas.FACAO.get(), Armas.FACAO.get(), Armas.SERRADA.get());
@@ -121,7 +127,7 @@ public final class Sobrevivente extends PathfinderMob {
         };
         setItemSlot(EquipmentSlot.MAINHAND, arma == null ? ItemStack.EMPTY : new ItemStack(arma));
         // A arma do rei sempre fica para quem o derrubou.
-        setDropChance(EquipmentSlot.MAINHAND, p == Papel.REI && r.length() == 1 ? 2 : p == Papel.CHEFE ? 0.3F : 0.05F);
+        setDropChance(EquipmentSlot.MAINHAND, p == Papel.REI && r.length() == 1 ? 2 : p == Papel.CHEFE ? 0.3F : p == Papel.SERVO_LEAL ? 0 : 0.05F);
         double vida = switch (p) { case REI -> 90; case CHEFE -> 60; case COLETOR, LIDER, DESERTOR -> 30; default -> 24; };
         vidaBase = vida;
         // A coroa e a couraça do rei fazem parte do corpo dele: protegem como antes, mas aparecem no estilo da ilha.
@@ -130,6 +136,8 @@ public final class Sobrevivente extends PathfinderMob {
                 : p == Papel.CHEFE ? Fisico.BRUTAMONTES
                 : Fisico.sortear(a.nextInt(1000)));
         setHealth(getMaxHealth());
+        // Quem atende no reino precisa ser achado de longe.
+        setCustomNameVisible(atende());
         setCustomName(Component.literal(p == Papel.REI && mundo().reinos.containsKey(r) ? mundo().reinos.get(r).rei
                 : Mundo.nomeNovo(new Random(a.nextLong())) + (p.bandido() ? "" : ", " + p.nome.toLowerCase())));
     }
@@ -272,6 +280,38 @@ public final class Sobrevivente extends PathfinderMob {
         return senhor == null || getServer() == null ? null : getServer().getPlayerList().getPlayer(senhor);
     }
 
+    /** Mercador, armeiro, médico ou servo de um reino. */
+    boolean atende() {
+        return !doAcampamento() && !reino.isEmpty() && (papel == Papel.COMERCIANTE || papel == Papel.ARMEIRO || papel == Papel.MEDICO || papel == Papel.SERVO_LEAL);
+    }
+
+    void emprestar(ServerPlayer j) {
+        emprestado = j.getUUID();
+        seguindo = true;
+        clearRestriction();
+    }
+
+    void devolver() {
+        emprestado = null;
+        seguindo = false;
+        Reino r = mundo().reinoDe(senhor.toString());
+        if (r != null) {
+            restrictTo(new BlockPos(r.x, r.y, r.z), 14);
+            if (distanceToSqr(r.x, r.y, r.z) > 70 * 70) teleportTo(r.x + 2.5, r.y, r.z + 2.5);
+        }
+    }
+
+    /** Quem ele segue e protege agora. */
+    ServerPlayer guia() {
+        return emprestado == null ? chefe() : getServer().getPlayerList().getPlayer(emprestado);
+    }
+
+    /** Vai até a pessoa e espera um pouco por ela. */
+    void receber(ServerPlayer j) {
+        visita = j;
+        ateVisita = tickCount + 20 * 25;
+    }
+
     // ---------------------------------------------------------------- quem é inimigo
 
     public boolean podeLutar() {
@@ -310,7 +350,7 @@ public final class Sobrevivente extends PathfinderMob {
 
     /** Gente do mesmo lado: não vira alvo e a bala não acerta. */
     public boolean companheiro(LivingEntity e) {
-        if (e.getUUID().equals(senhor) && !traidor) return true;
+        if ((e.getUUID().equals(senhor) || e.getUUID().equals(emprestado)) && !traidor) return true;
         if (e instanceof Maquina q) return !traidor && q.companheiro(this);
         return e instanceof Sobrevivente o && (papel.bandido() && o.papel.bandido() || doAcampamento() && reino.equals(o.reino) || papel.deReino() && o.papel.deReino() && o.reino.equals(reino)
                 || papel == Papel.ALIADO && !traidor && senhor != null && senhor.equals(o.senhor) && !o.traidor);
@@ -320,7 +360,7 @@ public final class Sobrevivente extends PathfinderMob {
     public void setTarget(LivingEntity e) {
         if (e != null && !level().isClientSide) {
             // Só briga com inimigo, com quem o feriu, ou com quem o chefe está enfrentando.
-            ServerPlayer j = papel == Papel.ALIADO || comandado() ? chefe() : null;
+            ServerPlayer j = papel == Papel.ALIADO || comandado() ? guia() : null;
             boolean motivo = inimigo(e) || e == getLastHurtByMob() || j != null && (e == j.getLastHurtByMob() || e == j.getLastHurtMob());
             if (!podeLutar() || companheiro(e) || !motivo) e = null;
         }
@@ -408,19 +448,19 @@ public final class Sobrevivente extends PathfinderMob {
 
         @Override
         public boolean canUse() {
-            ServerPlayer j = s.chefe();
+            ServerPlayer j = s.guia();
             return s.seguindo && !s.traidor && j != null && j.level() == s.level() && s.distanceToSqr(j) > 36;
         }
 
         @Override
         public boolean canContinueToUse() {
-            ServerPlayer j = s.chefe();
+            ServerPlayer j = s.guia();
             return s.seguindo && j != null && s.distanceToSqr(j) > 9;
         }
 
         @Override
         public void tick() {
-            ServerPlayer j = s.chefe();
+            ServerPlayer j = s.guia();
             if (j == null || s.isPassenger() || relogio-- > 0) return;
             relogio = 10;
             // Quem está tramando algo demora a obedecer. É um dos sinais.
@@ -436,11 +476,27 @@ public final class Sobrevivente extends PathfinderMob {
     @Override
     protected void customServerAiStep() {
         super.customServerAiStep();
+        if (visita != null && tickCount % 10 == 0) {
+            if (tickCount > ateVisita || !visita.isAlive() || visita.level() != level() || distanceToSqr(visita) > 60 * 60) visita = null;
+            else if (distanceToSqr(visita) > 9) getNavigation().moveTo(visita, 1.15);
+            else getNavigation().stop();
+        }
         if (tickCount % 40 != 0) return;
         if (rendido && getHealth() > getMaxHealth() * 0.6F) rendido = false;
         if (tickCount % 200 == 0 && getTarget() == null) heal(1);
         if (senhor == null) return;
-        ServerPlayer j = chefe();
+        ServerPlayer j = guia();
+        if (emprestado != null) {
+            Reino r = mundo().reinoDe(senhor.toString());
+            if (j == null || r == null || mundo().servindo(emprestado.toString()) != r || mundo().acesso(emprestado.toString(), r.id).soldados == 0) {
+                devolver();
+                return;
+            }
+        }
+        if (papel == Papel.SERVO_LEAL && j == null) {
+            voltarAoPosto();
+            return;
+        }
         if (comandado() && !tropa) {
             Reino r = mundo().reinos.get(reino);
             boolean manda = j != null && r != null && (r.dono.equals(j.getStringUUID()) || r == mundo().servindo(j.getStringUUID()));
@@ -541,6 +597,8 @@ public final class Sobrevivente extends PathfinderMob {
 
     @Override
     public boolean hurt(DamageSource d, float v) {
+        // Bicho, infectado e bala perdida não deixam o reino sem mercador.
+        if (!level().isClientSide && atende() && culpado(d) == null && !d.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) return false;
         if (!level().isClientSide && abrigado() && !d.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             ServerPlayer k = d.getEntity() instanceof ServerPlayer x ? x : culpado(d);
             if (k == null || !mundo().deDentro(k.getStringUUID(), reino)) {
@@ -690,6 +748,7 @@ public final class Sobrevivente extends PathfinderMob {
         super.addAdditionalSaveData(t);
         t.putString("Papel", papel.name());
         t.putString("Reino", reino);
+        if (emprestado != null) t.putUUID("Emprestado", emprestado);
         if (senhor != null) t.putUUID("Senhor", senhor);
         t.putIntArray("Lealdade", new int[] {lealdade.medo, lealdade.ambicao, lealdade.fome});
         t.putBoolean("Seguindo", seguindo);
@@ -714,6 +773,7 @@ public final class Sobrevivente extends PathfinderMob {
         if (!t.contains("Papel")) return;
         papel = Papel.valueOf(t.getString("Papel"));
         reino = t.getString("Reino");
+        emprestado = t.hasUUID("Emprestado") ? t.getUUID("Emprestado") : null;
         senhor = t.hasUUID("Senhor") ? t.getUUID("Senhor") : null;
         int[] l = t.getIntArray("Lealdade");
         if (l.length == 3) {

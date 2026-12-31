@@ -15,7 +15,7 @@ public record EstadoDoMapa(List<Integer> lugares, List<String> fogueiras, List<I
                 ByteBufCodecs.VAR_INT, Reino::x, ByteBufCodecs.VAR_INT, Reino::z, ByteBufCodecs.VAR_INT, Reino::relacao, Reino::new);
     }
 
-    /** Missão (0) ou pedido de socorro (1). */
+    /** Missão (0), pedido de socorro (1), ou mercador e casa guardada (2). */
     public record Ponto(int tipo, String texto, int x, int y, int z) {
         static final StreamCodec<RegistryFriendlyByteBuf, Ponto> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, Ponto::tipo, ByteBufCodecs.STRING_UTF8, Ponto::texto,
                 ByteBufCodecs.VAR_INT, Ponto::x, ByteBufCodecs.VAR_INT, Ponto::y, ByteBufCodecs.VAR_INT, Ponto::z, Ponto::new);

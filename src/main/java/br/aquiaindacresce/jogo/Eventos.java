@@ -102,6 +102,7 @@ public final class Eventos {
             Fogueiras.esquecer(j);
             Mapas.esquecer(j);
             br.aquiaindacresce.gente.MenuDeBotoes.esquecer(j);
+            br.aquiaindacresce.gente.ServoLeal.esquecer(j);
         }
     }
 

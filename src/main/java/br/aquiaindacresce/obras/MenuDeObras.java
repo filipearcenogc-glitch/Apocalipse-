@@ -7,7 +7,6 @@ import br.aquiaindacresce.gente.MenuDeBotoes;
 import br.aquiaindacresce.gente.MenuDeBotoes.Botao;
 import br.aquiaindacresce.gente.Papel;
 import br.aquiaindacresce.gente.Sobrevivente;
-import br.aquiaindacresce.mundo.Ilha;
 import br.aquiaindacresce.poder.Estado;
 import br.aquiaindacresce.poder.Mundo;
 import br.aquiaindacresce.poder.Reino;
@@ -55,6 +54,12 @@ public final class MenuDeObras {
                 if (r.novo()) b.add(botao("Muralha", p -> tamanhoDaMuralha(p, r), t.descricao));
             } else b.add(botao(t.nome, p -> nivel(p, r, t, 0), t.descricao, "Fica onde você está de pé"));
         }
+        if (r.novo() && r.plano == 0) b.add(botao("Aplainar o terreno", p -> {
+            String t = Terraplanagem.marcar(r);
+            p.sendSystemMessage(Component.literal(t).withStyle(ChatFormatting.YELLOW));
+            if (r.plano > 0) MenuDeBotoes.fechar(p);
+            else abrir(p, r);
+        }, "Limpa e nivela a área em volta do trono", "O que você construiu não é tocado"));
         if (atual != null) b.add(botao("Cancelar obra atual", p -> {
             m.obras.remove(atual);
             abrir(p, r);
@@ -65,7 +70,9 @@ public final class MenuDeObras {
     private static void tamanhoDaMuralha(ServerPlayer j, Reino r) {
         List<Botao> b = new ArrayList<>();
         for (int i = 0; i < 3; i++) {
-            int t = TAMANHOS[i];
+            // Muro em cima da rampa ficaria torto: ele acompanha a área plana.
+            int t = r.plano > 0 ? Math.min(TAMANHOS[i], r.plano - 2) : TAMANHOS[i];
+            if (i > 0 && r.plano > 0 && r.plano - 2 <= TAMANHOS[i - 1]) break;
             b.add(botao("Muralha " + NOMES[i], p -> nivel(p, r, Projeto.MURALHA, t), (2 * t + 1) + " x " + (2 * t + 1) + " blocos em volta do trono"));
         }
         MenuDeBotoes.abrir(j, "Muralha", "De que tamanho?", b);
@@ -77,6 +84,7 @@ public final class MenuDeObras {
         for (int i = 0; i < (t == Projeto.HORTA || t == Projeto.PRISAO ? 1 : 3); i++) {
             Obra o = t == Projeto.MURALHA ? new Obra(r.id, t, i, tamanho, r.x, r.y, r.z)
                     : new Obra(r.id, t, i, 0, j.getBlockX(), j.getBlockY() - 1, j.getBlockZ());
+            o.plano = r.plano > 0 && (t == Projeto.MURALHA || Math.max(Math.abs(o.x - r.x), Math.abs(o.z - r.z)) + 6 <= r.plano);
             int blocos = (int) Planta.desenhar(o).stream().filter(q -> !q.abrir()).count();
             b.add(botao(o.nome(),
                     p -> encomendar(p, r, o), "Até " + (blocos + 3) / 4 + " de " + o.material().nome, "Cerca de " + Math.max(1, blocos * 24 / 20 / 60 / gente) + " min com " + gente + " trabalhando"));
@@ -91,7 +99,8 @@ public final class MenuDeObras {
         else if (m.obras.stream().filter(x -> x.reino.equals(r.id)).count() >= Canteiro.FILA) erro = "A fila está cheia";
         else if (o.projeto != Projeto.MURALHA && !r.contem(o.x, o.z)) erro = "Fora do seu reino";
         else if (o.projeto != Projeto.MURALHA && Math.max(Math.abs(o.x - r.x), Math.abs(o.z - r.z)) < 8) erro = "Perto demais do trono";
-        else if (o.projeto != Projeto.MURALHA && Math.abs(o.y - Ilha.altura(o.x, o.z)) > 4) erro = "Escolha um lugar no chão";
+        else if (Terreno.pendente(r)) erro = "Espere o terreno ficar pronto";
+        else if (o.projeto != Projeto.MURALHA && Terreno.recusa(r, o.x, o.z, o.y) != null) erro = Terreno.recusa(r, o.x, o.z, o.y);
         else for (Obra x : m.obras) if (x.reino.equals(r.id) && x.projeto != Projeto.MURALHA && o.projeto != Projeto.MURALHA && Math.max(Math.abs(o.x - x.x), Math.abs(o.z - x.z)) < 13) erro = "Já tem obra marcada aqui";
         if (erro != null) {
             j.displayClientMessage(Component.literal(erro).withStyle(ChatFormatting.RED), true);

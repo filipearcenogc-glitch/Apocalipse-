@@ -217,6 +217,12 @@ public final class Mundo {
     /** Confiança que se conquista: tem limite por dia e fica mais difícil quanto mais se tem. Devolve quanto entrou. */
     public int confiar(String uuid, String reino, int v) {
         int tem = respeito(uuid, reino);
+        // Desfazer inimizade é outra conta: ainda não é confiança.
+        if (tem < 0) {
+            v = Math.min(v * 3, -tem);
+            mudarRespeito(uuid, reino, v);
+            return v;
+        }
         if (tem >= 60) v = Math.max(1, v / 3);
         else if (tem >= 30) v = (v + 1) / 2;
         long[] g = ganho(uuid, reino);

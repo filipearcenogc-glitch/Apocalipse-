@@ -65,7 +65,7 @@ public final class Populacao {
 
     private static long espera(String v, Entity e) {
         return switch (v.charAt(0)) {
-            case 'r' -> v.endsWith("rei") ? 0 : v.endsWith("loja") ? DIA / 2 : e instanceof br.aquiaindacresce.guerra.Maquina ? 3 * DIA / 2 : 8 * MINUTO;
+            case 'r' -> v.endsWith("rei") ? 0 : v.contains("loja") || v.endsWith("servo") ? 5 * MINUTO : e instanceof br.aquiaindacresce.guerra.Maquina ? 3 * DIA / 2 : 8 * MINUTO;
             case 'p' -> 10 * MINUTO;
             case 'l' -> e instanceof Sobrevivente ? 3 * DIA : DIA;
             default -> DIA / 2;
@@ -107,6 +107,7 @@ public final class Populacao {
             Missoes.segundo(j);
             Exercito.olhar(j, m);
             Socorro.segundo(j);
+            ServoLeal.segundo(j, m);
             if (j.isSpectator()) continue;
             for (Lugares.Lugar l : Lugares.aoRedor(j.getX(), j.getZ(), 115)) moradores(n, m, l);
             tocas(n, m, j);
@@ -188,15 +189,15 @@ public final class Populacao {
     private static void guarnicao(ServerLevel n, Mundo m, Reino r) {
         Muralhas.avancar(n, r);
         // Reino fundado por jogador só tem os aliados que ele juntou.
-        if (r.novo() && r.deJogador()) return;
         String c = "r:" + r.id + ":";
+        servicos(n, m, r, c);
+        if (r.novo() && r.deJogador()) return;
         if (r.deJogador() && vivos.get(c + "rei") instanceof Sobrevivente s) s.soltar(Papel.ANDARILHO);
         // Reino nascido de um bando também precisa de um trono para ser tomado.
         BlockPos assento = new BlockPos(r.x, r.y, r.z);
         if (r.novo() && n.isLoaded(assento) && !n.getBlockState(assento).is(Blocos.TRONO.get())) n.setBlock(assento, Blocos.TRONO.get().defaultBlockState(), 3);
         EntityType<Sobrevivente> gente = Gentes.SOBREVIVENTE.get();
         if (!r.deJogador()) ocupar(n, m, c + "rei", r.x, r.y + (r.novo() ? 0 : 1), r.z + (r.novo() ? 2 : -3), 4, 0, gente, s -> s.preparar(Papel.REI, r.id));
-        if (!r.novo()) ocupar(n, m, c + "loja", r.x + 6, r.y + 1, r.z + 16, 2, 0, gente, s -> s.preparar(Papel.COMERCIANTE, r.id));
         List<int[]> postos = postos(r);
         for (int i = 0; i < Math.min(postos.size(), r.forca); i++) {
             int[] p = postos.get(i);
@@ -210,6 +211,21 @@ public final class Populacao {
             });
         }
         defesas(n, m, r, c, assento);
+    }
+
+    /** Quem atende no reino: o servo leal do trono e os mercadores. Reino que você fundou atrai um a cada nível. */
+    private static void servicos(ServerLevel n, Mundo m, Reino r, String c) {
+        if (br.aquiaindacresce.obras.Terreno.pendente(r)) return;
+        EntityType<Sobrevivente> gente = Gentes.SOBREVIVENTE.get();
+        int y = r.y + (r.novo() ? 0 : 1), z = r.novo() ? 7 : 16;
+        ocupar(n, m, c + "servo", r.x + 3, y, r.z + (r.novo() ? 2 : 1), 5, 0, gente, s -> s.preparar(Papel.SERVO_LEAL, r.id));
+        int bancas = !r.novo() ? 3 : r.deJogador() ? r.nivel - 1 : 1;
+        Papel[] quem = {Papel.COMERCIANTE, Papel.ARMEIRO, Papel.MEDICO};
+        int[] dx = {6, 2, -4};
+        for (int i = 0; i < Math.min(3, bancas); i++) {
+            Papel p = quem[i];
+            ocupar(n, m, c + "loja" + (i == 0 ? "" : i + 1), r.x + dx[i], y, r.z + z, 2, 0, gente, s -> s.preparar(p, r.id));
+        }
     }
 
     /** Canhões em volta da praça e, em reino que tem carros, um de guarda. */
