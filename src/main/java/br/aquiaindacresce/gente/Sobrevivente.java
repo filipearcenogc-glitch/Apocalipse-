@@ -97,7 +97,7 @@ public final class Sobrevivente extends PathfinderMob {
         reino = r;
         traidor = rendido = ofendido = false;
         var a = getRandom();
-        int grupo = switch (r) { case "A" -> 0; case "B" -> 1; case "C" -> 2; case "D" -> 3; case "N" -> 4; default -> p.bandido() ? 6 : p == Papel.ANDARILHO || p == Papel.PERDIDO || p == Papel.REFEM || p == Papel.LIDER ? 5 : p == Papel.MEDICO ? PELE_DE_REI + 5 : p == Papel.CACADOR ? PELE_DE_REI + 6 : p == Papel.DESERTOR ? PELE_DE_REI + 7 : 7; };
+        int grupo = switch (r) { case "A" -> 0; case "B" -> 1; case "C" -> 2; case "D" -> 3; case "N" -> 4; default -> p.bandido() ? 6 : p == Papel.MORADOR || p == Papel.ANDARILHO || p == Papel.PERDIDO || p == Papel.REFEM || p == Papel.LIDER ? 5 : p == Papel.MEDICO ? PELE_DE_REI + 5 : p == Papel.CACADOR ? PELE_DE_REI + 6 : p == Papel.DESERTOR ? PELE_DE_REI + 7 : 7; };
         entityData.set(PELE, p == Papel.REI ? PELE_DE_REI + Math.min(grupo, 4) : grupo);
         entityData.set(JEITO, a.nextInt(1 << 20));
         lealdade.medo = 20 + a.nextInt(25);
@@ -106,6 +106,7 @@ public final class Sobrevivente extends PathfinderMob {
         Item arma = switch (p) {
             case REI -> Armas.doRei(r);
             case COMERCIANTE, MEDICO, REFEM, PERDIDO -> null;
+            case MORADOR -> um(a, null, null, net.minecraft.world.item.Items.STONE_HOE, net.minecraft.world.item.Items.WOODEN_HOE);
             case SERVO_LEAL -> net.minecraft.world.item.Items.CHEST;
             case ANDARILHO -> um(a, null, null, Armas.FACA.get(), Armas.PE_DE_CABRA.get());
             case SAQUEADOR -> um(a, Armas.PISTOLA.get(), Armas.TACO.get(), Armas.FACA.get(), Armas.MACHADO.get(), Armas.PE_DE_CABRA.get(), Armas.LANCA.get(), Armas.REVOLVER.get());
@@ -406,6 +407,7 @@ public final class Sobrevivente extends PathfinderMob {
         goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.15, true));
         goalSelector.addGoal(3, new Seguir(this));
         goalSelector.addGoal(3, new br.aquiaindacresce.obras.Construir(this));
+        goalSelector.addGoal(5, new Moradores.Rotina(this));
         goalSelector.addGoal(4, new MoveTowardsRestrictionGoal(this, 1.0));
         goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 0.75) {
             @Override

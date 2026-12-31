@@ -141,7 +141,16 @@ public final class Desenhos {
         private static final ResourceLocation[] PELES = peles("infectado", 3);
 
         Doente(EntityRendererProvider.Context c) {
-            super(c, new PlayerModel<>(c.bakeLayer(ModelLayers.PLAYER), false), 0.5F);
+            super(c, new Torto(c.bakeLayer(ModelLayers.PLAYER)), 0.5F);
+        }
+
+        /** O rastejador anda de bruços, puxando o corpo. */
+        @Override
+        protected void setupRotations(Infectado i, PoseStack p, float idade, float giro, float parcial, float escala) {
+            super.setupRotations(i, p, idade, giro, parcial, escala);
+            if (i.tipo() != 3 || i.deathTime > 0) return;
+            p.translate(0, 0.16F, 0.75F);
+            p.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-90));
         }
 
         @Override
@@ -152,7 +161,53 @@ public final class Desenhos {
 
         @Override
         public ResourceLocation getTextureLocation(Infectado i) {
-            return PELES[Math.floorMod(i.tipo(), 3)];
+            return PELES[i.tipo() < 3 ? i.tipo() : i.tipo() == 5 ? 2 : Math.floorMod(i.getUUID().hashCode(), 2)];
+        }
+    }
+
+    /** Corpo a que falta pedaço, conforme o tipo. */
+    private static final class Torto extends PlayerModel<Infectado> {
+        Torto(net.minecraft.client.model.geom.ModelPart raiz) {
+            super(raiz, false);
+        }
+
+        @Override
+        public void setupAnim(Infectado i, float passo, float forca, float idade, float cabeca, float inclina) {
+            super.setupAnim(i, passo, forca, idade, cabeca, inclina);
+            int sorte = Math.floorMod(i.getUUID().hashCode() >> 3, 4);
+            boolean rasteja = i.tipo() == 3, semEsquerdo = i.tipo() == 4 && sorte != 3, semDireito = i.tipo() == 4 && sorte == 3;
+            // Alguns tortos de nascença: cabeça tombada para um lado.
+            head.zRot = i.tipo() == 5 ? 0 : (sorte - 1.5F) * 0.14F;
+            leftArm.visible = leftSleeve.visible = !semEsquerdo;
+            rightArm.visible = rightSleeve.visible = !semDireito;
+            leftLeg.visible = leftPants.visible = !rasteja;
+            rightLeg.visible = rightPants.visible = !rasteja || sorte > 1;
+            float grosso = i.tipo() == 5 ? 1.5F : 1;
+            for (var p : java.util.List.of(rightArm, leftArm, rightSleeve, leftSleeve)) p.xScale = p.zScale = grosso;
+            for (var p : java.util.List.of(body, jacket)) {
+                p.xScale = i.tipo() == 5 ? 1.18F : 1;
+                p.zScale = i.tipo() == 5 ? 1.45F : 1;
+            }
+            for (var p : java.util.List.of(head, hat)) p.xScale = p.yScale = p.zScale = i.tipo() == 5 ? 0.82F : 1;
+            if (rasteja) {
+                // Um braço de cada vez, à frente da cabeça, que olha para onde vai.
+                float r = (float) Math.sin(passo * 1.4F) * Math.min(1, forca * 2.5F) * 0.6F;
+                rightArm.xRot = -2.7F + r;
+                leftArm.xRot = -2.7F - r;
+                rightArm.zRot = 0.2F;
+                leftArm.zRot = -0.2F;
+                head.xRot = -1.1F + inclina * 0.017F;
+                head.yRot = 0;
+                rightLeg.xRot = 0.08F;
+            } else if (i.isAggressive() || i.tipo() == 5) {
+                rightArm.xRot = -1.35F + (float) Math.sin(idade * 0.09F) * 0.08F;
+                leftArm.xRot = i.tipo() == 5 ? rightArm.xRot * 0.5F : -1.2F;
+            }
+            hat.copyFrom(head);
+            rightSleeve.copyFrom(rightArm);
+            leftSleeve.copyFrom(leftArm);
+            rightPants.copyFrom(rightLeg);
+            leftPants.copyFrom(leftLeg);
         }
     }
 

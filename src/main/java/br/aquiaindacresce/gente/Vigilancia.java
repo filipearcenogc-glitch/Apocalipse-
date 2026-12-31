@@ -66,6 +66,8 @@ public final class Vigilancia {
 
     public static void zerar() {
         for (Map<?, ?> m : List.of(ALARMES, ABERTOS, LATARIA, AVISOS, BARULHO)) m.clear();
+        Moradores.zerar();
+        Defesa.zerar();
     }
 
     private static void avisar(ServerPlayer j, String t, ChatFormatting c) {

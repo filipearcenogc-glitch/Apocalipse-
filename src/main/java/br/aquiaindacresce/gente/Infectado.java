@@ -26,7 +26,7 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 
-/** Gente que a radiação mudou. Anda de dia também. Tipos: 0 comum, 1 corredor, 2 inchado (solta uma nuvem ao morrer). */
+/** Gente que a radiação mudou. Anda de dia também. Tipos: 0 comum, 1 corredor, 2 inchado (solta uma nuvem ao morrer), 3 rastejador, 4 sem um braço, 5 brutamontes. */
 public final class Infectado extends Monster {
     private static final EntityDataAccessor<Integer> TIPO = SynchedEntityData.defineId(Infectado.class, EntityDataSerializers.INT);
 
@@ -42,12 +42,25 @@ public final class Infectado extends Monster {
         return entityData.get(TIPO);
     }
 
+    /** Terra pior, bicho pior: brutamontes só longe da praia. */
+    static int sortear(int a, br.aquiaindacresce.mundo.Zona z) {
+        boolean nucleo = z == br.aquiaindacresce.mundo.Zona.NUCLEO, praia = z == br.aquiaindacresce.mundo.Zona.A;
+        int[] peso = nucleo ? new int[] {22, 14, 15, 11, 10} : praia ? new int[] {10, 4, 10, 20, 0} : new int[] {12, 8, 12, 17, 6};
+        int[] tipo = {1, 2, 3, 4, 5};
+        for (int i = 0; i < 5; i++) if ((a -= peso[i]) < 0) return tipo[i];
+        return 0;
+    }
+
     public void preparar(int tipo) {
         entityData.set(TIPO, tipo);
-        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(tipo == 1 ? 0.35 : tipo == 2 ? 0.18 : 0.22);
-        double vida = tipo == 1 ? 14 : tipo == 2 ? 40 : 22;
+        getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(new double[] {0.22, 0.35, 0.18, 0.17, 0.25, 0.2}[tipo]);
+        double vida = new double[] {22, 14, 40, 12, 18, 75}[tipo];
         getAttribute(Attributes.MAX_HEALTH).setBaseValue(vida);
-        getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(tipo == 1 ? 3 : tipo == 2 ? 6 : 4);
+        getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(new double[] {4, 3, 6, 5, 3, 9}[tipo]);
+        getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(tipo == 5 ? 0.8 : 0);
+        getAttribute(Attributes.ATTACK_KNOCKBACK).setBaseValue(tipo == 5 ? 1.4 : 0);
+        getAttribute(Attributes.SCALE).setBaseValue(tipo == 5 ? 1.28 : 1);
+        refreshDimensions();
         setHealth((float) vida);
     }
 
@@ -80,6 +93,18 @@ public final class Infectado extends Monster {
         for (ServerPlayer j : n.getEntitiesOfClass(ServerPlayer.class, getBoundingBox().inflate(4))) if (!j.isCreative()) Corpo.de(j).irradiar(12);
     }
 
+    /** O rastejador some no mato e passa por buraco baixo. */
+    @Override
+    protected net.minecraft.world.entity.EntityDimensions getDefaultDimensions(net.minecraft.world.entity.Pose p) {
+        return tipo() == 3 ? net.minecraft.world.entity.EntityDimensions.scalable(0.8F, 0.55F).withEyeHeight(0.4F) : super.getDefaultDimensions(p);
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> d) {
+        super.onSyncedDataUpdated(d);
+        if (TIPO.equals(d)) refreshDimensions();
+    }
+
     @Override
     public boolean removeWhenFarAway(double d) {
         return Populacao.vaga(this).isEmpty();
@@ -107,7 +132,7 @@ public final class Infectado extends Monster {
 
     @Override
     public float getVoicePitch() {
-        return tipo() == 1 ? 1.4F : tipo() == 2 ? 0.5F : 0.75F;
+        return new float[] {0.75F, 1.4F, 0.5F, 1.1F, 0.8F, 0.35F}[tipo()];
     }
 
     @Override
@@ -125,6 +150,6 @@ public final class Infectado extends Monster {
     @Override
     public void readAdditionalSaveData(CompoundTag t) {
         super.readAdditionalSaveData(t);
-        entityData.set(TIPO, t.getInt("Tipo"));
+        entityData.set(TIPO, Math.max(0, Math.min(5, t.getInt("Tipo"))));
     }
 }

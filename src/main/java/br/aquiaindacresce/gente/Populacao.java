@@ -65,7 +65,7 @@ public final class Populacao {
 
     private static long espera(String v, Entity e) {
         return switch (v.charAt(0)) {
-            case 'r' -> v.endsWith("rei") ? 0 : v.contains("loja") || v.endsWith("servo") ? 5 * MINUTO : e instanceof br.aquiaindacresce.guerra.Maquina ? 3 * DIA / 2 : 8 * MINUTO;
+            case 'r' -> v.endsWith("rei") ? 0 : v.contains("povo") ? DIA : v.contains("loja") || v.endsWith("servo") ? 5 * MINUTO : e instanceof br.aquiaindacresce.guerra.Maquina ? 3 * DIA / 2 : 8 * MINUTO;
             case 'p' -> 10 * MINUTO;
             case 'l' -> e instanceof Sobrevivente ? 3 * DIA : DIA;
             default -> DIA / 2;
@@ -197,6 +197,7 @@ public final class Populacao {
         // Reino fundado por jogador só tem os aliados que ele juntou.
         String c = "r:" + r.id + ":";
         servicos(n, m, r, c);
+        Moradores.segundo(n, m, r, c);
         if (r.novo() && r.deJogador()) return;
         if (r.deJogador() && vivos.get(c + "rei") instanceof Sobrevivente s) s.soltar(Papel.ANDARILHO);
         // Reino nascido de um bando também precisa de um trono para ser tomado.
@@ -331,10 +332,7 @@ public final class Populacao {
         switch (especie) {
             case "INFECTADO" -> {
                 if (paz) return true;
-                ocupar(n, m, chave, x, y, z, raio, longe, Gentes.INFECTADO.get(), i -> {
-                    int a = i.getRandom().nextInt(100), b = zona == Zona.NUCLEO ? 25 : 12;
-                    i.preparar(a < b ? 1 : a < b * 1.7 ? 2 : 0);
-                });
+                ocupar(n, m, chave, x, y, z, raio, longe, Gentes.INFECTADO.get(), i -> i.preparar(Infectado.sortear(i.getRandom().nextInt(100), zona)));
             }
             case "CAO", "JAVALI" -> {
                 if (!paz) ocupar(n, m, chave, x, y, z, raio, longe, especie.equals("CAO") ? Gentes.CAO.get() : Gentes.JAVALI.get(), b -> { });
@@ -372,7 +370,7 @@ public final class Populacao {
                 }
             }
         // Fogo aceso no escuro se vê de longe.
-        if (noite && n.getRandom().nextInt(6) == 0 && fogueiraPerto(n, j))
+        if (noite && n.getRandom().nextInt(6) == 0 && m.em(j.getX(), j.getZ()) == null && fogueiraPerto(n, j))
             for (Monster b : n.getEntitiesOfClass(Monster.class, j.getBoundingBox().inflate(54, 20, 54))) if (b.getTarget() == null && n.getRandom().nextInt(3) == 0) {
                 b.clearRestriction();
                 b.setTarget(j);

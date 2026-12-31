@@ -82,6 +82,7 @@ public final class Poder {
             passarDia(s, m);
         }
         Populacao.segundo(n, m);
+        Defesa.segundo(n, m);
     }
 
     public static void passarDia(MinecraftServer s, Mundo m) {
@@ -134,31 +135,7 @@ public final class Poder {
     private static void cerco(ServerLevel n, Reino de, Reino alvo) {
         ServerPlayer j = dono(n.getServer(), alvo);
         if (j == null || de == null) return;
-        double ang = n.getRandom().nextDouble() * Math.PI * 2;
-        int total = leva(de), vieram = 0;
-        for (int i = 0; i < total; i++) {
-            double d = alvo.raio + 22 + n.getRandom().nextInt(8), a = ang + (n.getRandom().nextDouble() - 0.5) * 0.5;
-            Sobrevivente s = Populacao.criar(n, (int) (alvo.x + Math.cos(a) * d), (int) (alvo.z + Math.sin(a) * d), Papel.SOLDADO, de.id);
-            if (s == null) continue;
-            s.restrictTo(new net.minecraft.core.BlockPos(alvo.x, alvo.y + 1, alvo.z), 10);
-            s.setTarget(j);
-            s.equipar(i < de.armaduras, i < de.armas);
-            vieram++;
-        }
-        // Só leva carro para bater em reino que já vale a pena.
-        if (vieram > 0 && de.carros >= 2 && alvo.nivel >= 3) {
-            int x = (int) (alvo.x + Math.cos(ang) * (alvo.raio + 30)), z = (int) (alvo.z + Math.sin(ang) * (alvo.raio + 30));
-            net.minecraft.core.BlockPos b = Populacao.praca(n, x, n.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z, 2);
-            br.aquiaindacresce.guerra.Carro q = b == null ? null : br.aquiaindacresce.guerra.Guerra.CARRO.get().create(n);
-            if (q != null) {
-                q.moveTo(b.getX() + 0.5, b.getY(), b.getZ() + 0.5, 0, 0);
-                q.reino = de.id;
-                q.tropa = true;
-                n.addFreshEntity(q);
-                Populacao.tripular(n, q, de, null);
-            }
-        }
-        if (vieram > 0) n.playSound(null, j.blockPosition(), SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 40, 0.8F);
+        Defesa.comecar(n, de, alvo, j);
     }
 
     private static void golpe(ServerLevel n, Reino r) {

@@ -63,6 +63,7 @@ public final class Dialogos {
             case SOLDADO -> soldado(j, s);
             case ARMEIRO -> loja(j, s);
             case SERVO_LEAL -> ServoLeal.abrir(j, s);
+            case MORADOR -> Moradores.conversa(j, s);
             case MEDICO -> {
                 if (s.doAcampamento()) Acampados.abrir(j, s);
                 else loja(j, s);
@@ -500,7 +501,12 @@ public final class Dialogos {
             }, senhor == o ? "Hoje vocês servem a ele. Traição não tem volta" : senhor == null ? "Seu vassalo: paga tributo todo dia. Traição não tem volta" : "Servem ao mesmo senhor. Traição não tem volta"));
         }
         var vem = m.ataqueContra(r.id);
-        if (vem != null) b.add(0, botao("Ataque de " + vem.getKey().nome, null, vem.getValue() == 1 ? "Chega ao nascer do próximo sol" : "Chega em " + vem.getValue() + " dias", "Soldados que vêm: até " + Poder.leva(vem.getKey()), "Prepare muralha, canhões e gente armada"));
+        if (vem != null) b.add(0, botao("Ataque de " + vem.getKey().nome, null, vem.getValue() == 1 ? "Chega ao nascer do próximo sol" : "Chega em " + vem.getValue() + " dias", "Soldados que vêm: até " + Poder.leva(vem.getKey()), "Vêm por dois lados e arrombam porta e barricada", "Se segurarem o trono, levam um terço do cofre", "Prepare muralha, canhões e gente armada"));
+        if (vem != null || Defesa.sobAtaque(r)) b.add(1, botao("Tocar o sino", p -> {
+            int q = Defesa.tocarSino(p.serverLevel(), r, p);
+            MenuDeBotoes.respondeu(p, q == 0 ? "Ninguém ouviu. Você precisa de aliados no reino." : q + (q == 1 ? " aliado correu" : " aliados correram") + " para o trono.");
+            trono(p, r);
+        }, "Chama todos os aliados para defender o trono", "Quem estava construindo larga a obra"));
         MenuDeBotoes.abrir(j, "Trono", vem != null ? "Tem poeira na estrada. Eles estão vindo." : r.tensao > 60 ? "Ninguém olha nos seus olhos. Alguém aqui já decidiu alguma coisa." : r.tensao > 35 ? "Cochichos param quando você entra." : "Todos esperam a sua ordem.", b);
     }
 }

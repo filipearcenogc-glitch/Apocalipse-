@@ -49,7 +49,7 @@ public final class Terraplanagem {
         int chao = r.y - 1, natural = Ilha.altura(r.x, r.z);
         if (Math.abs(chao - natural) > 12 || chao <= Ilha.NIVEL_MAR) return "O trono está longe do chão, então o terreno ficou como estava.";
         Terreno.Limite l = Terreno.limite(r.x, r.z);
-        if (l.raio() < 8) return "O terreno ficou como estava: perto demais de " + l.motivo() + ". Para ter uma área plana, funde mais longe.";
+        if (l.raio() < 12) return "O terreno ficou como estava: perto demais de " + l.motivo() + ". Para ter uma área plana, funde mais longe.";
         r.plano = l.raio();
         r.limpos = 0;
         SERVICOS.remove(r);

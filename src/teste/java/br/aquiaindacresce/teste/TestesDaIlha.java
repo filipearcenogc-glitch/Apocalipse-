@@ -813,6 +813,7 @@ public final class TestesDaIlha {
             igual(m.relacao("C", "B"), 1, "uma ordem grande por dia");
             m.carreira(id).diaOrdem = -1;
             j.clicar("Romper com Toca Verde");
+            m.desarmados.remove(id);
             ok(m.hostil("B", id), "inimigo do reino é inimigo do general");
             igual(m.relacao("C", "B"), -1, "traído");
             ok(m.recusaJoelho(r, m.reinos.get("B")).contains("segunda chance"), "não tem volta");
@@ -1173,6 +1174,9 @@ public final class TestesDaIlha {
             j.clicar("Guarde o que eu trouxe");
             igual(j.tem(Items.IRON_SWORD), 0, "coube tudo");
             Cenario.povoar = false;
+            int placas = 0;
+            for (BlockPos onde : BlockPos.betweenClosed(casa.offset(-4, 0, -4), casa.offset(4, 3, 4))) if (n.getBlockEntity(onde) instanceof net.minecraft.world.level.block.entity.SignBlockEntity x && !x.getFrontText().getMessage(1, false).getString().isEmpty()) placas++;
+            igual(placas, 7, "uma tabuleta por baú, com o irmão");
         }).thenSucceed();
     }
 
@@ -1479,6 +1483,8 @@ public final class TestesDaIlha {
         n.setBlock(p.below(), Blocks.STONE.defaultBlockState(), 3);
         j.ir(p.getX() + 0.5, p.getY(), p.getZ() + 0.5);
         j.setInvulnerable(true);
+        // Desarmado seria só um viajante: quem espia de arma na mão é inimigo.
+        j.segurar(Armas.PISTOLA.get(), 1);
         h.startSequence().thenExecuteAfter(200, () -> {
             ok(j.leu("Observando Covil") && !m.sabe(id, "D"), "leva tempo: " + j.lido);
             Sobrevivente s = gente(n, Papel.SOLDADO, "D", p.getX() + 0.5, p.getY(), p.getZ() + 0.5);
@@ -2200,5 +2206,132 @@ public final class TestesDaIlha {
             j.clicar("Na calada da noite");
             j.clicar("Voltar");
         }).thenSucceed();
+    }
+
+    // ---------------------------------------------------------------- a vida e a defesa do meu reino
+
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "defesa", timeoutTicks = 3600)
+    public static void ataqueAoMeuReino(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        BlockPos p = palco(n, 42);
+        Cenario.carregar(n, X, Z, 4);
+        Boneco j = jogador(n, "Defensor", p.east(2));
+        String id = j.getStringUUID();
+        // Reino pequeno, para a leva nascer perto.
+        Reino r = new Reino("R1", "Reino do Defensor", "Defensor", br.aquiaindacresce.poder.Ideologia.TIRANIA, p.getX(), p.getY(), p.getZ(), 6, 0, 0), d = m.reinos.get("D");
+        r.dono = id;
+        m.reinos.put(r.id, r);
+        r.nivel = 3;
+        r.comida = r.sucata = r.fichas = 90;
+        d.forca = 40;
+        d.carros = 2;
+        j.setInvulnerable(true);
+        Sobrevivente a = gente(n, Papel.ANDARILHO, "", p.getX() + 20, p.getY(), p.getZ() + 0.5);
+        a.virarAliado(j);
+        a.seguindo = false;
+        a.construtor = true;
+        a.setInvulnerable(true);
+        java.util.function.Supplier<List<Sobrevivente>> tropa = () -> n.getEntitiesOfClass(Sobrevivente.class, new AABB(p).inflate(90), s -> s.reino.equals("D"));
+        h.startSequence().thenExecuteAfter(40, () -> {
+            for (BlockPos q : BlockPos.betweenClosed(p.offset(-4, 0, -4), p.offset(4, 2, 4))) if (Math.max(Math.abs(q.getX() - p.getX()), Math.abs(q.getZ() - p.getZ())) == 4) n.setBlock(q, Blocks.STONE.defaultBlockState(), 2);
+            for (int k = -4; k <= 4; k += 8) for (int y = 0; y < 2; y++) {
+                n.setBlock(p.offset(0, y, k), Blocks.OAK_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.HALF, y == 0 ? net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER : net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER), 2);
+                n.setBlock(p.offset(k, y, 0), n.getBlockState(p.offset(0, y, k)), 2);
+            }
+            Cenario.povoar = true;
+            br.aquiaindacresce.gente.Defesa.comecar(n, d, r, j);
+            Cenario.povoar = false;
+        }).thenExecuteAfter(2, () -> {
+            int q = tropa.get().size();
+            ok(q >= 6 && br.aquiaindacresce.gente.Defesa.sobAtaque(r) && j.leu("chegou com"), "leva: " + q + " " + j.lido);
+            ok(!a.construtor, "o sino tira o construtor da obra");
+            // Dois lados: a leva não vem toda do mesmo canto.
+            double maior = 0;
+            for (Sobrevivente s : tropa.get()) for (Sobrevivente o : tropa.get()) maior = Math.max(maior, s.distanceTo(o));
+            ok(maior > 25, "vieram todos juntos: " + maior);
+            System.out.println("[defesa] leva de " + q + ", carros " + n.getEntitiesOfClass(br.aquiaindacresce.guerra.Carro.class, new AABB(p).inflate(90)).size());
+            // O rei se afasta: a leva tem que arrombar a porta e chegar sozinha ao trono.
+            a.discard();
+            j.ir(p.getX() + 0.5, p.getY() + 45, p.getZ() + 0.5);
+            j.setNoGravity(true);
+        }).thenWaitUntil(() -> ok(j.leu("Levaram"), "ainda não saquearam: " + tropa.get().stream().map(s -> (int) Math.sqrt(s.distanceToSqr(p.getCenter()))).toList())).thenExecute(() -> {
+            igual(r.fichas, 60, "um terço do cofre");
+            ok(!br.aquiaindacresce.gente.Defesa.sobAtaque(r) && tropa.get().isEmpty(), "foram embora com o que levaram");
+            Cenario.povoar = true;
+            br.aquiaindacresce.gente.Defesa.comecar(n, d, r, j);
+            Cenario.povoar = false;
+            int fichas = r.fichas;
+            for (Sobrevivente s : tropa.get()) s.hurt(n.damageSources().playerAttack(j), 1000);
+            ok(fichas == 60, "conta");
+        }).thenWaitUntil(() -> ok(j.leu("Os que sobraram fugiram"), "vitória")).thenExecute(() -> {
+            ok(r.fichas > 60 && r.sucata > 60 && !br.aquiaindacresce.gente.Defesa.sobAtaque(r), "prêmio no cofre: " + r.fichas);
+        }).thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "moradores", timeoutTicks = 2400)
+    public static void moradoresTemRotina(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        BlockPos p = palco(n, 30);
+        n.setDayTime(3000);
+        Boneco j = jogador(n, "Prefeito", p.east(3));
+        String id = j.getStringUUID();
+        j.setInvulnerable(true);
+        Reino r = m.fundar(id, p.getX(), p.getY(), p.getZ());
+        r.casas = 2;
+        r.hortas = 1;
+        r.comida = 100;
+        BlockPos horta = p.offset(-14, 0, 0), casa = p.offset(14, 0, 0);
+        for (BlockPos q : BlockPos.betweenClosed(horta.offset(-2, -1, -2), horta.offset(2, -1, 2))) {
+            n.setBlock(q, Blocks.FARMLAND.defaultBlockState().setValue(net.minecraft.world.level.block.FarmBlock.MOISTURE, 7), 2);
+            n.setBlock(q.above(), Blocks.WHEAT.defaultBlockState(), 2);
+        }
+        n.setBlock(casa, Blocks.HAY_BLOCK.defaultBlockState(), 2);
+        java.util.function.Supplier<List<Sobrevivente>> povo = () -> n.getEntitiesOfClass(Sobrevivente.class, new AABB(p).inflate(60), s -> s.papel == Papel.MORADOR && s.reino.equals(r.id));
+        java.util.function.ToDoubleFunction<BlockPos> media = o -> povo.get().stream().mapToDouble(s -> Math.hypot(s.getX() - o.getX(), s.getZ() - o.getZ())).average().orElse(99);
+        BlockPos[] fogo = new BlockPos[1];
+        Cenario.povoar = true;
+        h.startSequence().thenWaitUntil(() -> igual(povo.get().size(), 4, "dois por casa")).thenWaitUntil(() -> ok(media.applyAsDouble(horta) < 5, "de dia na horta: " + media.applyAsDouble(horta)))
+                .thenExecuteAfter(200, () -> {
+            int cresceu = 0;
+            for (BlockPos q : BlockPos.betweenClosed(horta.offset(-2, 0, -2), horta.offset(2, 0, 2))) cresceu += n.getBlockState(q).is(Blocks.WHEAT) ? n.getBlockState(q).getValue(net.minecraft.world.level.block.CropBlock.AGE) : 0;
+            System.out.println("[povo] trigo cresceu " + cresceu + " com a ajuda deles");
+            for (BlockPos q : BlockPos.betweenClosed(p.offset(-20, -2, -20), p.offset(20, 3, 20))) if (n.getBlockState(q).is(Blocks.CAMPFIRE)) fogo[0] = q.immutable();
+            ok(fogo[0] != null && !n.getBlockState(fogo[0]).getValue(net.minecraft.world.level.block.CampfireBlock.LIT), "fogueira apagada de dia");
+            j.falarCom(povo.get().get(0));
+            n.setDayTime(12000);
+        }).thenWaitUntil(() -> ok(media.applyAsDouble(fogo[0]) < 4.5 && n.getBlockState(fogo[0]).getValue(net.minecraft.world.level.block.CampfireBlock.LIT), "no fogo: " + media.applyAsDouble(fogo[0]))).thenExecute(() -> {
+            ok(povo.get().stream().noneMatch(s -> s.isOnFire() || s.getHealth() < s.getMaxHealth()), "ninguém se queima");
+            n.setDayTime(16000);
+        }).thenWaitUntil(() -> ok(media.applyAsDouble(casa) < 4, "de noite em casa: " + media.applyAsDouble(casa))).thenExecute(() -> igual(povo.get().size(), 4, "os mesmos quatro")).thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "infectados", timeoutTicks = 600)
+    public static void infectadosVariados(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        comecar(h);
+        BlockPos p = palco(n, 14);
+        n.setDayTime(18000);
+        Boneco j = jogador(n, "Isca", p);
+        List<Infectado> l = new ArrayList<>();
+        for (int t = 0; t < 6; t++) {
+            Infectado i = por(n, Gentes.INFECTADO.get(), p.getX() + 0.5, p.getY(), p.getZ() + 9.5);
+            i.preparar(t);
+            i.setNoAi(true);
+            l.add(i);
+        }
+        h.startSequence().thenExecuteAfter(5, () -> {
+            ok(l.get(3).getBbHeight() < 0.7 && l.get(5).getBbHeight() > 2.2 && l.get(5).getMaxHealth() == 75 && l.get(4).tipo() == 4, "corpos: " + l.get(3).getBbHeight() + " " + l.get(5).getBbHeight());
+            var t = new net.minecraft.nbt.CompoundTag();
+            l.get(3).saveWithoutId(t);
+            Infectado o = Gentes.INFECTADO.get().create(n);
+            o.load(t);
+            ok(o.tipo() == 3 && o.getBbHeight() < 0.7, "salvo e lido");
+            // O rastejador passa por um vão de um bloco e chega na perna de quem se escondeu.
+            for (int x = -14; x <= 14; x++) for (int y = 0; y < 4; y++) if (x != 0 || y != 0) n.setBlock(p.offset(x, y, 5), Blocks.STONE.defaultBlockState(), 2);
+            l.get(3).setNoAi(false);
+            l.get(3).setTarget(j);
+        }).thenWaitUntil(() -> ok(j.getHealth() < j.getMaxHealth(), "rastejador em " + l.get(3).position())).thenSucceed();
     }
 }

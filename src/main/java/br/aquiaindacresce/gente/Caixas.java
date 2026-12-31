@@ -99,6 +99,8 @@ public final class Caixas {
     /** Garante um baú de cada tipo em volta do ponto. Devolve quantos a pessoa tem ali. */
     static int montar(ServerPlayer j, BlockPos casa) {
         List<ChestBlockEntity> l = meus(j, casa);
+        // Baú antigo, de antes das tabuletas, ganha a dele.
+        for (ChestBlockEntity c : l) for (Tipo t : Tipo.values()) if (de(c, t)) placa(j.serverLevel(), c.getBlockPos(), c.getBlockState().getValue(ChestBlock.FACING), t);
         for (Tipo t : Tipo.values()) if (l.stream().noneMatch(c -> de(c, t))) {
             ChestBlockEntity c = novo(j, casa, t);
             if (c != null) l.add(c);
@@ -118,7 +120,27 @@ public final class Caixas {
         c.getPersistentData().putUUID(DONO, j.getUUID());
         c.getPersistentData().putString(TIPO, t.name());
         c.setChanged();
+        placa(n, p, olha, t);
         return c;
+    }
+
+    /** Uma tabuleta na frente do baú diz o que há dentro, sem precisar abrir. */
+    private static void placa(ServerLevel n, BlockPos bau, Direction olha, Tipo t) {
+        BlockPos p = bau.above();
+        if (!n.getBlockState(p).isAir()) return;
+        // Na parede de trás, se houver; senão, de pé em cima do baú. Placa não impede de abrir.
+        boolean parede = n.getBlockState(p.relative(olha.getOpposite())).isFaceSturdy(n, p.relative(olha.getOpposite()), olha);
+        n.setBlock(p, parede ? Blocks.SPRUCE_WALL_SIGN.defaultBlockState().setValue(net.minecraft.world.level.block.WallSignBlock.FACING, olha)
+                : Blocks.SPRUCE_SIGN.defaultBlockState().setValue(net.minecraft.world.level.block.StandingSignBlock.ROTATION, net.minecraft.world.level.block.state.properties.RotationSegment.convertToSegment(olha)), 3);
+        if (!(n.getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.SignBlockEntity s)) return;
+        String[] l = t.nome.split(" e ");
+        net.minecraft.world.level.block.entity.SignText x = new net.minecraft.world.level.block.entity.SignText().setColor(net.minecraft.world.item.DyeColor.WHITE).setHasGlowingText(true);
+        x = x.setMessage(1, Component.literal(l[0]));
+        if (l.length > 1) x = x.setMessage(2, Component.literal("e " + l[1]));
+        s.setText(x, true);
+        s.setWaxed(true);
+        s.setChanged();
+        n.sendBlockUpdated(p, n.getBlockState(p), n.getBlockState(p), 3);
     }
 
     private static boolean livre(ServerLevel n, BlockPos p) {

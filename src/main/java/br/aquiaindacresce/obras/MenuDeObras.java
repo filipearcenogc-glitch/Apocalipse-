@@ -71,7 +71,7 @@ public final class MenuDeObras {
         List<Botao> b = new ArrayList<>();
         for (int i = 0; i < 3; i++) {
             // Muro em cima da rampa ficaria torto: ele acompanha a área plana.
-            int t = r.plano > 0 ? Math.min(TAMANHOS[i], r.plano - 2) : TAMANHOS[i];
+            int t = r.plano > 0 ? Math.max(10, Math.min(TAMANHOS[i], r.plano - 2)) : TAMANHOS[i];
             if (i > 0 && r.plano > 0 && r.plano - 2 <= TAMANHOS[i - 1]) break;
             b.add(botao("Muralha " + NOMES[i], p -> nivel(p, r, Projeto.MURALHA, t), (2 * t + 1) + " x " + (2 * t + 1) + " blocos em volta do trono"));
         }
