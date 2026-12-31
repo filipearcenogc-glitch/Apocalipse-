@@ -190,6 +190,8 @@ public final class Sobrevivente extends PathfinderMob {
     private boolean pelasCostas(DamageSource d) {
         if (!(d.getDirectEntity() instanceof ServerPlayer j) || !(j.getMainHandItem().getItem() instanceof net.minecraft.world.item.SwordItem) || getTarget() != null || !papel.deReino() && !papel.bandido()) return false;
         if (dormindo()) return true;
+        // Agachado atrás de um colega com a faca na mão não é assassinato.
+        if (papel != Papel.REI && daCasaDe(j)) return false;
         return j.isShiftKeyDown() && getLastHurtByMob() == null && net.minecraft.world.phys.Vec3.directionFromRotation(0, getYHeadRot()).dot(j.position().subtract(position()).multiply(1, 0, 1).normalize()) < 0.1;
     }
 
@@ -390,12 +392,41 @@ public final class Sobrevivente extends PathfinderMob {
                 || papel == Papel.ALIADO && !traidor && senhor != null && senhor.equals(o.senhor) && !o.traidor);
     }
 
+    /** O reino a que esta pessoa pertence, mesmo como aliada de quem manda nele. */
+    private Reino casa() {
+        if (papel == Papel.ALIADO) return senhor == null || traidor ? null : mundo().reinoDe(senhor.toString());
+        return papel.deReino() ? mundo().reinos.get(reino) : null;
+    }
+
+    /** Serve à mesma bandeira que este jogador, ou é dele. */
+    private boolean daCasaDe(ServerPlayer j) {
+        if (papel == Papel.ALIADO && !traidor && j.getUUID().equals(senhor)) return true;
+        Reino r = casa();
+        return r != null && mundo().daCasa(j.getStringUUID(), r.id);
+    }
+
+    /** Matar gente da casa, ou erguer a mão contra o rei dela. No próprio reino, o dono faz o que quer. */
+    private void traicao(ServerPlayer j) {
+        Reino r = casa();
+        String id = j.getStringUUID();
+        if (r == null || r.dono.equals(id) || !daCasaDe(j)) return;
+        Mundo m = mundo();
+        m.trair(r.id, Mundo.chave(id));
+        if (r.id.equals(m.servos.get(id))) {
+            Exercito.recuar(j, m, "Você traiu quem mandava na tropa.");
+            m.deixar(id);
+        }
+        Poder.anunciar(getServer(), j.getGameProfile().getName() + " traiu " + r.nome);
+    }
+
     @Override
     public void setTarget(LivingEntity e) {
         if (e != null && !level().isClientSide) {
             // Só briga com inimigo, com quem o feriu, ou com quem o chefe está enfrentando.
             ServerPlayer j = papel == Papel.ALIADO || comandado() ? guia() : null;
             boolean motivo = inimigo(e) || e == getLastHurtByMob() || j != null && (e == j.getLastHurtByMob() || e == j.getLastHurtMob());
+            // Empurrão entre gente da mesma casa não vira briga, nem os aliados terminam o que o chefe começou.
+            if (motivo && !inimigo(e) && (e instanceof ServerPlayer x && daCasaDe(x) || j != null && e instanceof Sobrevivente o && o.papel != Papel.REI && o.daCasaDe(j))) motivo = false;
             if (!podeLutar() || companheiro(e) || !motivo) e = null;
         }
         super.setTarget(e);
@@ -681,7 +712,8 @@ public final class Sobrevivente extends PathfinderMob {
                     Reino r = mundo().reinos.get(reino);
                     k.displayClientMessage(Component.literal(r.rei + " está protegido. Derrube os canhões de defesa: " + mundo().canhoes(r, level().getGameTime()) + " de " + r.defesas + " de pé").withStyle(net.minecraft.ChatFormatting.RED), true);
                     // Atirar no rei é guerra, mesmo que a bala não chegue.
-                    if (!mundo().hostil(reino, k.getStringUUID())) mundo().mudarRespeito(k.getStringUUID(), reino, -25);
+                    if (daCasaDe(k)) traicao(k);
+                    else if (!mundo().hostil(reino, k.getStringUUID())) mundo().mudarRespeito(k.getStringUUID(), reino, -25);
                 }
                 return false;
             }
@@ -692,16 +724,15 @@ public final class Sobrevivente extends PathfinderMob {
         if (j == null) return true;
         Mundo m = mundo();
         String id = j.getStringUUID();
-        if (papel.deReino() && !ofendido && !m.hostil(reino, id) && !m.reinos.getOrDefault(reino, new Reino("", "", "", Ideologia.TIRANIA, 0, 0, 0, 0, 0, 0)).dono.equals(id)) {
+        if (daCasaDe(j)) {
+            // Pancada em gente da casa é só pancada. No rei, uma já basta.
+            if (papel == Papel.REI) traicao(j);
+            else j.displayClientMessage(Component.literal(nomeCurto() + ": Ei! Estamos do mesmo lado.").withStyle(net.minecraft.ChatFormatting.YELLOW), true);
+            return true;
+        }
+        if (papel.deReino() && !ofendido && !m.hostil(reino, id)) {
             ofendido = true;
-            if (m.daCasa(id, reino)) {
-                m.trair(reino, Mundo.chave(id));
-                if (reino.equals(m.servos.get(id))) {
-                    Exercito.recuar(j, m, "Você traiu quem mandava na tropa.");
-                    m.deixar(id);
-                }
-                Poder.anunciar(getServer(), j.getGameProfile().getName() + " traiu " + m.reinos.get(reino).nome);
-            } else m.mudarRespeito(id, reino, -25);
+            m.mudarRespeito(id, reino, -25);
         }
         if (doAcampamento() && !ofendido) {
             ofendido = true;
@@ -722,6 +753,7 @@ public final class Sobrevivente extends PathfinderMob {
         boolean antes = isDeadOrDying() && dead;
         super.die(d);
         if (antes || level().isClientSide) return;
+        if (papel != Papel.REI && culpado(d) instanceof ServerPlayer j) traicao(j);
         Poder.morreu(this, culpado(d), d.getEntity());
     }
 

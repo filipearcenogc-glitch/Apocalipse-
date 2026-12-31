@@ -1,4 +1,4 @@
-# Aqui Ainda Cresce 0.11.0 (Minecraft 1.21.1, NeoForge 21.1.268)
+# Aqui Ainda Cresce 0.11.1 (Minecraft 1.21.1, NeoForge 21.1.268)
 
 ## Como testar
 1. **Extraia o ZIP** (botão direito, "Extrair tudo"). Abrir de dentro do ZIP não funciona.
@@ -7,7 +7,7 @@
    Se a pasta tiver espaço no nome, tudo roda numa cópia em `C:\aquiaindacresce`, e o .jar sai lá.
 3. Crie um mundo novo com o tipo "Padrão". Enquanto o mod estiver instalado, todo mundo novo do tipo Padrão é a ilha. A seed não muda nada.
 
-**Mundos da 0.7.0 até a 0.10.0 continuam valendo na 0.11.0.** Quem já tinha reino fica com ele, e quem servia um rei fica com o cargo. Para aplainar um reino antigo: trono, **Obras**, **Aplainar o terreno**. Mundo da 0.6.0 fica com pedaços velhos e novos misturados.
+**Mundos da 0.7.0 até a 0.10.0 continuam valendo na 0.11.1.** Quem já tinha reino fica com ele, e quem servia um rei fica com o cargo. Para aplainar um reino antigo: trono, **Obras**, **Aplainar o terreno**. Mundo da 0.6.0 fica com pedaços velhos e novos misturados.
 
 ## Coordenadas úteis (modo criativo)
 | Lugar | Comando |
@@ -52,6 +52,8 @@
 - Gerador (carvão) fornece 8. Painel solar fornece 2, só de dia e sem chuva.
 - Fábrica e torreta gastam 2. Holofote e cerca gastam 1. Se a rede gastar mais do que tem, tudo para.
 - Ligue com cabos ou encoste as máquinas. A torreta usa munição leve.
+- Um carvão dura 2 minutos no gerador; um bloco de carvão, 18. Agachado, põe a pilha inteira.
+- Clique em qualquer máquina para ver quanto a rede usa e quanto tem.
 
 ## Poder
 - **Fama:** força e crueldade abrem portas, porque todos respondem ao medo. Ela cai 1 por dia.
@@ -60,7 +62,7 @@
 - **Fundar um reino:** só para quem já provou o que vale: 2 covis derrubados, 3 missões, 5 ruínas exploradas e 3 aliados por perto. Aí coloque um Trono longe dos outros. Veja *Terreno do reino*, abaixo.
 - **Ninguém é aliado de ninguém:** ou um serve ao outro, ou estão em guerra. Um reino pode se ajoelhar (paga tributo todo dia e para de atacar) se o outro tiver o mesmo nível e o dobro de soldados.
 - **Cada um no seu canto:** em mundo com vários jogadores, cada um acorda longe dos outros.
-- **Traição:** quem trai nunca mais tem outra chance com aquele reino.
+- **Traição:** bater em gente do seu lado não é traição; **matar** é. No **rei**, um golpe já basta. Quem trai nunca mais tem outra chance com aquele reino.
 - **Aliados:** precisam de comida e de medo. Os sinais de traição aparecem em cinza no chat.
 - **Prisioneiros:** bata até se renderem, use a Algema e deixe perto de grades de ferro.
 - **Treino:** deixe aliados perto de um Boneco de Treino.

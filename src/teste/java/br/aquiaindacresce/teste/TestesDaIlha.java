@@ -2369,4 +2369,53 @@ public final class TestesDaIlha {
             igual(m.relacao("C", "D"), 1, "o rei caiu, a guerra acabou");
         }).thenSucceed();
     }
+
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "pancada", timeoutTicks = 400)
+    public static void baterNaoEhTrair(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        BlockPos p = palco(n, 12);
+        Boneco j = jogador(n, "Desastrado", p), o = jogador(n, "Atrevido", p.east(3)), rj = jogador(n, "Chefao", p.west(8));
+        String id = j.getStringUUID(), outro = o.getStringUUID();
+        for (Boneco b : List.of(j, o, rj)) b.setInvulnerable(true);
+        m.jurar(id, "A");
+        m.jurar(outro, "A");
+        Sobrevivente g = gente(n, Papel.SOLDADO, "A", p.getX() + 0.5, p.getY(), p.getZ() + 3.5), colega = gente(n, Papel.SOLDADO, "A", p.getX() + 2.5, p.getY(), p.getZ() + 5.5);
+        Sobrevivente rei = gente(n, Papel.REI, "A", p.getX() - 4.5, p.getY(), p.getZ() + 6.5), meu = gente(n, Papel.ANDARILHO, "", p.getX() + 1.5, p.getY(), p.getZ() - 2.5);
+        meu.virarAliado(j);
+        h.startSequence().thenExecuteAfter(5, () -> {
+            for (int i = 0; i < 3; i++) {
+                g.invulnerableTime = 0;
+                g.hurt(n.damageSources().playerAttack(j), 4);
+            }
+            j.setLastHurtMob(g);
+            j.segurar(Armas.FACA.get(), 1);
+            j.setShiftKeyDown(true);
+            colega.setYHeadRot(0);
+            colega.hurt(n.damageSources().playerAttack(j), 1);
+            ok(colega.isAlive(), "faca em colega não mata na hora");
+            j.setShiftKeyDown(false);
+            j.segurar(Items.AIR, 0);
+            meu.hurt(n.damageSources().playerAttack(j), 1);
+            ok(g.isAlive() && g.getHealth() < g.getMaxHealth() && j.leu("Estamos do mesmo lado"), "doeu e reclamou");
+        }).thenExecuteAfter(60, () -> {
+            ok(m.daCasa(id, "A") && "A".equals(m.servos.get(id)) && !m.seTrairam("A", Mundo.chave(id)), "bater não é trair");
+            ok(g.getTarget() == null && colega.getTarget() == null && meu.getTarget() == null && g.isAlive() && !g.rendido, "ninguém compra a briga: " + g.getTarget() + colega.getTarget() + meu.getTarget());
+            g.hurt(n.damageSources().playerAttack(j), 1000);
+            ok(m.seTrairam("A", Mundo.chave(id)) && !m.servos.containsKey(id) && m.hostil("A", id) && colega.inimigo(j), "matar é trair");
+            ok(m.daCasa(outro, "A"), "o outro não tem nada com isso");
+            rei.hurt(n.damageSources().playerAttack(o), 1);
+            ok(rei.isAlive() && m.seTrairam("A", Mundo.chave(outro)) && !m.servos.containsKey(outro), "no rei, um golpe basta, mesmo com canhão de pé");
+            // Aliado de outro jogador, no reino dele.
+            Reino r = m.fundar(rj.getStringUUID(), p.getX(), p.getY(), p.getZ());
+            m.jurar(outro, r.id);
+            Sobrevivente a = gente(n, Papel.ANDARILHO, "", p.getX() - 6.5, p.getY(), p.getZ() + 0.5);
+            a.virarAliado(rj);
+            ok(m.daCasa(outro, r.id), "serve ao jogador");
+            a.hurt(n.damageSources().playerAttack(o), 1);
+            ok(m.daCasa(outro, r.id), "bater no aliado do rei jogador não é trair");
+            a.hurt(n.damageSources().playerAttack(o), 1000);
+            ok(!m.servos.containsKey(outro) && m.hostil(r.id, outro), "matar é");
+        }).thenSucceed();
+    }
 }
