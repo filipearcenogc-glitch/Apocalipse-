@@ -1,8 +1,17 @@
 # Progresso
 
-## Estado: 0.10.0 "confiança"
-Passou em 41 testes dentro do jogo, nos testes de regras, no cliente com fotos e num servidor NeoForge 21.1.268 limpo só com o `.jar`.
-Mundos da 0.7.0 até a 0.9.0 continuam valendo: a geração não mudou e os reinos antigos ficam com o dono.
+## Estado: 0.11.0 "guerra"
+Passou em 49 testes dentro do jogo, nos testes de regras, no cliente com fotos e num servidor NeoForge 21.1.268 limpo só com o `.jar`.
+Mundos da 0.7.0 até a 0.10.0 continuam valendo.
+
+## O que entrou na 0.11.0 (pedidos do Filipe depois de jogar a 0.10.0)
+- **Sem alianças**: ou serve, ou está em guerra. Vassalos em `Mundo.ajoelhar`. Cada jogador nasce longe dos outros (`mundo/Bercos`).
+- **Mira**: botão direito mira, R recarrega, luneta nos rifles (`cliente/Mira`, `rede/Gatilho`).
+- **Reinos armados**: `gente/Vigilancia` (vigias, carros na frente, portões, entrada desarmada, alarme, furtividade).
+- **Itens de invasão**: `guerra/{Brechas,Gancho,Sabotagem}`; três cargas, uma para cada muralha.
+- **Infiltrado**: `poder/Infiltrado` e as ordens em `gente/Exercito.dentro`.
+- **Ataque ao reino do jogador**: `gente/Defesa` (duas colunas, sino, vitória com prêmio, saque se tomarem o trono).
+- **Moradores com rotina** (`gente/Moradores`), **infectados** rastejador, sem um braço e brutamontes, **tabuletas** nos baús do servo e **muralha mínima**.
 
 ## O que entrou na 0.10.0 (pedidos do Filipe depois de jogar a 0.9.0)
 - **Confiança mais lenta**: `Mundo.confiar` (teto por dia, rende menos no alto), `agradar` (tributo e ameaça uma vez por dia), promoção com mérito e confiança, duas missões de rei por dia.
@@ -36,17 +45,16 @@ Mundos da 0.7.0 até a 0.9.0 continuam valendo: a geração não mudou e os rein
 
 ## Falta
 - Jogar uma partida longa de verdade, com som e com mais de uma pessoa (os testes usam jogadores simulados).
-- Equilíbrio fino: ritmo da carreira, tamanho da tropa, força dos canhões e dos carros, raridade dos projetos, munição, vida dos brutamontes e preço da loja.
+- Equilíbrio fino: risco do infiltrado, visão dos vigias, tamanho dos ataques, ritmo da carreira, tamanho da tropa, força dos canhões e dos carros, raridade dos projetos, munição, vida dos brutamontes e preço da loja.
 - Ouvir a trilha em caixa de som de verdade: aqui só deu para conferir que toca e troca na hora certa.
-- Infectados ainda não têm variação de corpo (sem braço etc.) além dos três tipos.
 
 ## O que existe
 Ilha fixa com 5 zonas, 5 reinos, travessias, águas mortas e 9 fogueiras; vida, sede, frio e radiação; 17 armas de fogo, 8 brancas e 3 bombas; carros e canhões;
-munição só por saque, comércio ou fábrica com energia; infectados, cães e javalis; gangues com guerra, aliança, traição e golpe;
+munição só por saque, comércio ou fábrica com energia; infectados, cães e javalis; gangues com guerra, vassalagem, traição e golpe;
 aliados com lealdade escondida; prisioneiros (NPC e jogador); obras feitas por aliados; pedágio; mapa e jardim final.
 
 ## Testes dentro do jogo
-- `runGameTestServer`, `runGameTestServer2` e `runGameTestServer3` juntos: 41 testes, cerca de 3 minutos. `-Pso=nome` roda um só. Ficam em `src/teste` e não entram no `.jar`. Antes, criar `eula.txt` em `run/gametest`, `run/gametest2` e `run/gametest3` com `eula=true`.
+- `runGameTestServer`, `runGameTestServer2` e `runGameTestServer3` juntos: 49 testes, cerca de 3 minutos. `-Pso=nome` roda um só. Ficam em `src/teste` e não entram no `.jar`. Antes, criar `eula.txt` em `run/gametest`, `run/gametest2` e `run/gametest3` com `eula=true`.
 - `xvfb-run -a -s "-screen 0 1280x720x24" bash ./gradlew runFotos`: cliente guiado por `run/fotos/roteiro.txt` (comandos em `Fotografo.java`).
 
 ## Testes fora do jogo

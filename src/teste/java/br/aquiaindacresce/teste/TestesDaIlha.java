@@ -1418,7 +1418,7 @@ public final class TestesDaIlha {
             ok(k.inimigo(j), "em guerra atira");
             j.setInvulnerable(false);
             j.setHealth(20);
-        }).thenWaitUntil(() -> ok(j.getHealth() < 20, "o canhão devia acertar")).thenExecute(() -> {
+        }).thenWaitUntil(() -> ok(j.getHealth() < 20, "o canhão devia acertar: ele em " + k.position() + " vivo " + k.isAlive() + " olha " + k.yHeadRot + ", eu em " + j.position() + " vida " + j.getHealth() + " de " + j.getMaxHealth() + ", inimigo " + k.inimigo(j) + ", hora " + n.getDayTime() + ", visão " + br.aquiaindacresce.gente.Vigilancia.visao(j, k) + ", perto " + n.getEntities(k, k.getBoundingBox().inflate(30)).stream().map(x -> x.getType().toShortString() + x.blockPosition().toShortString()).toList())).thenExecute(() -> {
             j.setInvulnerable(true);
             v[0] = k.getHealth();
             j.segurar(Armas.LANCA_FOGUETES.get(), 1);
@@ -1993,6 +1993,11 @@ public final class TestesDaIlha {
                 List<br.aquiaindacresce.guerra.Carro> c = n.getEntitiesOfClass(br.aquiaindacresce.guerra.Carro.class, new AABB(new BlockPos(r.x, r.y, r.z)).inflate(r.raio + 40, 30, r.raio + 40), q -> br.aquiaindacresce.mundo.Reinos.alemDoMuro(br.aquiaindacresce.mundo.Reinos.sitio(r.x, r.z), q.getX(), q.getZ()) > 3);
                 System.out.println("[cerco] " + r.nome + ": vigias " + v.size() + " em alturas " + v.stream().map(q -> (int) q.getY() - r.y).toList() + ", carros na frente " + c.size() + " de " + portoes + " portões");
                 ok(v.size() >= 7, "vigias de " + r.nome + ": " + v.size());
+                var salvo = new net.minecraft.nbt.CompoundTag();
+                v.get(0).saveWithoutId(salvo);
+                Sobrevivente lido = Gentes.SOBREVIVENTE.get().create(n);
+                lido.load(salvo);
+                ok(lido.vigia, "continua vigia depois de carregar o mundo");
                 for (Sobrevivente q : v) ok(q.getY() >= r.y + 3.5 && !q.isInWall() && q.getMainHandItem().getItem() instanceof Arma, "vigia de " + r.nome + " devia estar em cima do muro: " + q.position());
                 ok(c.size() >= Math.min(portoes, 3) - 1 && c.size() >= 1 && c.stream().allMatch(q -> q.getFirstPassenger() != null), "carros diante de " + r.nome + ": " + c.size());
                 igual(portoesFechados(n, r), 0, "de dia o portão de " + r.nome + " fica aberto");
@@ -2333,5 +2338,31 @@ public final class TestesDaIlha {
             l.get(3).setNoAi(false);
             l.get(3).setTarget(j);
         }).thenWaitUntil(() -> ok(j.getHealth() < j.getMaxHealth(), "rastejador em " + l.get(3).position())).thenSucceed();
+    }
+
+    /** Já aconteceu: o foguete do blindado matou o rei e a guerra não acabava. */
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "blindado", timeoutTicks = 200)
+    public static void blindadoDaTropaMataORei(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        Reino d = m.reinos.get("D");
+        BlockPos p = palco(n, 12);
+        Boneco j = jogador(n, "Marechal", p);
+        String id = j.getStringUUID();
+        m.jurar(id, "C");
+        m.marchar(id, m.reinos.get("C"), d);
+        d.defesas = 0;
+        var q = Cenario.por(n, br.aquiaindacresce.guerra.Guerra.BLINDADO.get(), p.getX() + 6.5, p.getY(), p.getZ() + 0.5);
+        q.reino = "C";
+        Sobrevivente t = gente(n, Papel.SOLDADO, "C", p.getX() + 6.5, p.getY(), p.getZ() + 0.5), rei = gente(n, Papel.REI, "D", p.getX() + 0.5, p.getY(), p.getZ() + 8.5), povo = gente(n, Papel.MORADOR, "D", p.getX() + 3.5, p.getY(), p.getZ() + 8.5);
+        t.tropa = true;
+        t.senhor = j.getUUID();
+        t.startRiding(q, true);
+        h.startSequence().thenExecuteAfter(3, () -> {
+            ok(t.inimigo(rei) && !t.inimigo(povo) && !q.inimigo(povo), "mira no rei, não no povo");
+            ok(t.chefe() == j, "a tropa obedece ao marechal");
+            if (rei.isAlive()) rei.hurt(n.damageSources().source(br.aquiaindacresce.armas.Arma.BALA, q), 1000);
+            igual(m.relacao("C", "D"), 1, "o rei caiu, a guerra acabou");
+        }).thenSucceed();
     }
 }

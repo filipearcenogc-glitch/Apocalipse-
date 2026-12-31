@@ -154,7 +154,7 @@ public final class Poder {
         int restam = m.canhoes(r, c.level().getGameTime());
         String t = restam == 0 ? "Nenhum canhão de pé. " + r.rei + " está exposto!" : "Um canhão caiu. " + (restam == 1 ? "Falta 1" : "Faltam " + restam);
         for (ServerPlayer j : ((ServerLevel) c.level()).players()) if (j.distanceToSqr(c) < 160 * 160 && !r.dono.equals(j.getStringUUID())) j.displayClientMessage(Component.literal(t).withStyle(ChatFormatting.GOLD), false);
-        ServerPlayer j = quem instanceof ServerPlayer x ? x : quem instanceof Sobrevivente s ? s.chefe() : null;
+        ServerPlayer j = quem instanceof ServerPlayer x ? x : quem instanceof Sobrevivente s ? s.chefe() : soldado(quem) instanceof Sobrevivente s ? s.chefe() : null;
         if (j != null) {
             m.fama(j.getStringUUID()).mudar(2, 0);
             if (m.servindo(j.getStringUUID()) != null && m.relacao(r.id, m.servindo(j.getStringUUID()).id) == -1) m.merecer(j.getStringUUID(), 6);
@@ -172,13 +172,22 @@ public final class Poder {
         j.sendSystemMessage(Component.literal(motivo + ".").withStyle(ChatFormatting.RED));
     }
 
+    /** O soldado de uma tropa comandada por jogador que deu este tiro, a pé ou de dentro de um carro. */
+    private static Sobrevivente soldado(Entity e) {
+        if (e instanceof Sobrevivente t) return t.tropa && t.chefe() != null ? t : null;
+        if (!(e instanceof br.aquiaindacresce.guerra.Maquina q)) return null;
+        for (Entity p : q.getPassengers()) if (soldado(p) instanceof Sobrevivente t) return t;
+        // O motorista morreu com o foguete no ar: vale quem marcha ao lado.
+        return q.reino.isEmpty() ? null : q.level().getEntitiesOfClass(Sobrevivente.class, q.getBoundingBox().inflate(80), t -> t.reino.equals(q.reino) && soldado(t) != null).stream().findFirst().orElse(null);
+    }
+
     /** Alguém da ilha morreu. */
     static void morreu(Sobrevivente s, ServerPlayer culpado, Entity direto) {
         MinecraftServer sv = s.getServer();
         Mundo m = Estado.de(sv);
         Reino r = m.reinos.get(s.reino);
         // O golpe final da tropa conta como ordem de quem a comanda.
-        if (culpado == null && s.papel == Papel.REI && r != null && !r.deJogador() && direto instanceof Sobrevivente t && t.tropa && t.chefe() != null) {
+        if (culpado == null && s.papel == Papel.REI && r != null && !r.deJogador() && soldado(direto) instanceof Sobrevivente t) {
             ServerPlayer j = t.chefe();
             if (r.id.equals(m.campanhas.containsKey(j.getStringUUID()) ? m.campanhas.get(j.getStringUUID()).defensor : "")) {
                 if (!m.reinos.get(t.reino).dono.equals(j.getStringUUID())) {

@@ -1,4 +1,4 @@
-# Aqui Ainda Cresce 0.10.0 (Minecraft 1.21.1, NeoForge 21.1.268)
+# Aqui Ainda Cresce 0.11.0 (Minecraft 1.21.1, NeoForge 21.1.268)
 
 ## Como testar
 1. **Extraia o ZIP** (botão direito, "Extrair tudo"). Abrir de dentro do ZIP não funciona.
@@ -7,7 +7,7 @@
    Se a pasta tiver espaço no nome, tudo roda numa cópia em `C:\aquiaindacresce`, e o .jar sai lá.
 3. Crie um mundo novo com o tipo "Padrão". Enquanto o mod estiver instalado, todo mundo novo do tipo Padrão é a ilha. A seed não muda nada.
 
-**Mundos da 0.7.0 até a 0.9.0 continuam valendo na 0.10.0.** Quem já tinha reino fica com ele, e quem servia um rei fica com o cargo. Para aplainar um reino antigo: trono, **Obras**, **Aplainar o terreno**. Mundo da 0.6.0 fica com pedaços velhos e novos misturados.
+**Mundos da 0.7.0 até a 0.10.0 continuam valendo na 0.11.0.** Quem já tinha reino fica com ele, e quem servia um rei fica com o cargo. Para aplainar um reino antigo: trono, **Obras**, **Aplainar o terreno**. Mundo da 0.6.0 fica com pedaços velhos e novos misturados.
 
 ## Coordenadas úteis (modo criativo)
 | Lugar | Comando |
@@ -55,10 +55,12 @@
 
 ## Poder
 - **Fama:** força e crueldade abrem portas, porque todos respondem ao medo. Ela cai 1 por dia.
-- **Falar com gente:** botão direito. Reis aceitam tributo, ameaça, aliança, juramento ou guerra. Andarilhos podem ser recrutados.
+- **Falar com gente:** botão direito. Reis aceitam tributo, ameaça, juramento, joelhos ou guerra. Andarilhos podem ser recrutados.
 - **Tomar um reino:** exige um cerco. Veja *Tomar um reino*, abaixo.
 - **Fundar um reino:** só para quem já provou o que vale: 2 covis derrubados, 3 missões, 5 ruínas exploradas e 3 aliados por perto. Aí coloque um Trono longe dos outros. Veja *Terreno do reino*, abaixo.
-- **Traição:** quem trai uma aliança nunca mais se alia àquele reino.
+- **Ninguém é aliado de ninguém:** ou um serve ao outro, ou estão em guerra. Um reino pode se ajoelhar (paga tributo todo dia e para de atacar) se o outro tiver o mesmo nível e o dobro de soldados.
+- **Cada um no seu canto:** em mundo com vários jogadores, cada um acorda longe dos outros.
+- **Traição:** quem trai nunca mais tem outra chance com aquele reino.
 - **Aliados:** precisam de comida e de medo. Os sinais de traição aparecem em cinza no chat.
 - **Prisioneiros:** bata até se renderem, use a Algema e deixe perto de grades de ferro.
 - **Treino:** deixe aliados perto de um Boneco de Treino.
@@ -71,7 +73,6 @@ Fale com um rei e escolha **Jurar servir**. Depois, **Meu serviço** abre a cort
 
 - **Mérito:** missão (8 a 16, até 2 por dia), doação (até 6 por dia), guerra e tempo de casa.
 - **Confiança:** missão e doação. No máximo 8 por dia, metade acima de 30 e um terço acima de 60. Tributo vale 4, uma vez por dia, e só até 20.
-- **Aliança com um rei:** pede fama e 20 de confiança.
 
 | Cargo | Mérito | Confiança | Fichas por dia | O que ganha |
 |---|---|---|---|---|
@@ -79,7 +80,7 @@ Fale com um rei e escolha **Jurar servir**. Depois, **Meu serviço** abre a cort
 | Soldado | 20 | 8 | 5 | Capacete e peitoral, 10% de desconto. Inimigo do reino passa a atacar você |
 | Sargento | 60 | 20 | 8 | Calça e botas, escolta de 2 |
 | Capitão | 130 | 35 | 12 | Arma do reino, escolta de 4, comanda ataques, sobe o nível do reino, ergue muralha e recruta |
-| General | 220 | 50 | 16 | Escolta de 6, pede guerra, paz e aliança |
+| General | 220 | 50 | 16 | Escolta de 6, rompe com outros reinos e exige que se ajoelhem |
 | Mão do Rei | 340 | 70 | 20 | Escolta de 8, muda o regime, usa o cofre e herda o trono se o rei morrer |
 
 - **O rei pode dizer não:** falta de confiança, exército pequeno, cofre vazio ou uma ordem grande já dada hoje.
@@ -91,12 +92,12 @@ Fale com um rei e escolha **Jurar servir**. Depois, **Meu serviço** abre a cort
 - **Mercadores:** todo reino da ilha tem comerciante, armeiro e médico, na praça em frente ao trono. O nome aparece sobre a cabeça, eles aparecem no mapa (M) quando você está no reino, e qualquer soldado responde *Onde ficam os mercadores?* fazendo-os brilhar. Com 25 de confiança, o comerciante abre um estoque especial.
 - **No reino que você fundou:** o comerciante chega na Vila, o armeiro na Fortaleza e o médico na Cidade.
 - **Servo leal:** fica ao lado do trono e atende o rei e quem tem 25 de confiança. Nunca trai. Quando você chega, ele vem oferecer ajuda.
-  1. Escolha **Escolher a minha casa**, leve-o até lá e diga **Minha casa é aqui**. Ele põe seis baús, cada um com seu nome (aparece ao abrir): armas, munição, roupas, comida e remédio, material, fichas e diversos.
+  1. Escolha **Escolher a minha casa**, leve-o até lá e diga **Minha casa é aqui**. Ele põe seis baús, cada um com uma tabuleta na frente: armas, munição, roupas, comida e remédio, material, fichas e diversos.
   2. **Guarde o que eu trouxe** leva a mochila e separa tudo. A barra de baixo e o que você veste ficam.
   3. **Traga uma coisa para mim** faz o caminho inverso. Só você abre os seus baús, a não ser que haja guerra.
 
 ## Você como rei de outro jogador
-1. Vocês se aliam. Depois ele clica em você e escolhe **Jurar servir**.
+1. Ele clica em você de mão vazia e escolhe **Jurar servir**. Você clica nele e aceita.
 2. Ele pede uma missão. Você recebe o aviso, clica nele (**Cuidar deste servo**) ou no trono (**Meu pessoal**) e escolhe o trabalho e o pagamento, que sai do seu cofre.
 3. Ele cumpre e entrega. Você julga: **Está preparado** sobe a confiança dele; **Ainda não** deixa como está.
 4. Com mérito e confiança, você decide a promoção.
@@ -108,7 +109,46 @@ Ao colocar o trono, uma área de até 81 x 81 blocos fica limpa e plana, na altu
 
 - **Não invade** reino, vila, cidade, acampamento, ruína, covil, fogueira, ponte nem água. Se houver algo perto, a área encolhe e o jogo diz por quê.
 - **O que você já construiu fica**, com o chão em volta. Árvores, morros, buracos e lagoas somem.
-- A muralha acompanha o tamanho da área plana.
+- A muralha acompanha o tamanho da área plana, com no mínimo 21 x 21. Lugar apertado demais (menos de 25 x 25) não é aplainado, e o jogo avisa.
+
+## Entrar num reino
+Os cinco reinos têm **vigias armados na muralha**, **carros na frente** e **portões que fecham de noite** (das 19h às 5h) ou com o alarme. Quanto mais rico o reino, mais gente e mais ferro.
+
+- **De mãos limpas** você entra em paz, mesmo sendo de outro reino. Guarde as armas na mochila, fora da barra de baixo.
+- **Armado sem ser da casa:** você tem 12 segundos para guardar. Depois toca o alarme e é guerra.
+
+## Três jeitos de derrubar um reino
+Em **Comandar o exército**, escolha o alvo. Lá aparecem os três.
+
+**1. De fora: abrir brecha.** Encoste a carga no muro. Cada muralha pede a sua:
+
+| Muralha | Precisa de |
+|---|---|
+| Madeira | Carga de Demolição |
+| Sucata | Carga Perfurante |
+| Metal | Carga Térmica |
+
+Com uma brecha aberta, a tropa marcha sem precisar de carro para romper o muro. Eles começam a consertar depois de 2 dias.
+
+**2. De noite: furtivo.** Agachado, no escuro e pelas costas, quase não veem você. Correr e atirar entregam na hora.
+- **Gancho de Escalada** sobe o muro. **Kit de Sabotagem** abre portão e estraga canhão (3,5 segundos parado).
+- Lâmina pelas costas, agachado, mata com um golpe.
+- De noite o rei dorme. Morto dormindo, nem canhão o protege.
+- Se virem você, toca o alarme: o rei acorda, os portões fecham e vem reforço.
+
+**3. Por dentro: infiltrado.** Custa 60 fichas e só dá depois de espiar. Todo dia ele ganha influência e levanta suspeita. Você escolhe se ele fica quieto, faz amigos ou compra guardas (rápido e perigoso).
+- 25 de influência destranca o portão por uma noite, 45 estraga um canhão, 80 vira a guarda contra o rei.
+- Se for descoberto, ele morre e o reino sabe quem mandou.
+
+## Quando atacam o seu reino
+- O rádio avisa dois dias antes. O trono mostra quem vem e quantos são.
+- Eles chegam por **dois lados**, arrombam porta e barricada, e trazem carro se o seu reino já for Fortaleza.
+- **Tocar o sino**, no trono, chama todos os aliados para perto.
+- Derrubou quatro em cada cinco: o resto foge e deixa fichas e sucata.
+- Se segurarem o trono por 25 segundos sem você por perto, levam um terço do cofre.
+
+## O povo
+Cada casa erguida traz **dois moradores** (até 10). De dia cuidam da horta, no fim da tarde ficam em volta da fogueira, de noite vão para casa. Os cinco reinos também têm os seus.
 
 ## Tomar um reino
 Vale para o seu reino (clique no trono) e para quem é Capitão ou mais de um rei.
@@ -165,7 +205,7 @@ Cada nível rende 12% a mais de comida, fichas e sucata, e a guarda atira melhor
 - Casa acalma o povo e atrai andarilhos. Horta rende 14 de comida por dia.
 
 ## Entre jogadores
-- Mão vazia + botão direito em alguém: aliança, tributo, juramento, guerra ou traição. Quem serve um jogador: veja *Você como rei de outro jogador*.
+- Mão vazia + botão direito em alguém: tributo, juramento, guerra ou traição. Quem serve um jogador: veja *Você como rei de outro jogador*.
 - Algema em jogador com menos de 35% da vida: ele vira prisioneiro por até 10 minutos, preso a 9 blocos de você. Pode ser solto, pagar resgate, ou escapar se você morrer ou sair.
 
 ## Onde mexer
@@ -173,13 +213,16 @@ Cada nível rende 12% a mais de comida, fichas e sucata, e a guarda atira melhor
 - `mundo/Obras.java`: muralhas, casas, prédios, pontes e carros.
 - `testes/Teste.java`: desenha o mapa e testa as travessias sem abrir o jogo.
 - `corpo/Medidores.java`: velocidade da sede, do frio, da radiação e da cura.
-- `poder/Mundo.java`: guerras, alianças, golpes e economia.
+- `poder/Mundo.java`: guerras, vassalos, golpes e economia.
 - `mundo/Lugares.java` e `mundo/Reinos.java`: acampamentos, ruínas e o desenho de cada reino.
 - `gente/Populacao.java`: quem nasce em cada vaga e quanto tempo ela fica vazia.
 - `poder/Encomenda.java`, `poder/Feitos.java` e `poder/Campanha.java`: preço do arsenal, o que cada nível exige e as regras do cerco.
 - `guerra/`: carros, canhões, projetos e estandarte. `gente/Exercito.java`: o cerco no mundo.
 - `gente/Missoes.java` e `gente/Socorro.java`: trabalhos e pedidos no rádio.
 - `armas/Armas.java`: dano, alcance, pente e coice.
+- `gente/Vigilancia.java`: vigias, portões, alarme e furtividade. `guerra/{Brechas,Gancho,Sabotagem}.java`: como entrar.
+- `poder/Infiltrado.java`: riscos e preços de quem está lá dentro. `gente/Defesa.java`: o ataque ao seu reino.
+- `gente/Moradores.java`: a rotina do povo.
 - `gente/Suditos.java`: o que o rei jogador decide. `gente/ServoLeal.java` e `gente/Caixas.java`: o servo e os baús.
 - `obras/Terreno.java` e `obras/Terraplanagem.java`: até onde vai a área plana e como ela é feita.
 - `obras/Planta.java`: o desenho das construções. `obras/Construir.java`: a velocidade do trabalho.

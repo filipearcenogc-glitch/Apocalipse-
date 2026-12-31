@@ -376,7 +376,8 @@ public final class Sobrevivente extends PathfinderMob {
         if (papel.bandido() || o.papel.bandido()) return papel.bandido() != o.papel.bandido();
         if (papel == Papel.ALIADO) return o.papel == Papel.ALIADO ? !senhor.equals(o.senhor) && m.relacao(Mundo.chave(senhor.toString()), Mundo.chave(o.senhor.toString())) == -1
                 : o.papel.deReino() && m.hostil(o.reino, senhor.toString());
-        if (!papel.deReino()) return false;
+        // Soldado luta com quem luta: morador, mercador e servo ficam fora da mira.
+        if (!papel.deReino() || o.papel.deReino() && o.papel.pacato()) return false;
         if (o.papel == Papel.ALIADO) return m.hostil(reino, o.senhor.toString());
         return o.papel.deReino() && m.relacao(reino, o.reino) == -1;
     }
@@ -822,6 +823,7 @@ public final class Sobrevivente extends PathfinderMob {
         super.addAdditionalSaveData(t);
         t.putString("Papel", papel.name());
         t.putString("Reino", reino);
+        t.putBoolean("Vigia", vigia);
         if (emprestado != null) t.putUUID("Emprestado", emprestado);
         if (senhor != null) t.putUUID("Senhor", senhor);
         t.putIntArray("Lealdade", new int[] {lealdade.medo, lealdade.ambicao, lealdade.fome});
@@ -847,6 +849,7 @@ public final class Sobrevivente extends PathfinderMob {
         if (!t.contains("Papel")) return;
         papel = Papel.valueOf(t.getString("Papel"));
         reino = t.getString("Reino");
+        vigia = t.getBoolean("Vigia");
         emprestado = t.hasUUID("Emprestado") ? t.getUUID("Emprestado") : null;
         senhor = t.hasUUID("Senhor") ? t.getUUID("Senhor") : null;
         int[] l = t.getIntArray("Lealdade");

@@ -85,7 +85,7 @@ public abstract class Maquina extends PathfinderMob {
         if (!(e instanceof Sobrevivente s) || s.rendido || s.papel == Papel.PRISIONEIRO || s.papel == Papel.REFEM || s.papel == Papel.PERDIDO) return false;
         if (s.traidor || s.papel.bandido()) return true;
         if (s.papel == Papel.REI && s.abrigado()) return false;
-        return s.papel == Papel.ALIADO ? guerra(m, reino, senhor, "", s.senhor) : s.papel.deReino() && guerra(m, reino, senhor, s.reino, null);
+        return s.papel == Papel.ALIADO ? guerra(m, reino, senhor, "", s.senhor) : s.papel.deReino() && !s.papel.pacato() && guerra(m, reino, senhor, s.reino, null);
     }
 
     /** Do mesmo lado: o tiro passa e a explosão não fere. */

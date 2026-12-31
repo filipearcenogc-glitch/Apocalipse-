@@ -83,7 +83,7 @@ public final class Suditos {
             b.add(botao(nome(m, u) + ", " + c.cargo.nome, p -> pessoa(p, r, u, x -> abrir(x, r, voltar)), e.isEmpty() ? "Confiança: " + m.respeito(u, r.id) + ". Mérito: " + c.merito : e.substring(0, 1).toUpperCase() + e.substring(1)));
         }
         b.add(botao("Voltar", voltar::accept));
-        MenuDeBotoes.abrir(j, "Meu pessoal", todos.isEmpty() ? "Alie-se a um jogador. Depois ele clica em você e jura servir." : "Quem merece mais do que tem hoje?", b);
+        MenuDeBotoes.abrir(j, "Meu pessoal", todos.isEmpty() ? "Outro jogador precisa clicar em você e escolher Jurar servir. Aí você aceita." : "Quem merece mais do que tem hoje?", b);
     }
 
     private static boolean manda(ServerPlayer j, Reino r, String u) {
