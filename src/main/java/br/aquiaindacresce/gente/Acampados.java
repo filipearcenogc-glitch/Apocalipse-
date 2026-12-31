@@ -63,8 +63,8 @@ final class Acampados {
         boolean amigo = m.respeito(j.getStringUUID(), s.reino) >= 25;
         Missoes.Missao minha = Missoes.atual(j);
         List<Botao> b = new ArrayList<>();
-        b.add(botao(l.nome(), null, amigo ? "Aqui você é de casa" : "Eles ainda não te conhecem", minha == null ? "Sem trabalho no momento" : "Trabalho: " + Missoes.resumo(minha)));
-        if (minha != null && minha.de() == l.id()) {
+        b.add(botao(l.nome(), null, amigo ? "Aqui você é de casa" : "Eles ainda não te conhecem", minha == null ? "Sem trabalho no momento" : "Trabalho: " + Missoes.resumo(m, minha)));
+        if (minha != null && minha.rei().isEmpty() && minha.de() == l.id()) {
             if (Missoes.pronta(j, minha)) b.add(botao("Está feito. Quero meu pagamento", p -> falar(p, s, Missoes.receber(p, minha)), "Recebe " + minha.premio() + " fichas"));
             b.add(botao("Não vou conseguir", p -> {
                 Missoes.guardar(p, null);

@@ -60,6 +60,7 @@ public final class Poder {
         ServerLevel n = s.overworld();
         Set<String> protegidos = new HashSet<>();
         for (Reino r : m.reinos.values()) if (dono(s, r) != null) protegidos.add(r.id);
+        Exercito.dia(s, m);
         for (Mundo.Noticia x : m.dia(new Random(n.getRandom().nextLong()), protegidos)) {
             anunciar(s, x.texto());
             Reino alvo = m.reinos.get(x.outro());
@@ -69,13 +70,13 @@ public final class Poder {
         // Casa vazia chama gente: às vezes alguém aparece no portão pedindo lugar.
         for (Reino r : m.reinos.values()) {
             ServerPlayer j = dono(s, r);
-            if (j == null || r.casas == 0 || n.getRandom().nextInt(100) >= Math.min(70, r.casas * 18)) continue;
+            if (j == null || r.casas == 0 || n.getRandom().nextInt(100) >= Math.min(85, r.casas * 18 + r.nivel * 5)) continue;
             if (Populacao.criar(n, r.x + n.getRandom().nextInt(9) - 4, r.z + 9 + n.getRandom().nextInt(4), Papel.ANDARILHO, "") != null)
                 j.sendSystemMessage(Component.literal("Um andarilho chegou a " + r.nome + " procurando abrigo").withStyle(ChatFormatting.YELLOW));
         }
         for (ServerPlayer j : s.getPlayerList().getPlayers()) {
             m.fama(j.getStringUUID()).mudar(-1, -1);
-            if (m.servos.containsKey(j.getStringUUID())) Bolso.dar(j, Armas.FICHA.get(), 3);
+            Corte.pagar(j, m);
         }
     }
 
@@ -115,12 +116,27 @@ public final class Poder {
         MinecraftServer sv = s.getServer();
         Mundo m = Estado.de(sv);
         Reino r = m.reinos.get(s.reino);
+        // O golpe final da tropa conta como ordem de quem a comanda.
+        if (culpado == null && s.papel == Papel.REI && r != null && !r.deJogador() && direto instanceof Sobrevivente t && t.tropa && t.chefe() != null) {
+            ServerPlayer j = t.chefe();
+            if (r.id.equals(m.campanhas.containsKey(j.getStringUUID()) ? m.campanhas.get(j.getStringUUID()).defensor : "")) {
+                if (!m.reinos.get(t.reino).dono.equals(j.getStringUUID())) {
+                    Exercito.reiCaiu(j, m, r);
+                    return;
+                }
+                culpado = j;
+            }
+        }
+        // Milícia de reino fundado não sai da conta dos aliados.
+        if (s.tropa && r != null && r.novo() && r.deJogador()) return;
         if (s.papel == Papel.ALIADO && s.senhor != null) {
             Reino dele = m.reinoDe(s.senhor.toString());
             if (dele != null) dele.forca = Math.max(0, dele.forca - 1);
         } else if (r != null && (s.papel == Papel.SOLDADO || s.papel == Papel.COBRADOR)) r.forca = Math.max(r.deJogador() ? 0 : 2, r.forca - 1);
         if (culpado == null) {
-            if (s.papel == Papel.REI && r != null && !r.deJogador()) {
+            String herdeiro = s.papel == Papel.REI && r != null && !r.deJogador() ? m.herdeiro(r.id) : null;
+            if (herdeiro != null) anunciar(sv, m.herdar(r, herdeiro).texto());
+            else if (s.papel == Papel.REI && r != null && !r.deJogador()) {
                 String antigo = r.rei;
                 r.rei = Mundo.nomeNovo(new Random());
                 anunciar(sv, antigo + " morreu. " + r.rei + " assume " + r.nome);
@@ -129,15 +145,20 @@ public final class Poder {
         }
         String id = culpado.getStringUUID();
         if (s.papel == Papel.REI && r != null && !r.deJogador()) {
+            List<Sobrevivente> tropa = Exercito.tropa(culpado);
             anunciar(sv, m.conquistar(r.id, id).texto());
+            Exercito.acalmar(culpado, r, tropa);
             // Quem já mirava no novo rei baixa a arma.
             for (Sobrevivente g : culpado.serverLevel().getEntitiesOfClass(Sobrevivente.class, s.getBoundingBox().inflate(r.raio + 40), g -> g.reino.equals(r.id) && g.getTarget() != null)) {
                 g.setLastHurtByMob(null);
                 if (!g.inimigo(g.getTarget())) g.setTarget(null);
             }
             culpado.sendSystemMessage(Component.literal("O trono é seu. Clique nele para governar. Os que ficaram obedecem, por enquanto.").withStyle(ChatFormatting.GOLD));
+            Exercito.escolherTrono(culpado, m, r);
         } else if (s.papel == Papel.ANDARILHO || s.papel == Papel.COMERCIANTE || s.papel == Papel.PRISIONEIRO || s.rendido) m.fama(id).mudar(1, 5);
         else m.fama(id).mudar(1, 0);
+        Reino farda = m.servindo(id);
+        if (r != null && farda != null && s.papel == Papel.SOLDADO && m.relacao(r.id, farda.id) == -1) m.merecer(id, 2);
         if (r != null && s.papel == Papel.SOLDADO && !r.dono.equals(id)) m.mudarRespeito(id, r.id, -8);
     }
 
@@ -151,8 +172,10 @@ public final class Poder {
         boolean eraRei = m.reinoDe(id) != null;
         for (Mundo.Noticia x : m.reiJogadorMorreu(id, mao == null || mao == j ? null : mao.getStringUUID(), novoRei, new Random())) anunciar(j.server, x.texto());
         if (mao != null && mao != j && !eraRei) m.fama(mao.getStringUUID()).mudar(6, 2);
+        Exercito.recuar(j, m, "O comandante caiu. A tropa recuou.");
+        Exercito.dispensar(j);
         // Aliados não esperam chefe morto.
-        List<Sobrevivente> orfaos = j.serverLevel().getEntitiesOfClass(Sobrevivente.class, j.getBoundingBox().inflate(120), s -> j.getUUID().equals(s.senhor));
+        List<Sobrevivente> orfaos = j.serverLevel().getEntitiesOfClass(Sobrevivente.class, j.getBoundingBox().inflate(120), s -> s.papel != Papel.SOLDADO && j.getUUID().equals(s.senhor));
         for (Sobrevivente s : orfaos) s.soltar(s.getRandom().nextBoolean() ? Papel.ANDARILHO : Papel.SAQUEADOR);
     }
 }

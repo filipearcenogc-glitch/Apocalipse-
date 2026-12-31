@@ -104,16 +104,24 @@ public final class EntreJogadores {
                 dizer(p, "Traidor não serve ninguém", ChatFormatting.RED);
                 return;
             }
-            m.servos.put(p.getStringUUID(), dele.id);
+            m.jurar(p.getStringUUID(), dele.id);
             Poder.anunciar(p.server, nome(p) + " agora serve " + dele.nome);
         }, "Entra e sai livre, e recebe por dia"));
+        Reino casa = m.reinoDe(j.getStringUUID());
+        if (casa != null && casa == m.servindo(o.getStringUUID()) && m.carreira(o.getStringUUID()).cargo.proximo() != null) {
+            br.aquiaindacresce.poder.Cargo sobe = m.carreira(o.getStringUUID()).cargo.proximo();
+            b.add(botao("Promover a " + sobe.nome, p -> {
+                m.merecer(o.getStringUUID(), Math.max(0, sobe.merito - m.carreira(o.getStringUUID()).merito));
+                if (m.promover(o.getStringUUID()) != null) Corte.premiar(o, casa, sobe);
+            }, sobe.poder));
+        }
         if (rel != -1) b.add(botao(rel == 1 ? "Trair" : "Declarar guerra", p -> {
             boolean traiu = m.guerrear(eu, ele);
             Reino meu = m.reinoDe(p.getStringUUID());
             if (meu != null && dele != null) m.guerrear(meu.id, dele.id);
             if (dele != null) {
                 m.guerrear(dele.id, eu);
-                m.servos.remove(p.getStringUUID(), dele.id);
+                if (m.servindo(p.getStringUUID()) == dele) m.deixar(p.getStringUUID());
             }
             if (meu != null) m.guerrear(meu.id, ele);
             m.fama(p.getStringUUID()).mudar(3, traiu ? 10 : 0);

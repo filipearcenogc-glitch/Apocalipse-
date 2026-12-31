@@ -1,4 +1,4 @@
-# Aqui Ainda Cresce 0.7.0 (Minecraft 1.21.1, NeoForge 21.1.268)
+# Aqui Ainda Cresce 0.8.0 (Minecraft 1.21.1, NeoForge 21.1.268)
 
 ## Como testar
 1. **Extraia o ZIP** (botão direito, "Extrair tudo"). Abrir de dentro do ZIP não funciona.
@@ -7,7 +7,7 @@
    Se a pasta tiver espaço no nome, tudo roda numa cópia em `C:\aquiaindacresce`, e o .jar sai lá.
 3. Crie um mundo novo com o tipo "Padrão". Enquanto o mod estiver instalado, todo mundo novo do tipo Padrão é a ilha. A seed não muda nada.
 
-**A 0.7.0 mudou a ilha inteira: crie um mundo novo.** Mundo da 0.6.0 fica com pedaços velhos e novos misturados.
+**Mundo da 0.7.0 continua valendo na 0.8.0.** Mundo da 0.6.0 fica com pedaços velhos e novos misturados.
 
 ## Coordenadas úteis (modo criativo)
 | Lugar | Comando |
@@ -64,7 +64,37 @@
 - **Treino:** deixe aliados perto de um Boneco de Treino.
 - **Morreu:** o trono vai para quem matou você, ou para alguém de dentro.
 - **Final:** cada rei morto deixa um pedaço de mapa. Junte quatro.
-- **Teste rápido:** `/reino lista`, `/reino dia` (passa um dia de política), `/reino fama 80`.
+- **Teste rápido:** `/reino lista`, `/reino dia` (passa um dia de política), `/reino fama 80`, `/reino cargo 3` (0 a 5, para quem já serve).
+
+## Servir um rei
+Fale com um rei e escolha **Jurar servir**. Depois, **Meu serviço** abre a corte. Mérito vem de missão (8 a 16), doação (até 12 por dia), guerra e tempo de casa. Com o mérito na mão, peça a promoção.
+
+| Cargo | Mérito | Fichas por dia | O que ganha |
+|---|---|---|---|
+| Servo | 0 | 3 | Passe livre |
+| Soldado | 15 | 5 | Capacete e peitoral, 10% de desconto. Inimigo do reino passa a atacar você |
+| Sargento | 40 | 8 | Calça e botas, escolta de 2 |
+| Capitão | 80 | 12 | Arma do reino, escolta de 4, comanda ataques, sobe o nível do reino, ergue muralha e recruta |
+| General | 140 | 16 | Escolta de 6, pede guerra, paz e aliança |
+| Mão do Rei | 220 | 20 | Escolta de 8, muda o regime, usa o cofre e herda o trono se o rei morrer |
+
+- **O rei pode dizer não:** falta de confiança, exército pequeno, cofre vazio ou uma ordem grande já dada hoje.
+- **Atacar:** *Eu vou na frente* marca o alvo no mapa; a tropa se junta a você perto do inimigo, e derrubar o rei toma o reino. *Mandar o exército sem mim* resolve na hora.
+- **Matou o rei inimigo você mesmo?** Escolha: entregar o trono ao seu rei ou ficar com ele.
+- **Morrer** custa 10 de mérito. **Rei deposto:** o novo mantém você, um cargo abaixo. **Sair** não é traição, mas perde tudo.
+
+## Subir o nível do reino
+Vale para o seu (clique no trono) e para o do rei a quem você serve.
+
+| Nível | Soldados | Sucata | Fichas | No reino que você fundou também precisa de |
+|---|---|---|---|---|
+| 1 Acampamento | 12 | | | |
+| 2 Vila | 24 | 80 | 40 | 1 casa |
+| 3 Fortaleza | 40 | 160 | 100 | 2 casas, 1 horta, muralha de madeira |
+| 4 Cidade | 50 | 320 | 220 | 3 casas, 2 hortas, muralha de sucata |
+| 5 Império | 60 | 600 | 450 | 4 casas, 3 hortas, muralha de metal |
+
+Cada nível rende 12% a mais de comida, fichas e sucata, e a guarda atira melhor. Reino fundado leva 2 milicianos ao ataque por nível acima do primeiro. Os cinco reinos da ilha começam no nível 3; se você tomar um, os níveis 4 e 5 pedem 1 e 2 casas (e 1 horta no 5).
 
 ## Obras
 1. Coloque um Trono e recrute andarilhos.

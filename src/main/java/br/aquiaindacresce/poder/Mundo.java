@@ -15,7 +15,7 @@ import java.util.Set;
  * Jogadores entram nas relações com a chave "@uuid".
  */
 public final class Mundo {
-    public enum Tipo { GUERRA, ALIANCA, TRAICAO, GOLPE, CONQUISTA, ATAQUE, MURALHA, FOME, NOVO }
+    public enum Tipo { GUERRA, ALIANCA, TRAICAO, GOLPE, CONQUISTA, ATAQUE, MURALHA, FOME, NOVO, NIVEL }
 
     public record Noticia(Tipo tipo, String reino, String outro, String texto) {}
 
@@ -33,6 +33,10 @@ public final class Mundo {
     public final Map<String, Fama> famas = new LinkedHashMap<>();
     /** Jogador → reino ao qual jurou servir. */
     public final Map<String, String> servos = new LinkedHashMap<>();
+    /** Só vale enquanto apontar para o mesmo reino que {@link #servos}. */
+    private final Map<String, Carreira> carreiras = new LinkedHashMap<>();
+    /** Jogador → ataque que ele comanda. */
+    public final Map<String, Campanha> campanhas = new LinkedHashMap<>();
     public final List<Obra> obras = new ArrayList<>();
     /** Vaga de quem morreu ou foi embora → tempo de jogo em que outro ocupa o lugar. */
     public final Map<String, Long> vagas = new LinkedHashMap<>();
@@ -120,6 +124,9 @@ public final class Mundo {
         int rel = relacao(reino, chave(uuid));
         if (rel == 1) return false;
         if (rel == -1) return true;
+        // Quem veste a farda herda os inimigos dela.
+        Reino farda = servindo(uuid);
+        if (farda != null && relacao(reino, farda.id) == -1 && carreira(uuid).cargo != Cargo.SERVO) return true;
         Reino meu = reinoDe(uuid);
         if (meu != null && relacao(reino, meu.id) == -1) return true;
         if (r.deJogador() && relacao(chave(r.dono), chave(uuid)) == -1) return true;
@@ -127,6 +134,169 @@ public final class Mundo {
         // Os Carniceiros atacam qualquer um que não meta medo.
         if (reino.equals("N") && !r.deJogador()) return fama(uuid).forca < 55 && resp < 30;
         return resp <= -20;
+    }
+
+    // ---------------------------------------------------------------- servir
+
+    /** O reino a que o jogador jurou servir, ou nulo. */
+    public Reino servindo(String uuid) {
+        return reinos.get(servos.getOrDefault(uuid, ""));
+    }
+
+    /** Nula para quem não serve ninguém. */
+    public Carreira carreira(String uuid) {
+        Reino r = servindo(uuid);
+        if (r == null) return null;
+        Carreira c = carreiras.get(uuid);
+        if (c == null || !c.reino.equals(r.id)) carreiras.put(uuid, c = new Carreira(r.id));
+        return c;
+    }
+
+    /** Trocar de rei custa o respeito do antigo. */
+    public void jurar(String uuid, String reino) {
+        Reino antes = servindo(uuid);
+        if (antes != null && antes.id.equals(reino)) return;
+        deixar(uuid);
+        servos.put(uuid, reino);
+        carreiras.put(uuid, new Carreira(reino));
+        mudarRespeito(uuid, reino, 15);
+    }
+
+    public void deixar(String uuid) {
+        Reino r = servindo(uuid);
+        if (r != null) mudarRespeito(uuid, r.id, -30);
+        servos.remove(uuid);
+        carreiras.remove(uuid);
+        campanhas.remove(uuid);
+    }
+
+    public void merecer(String uuid, int v) {
+        Carreira c = carreira(uuid);
+        if (c != null) c.merito = Math.max(c.cargo.merito, Math.min(999, c.merito + v));
+    }
+
+    /** Doação ao cofre do rei. Devolve quanto virou mérito. */
+    public int contribuir(String uuid, int v) {
+        Carreira c = carreira(uuid);
+        if (c == null) return 0;
+        if (c.diaDoado != ultimoDia) {
+            c.diaDoado = ultimoDia;
+            c.doado = 0;
+        }
+        v = Math.min(v, Carreira.DOACAO_POR_DIA - c.doado);
+        c.doado += v;
+        merecer(uuid, v);
+        return v;
+    }
+
+    /** O rei dá o próximo cargo a quem já tem mérito. Nulo se ainda não. */
+    public Cargo promover(String uuid) {
+        Carreira c = carreira(uuid);
+        Cargo p = c == null ? null : c.cargo.proximo();
+        if (p == null || c.merito < p.merito) return null;
+        return c.cargo = p;
+    }
+
+    /** Nulo quando o rei permite; senão, o que ele responde. */
+    public String recusaOrdem(Ordem o, String uuid, Reino alvo) {
+        Reino r = servindo(uuid);
+        Carreira c = carreira(uuid);
+        if (c == null) return "Você não serve a este trono.";
+        if (c.cargo.ordinal() < o.cargo.ordinal()) return "Isso é assunto de " + o.cargo.nome + ". Você ainda não é.";
+        if (respeito(uuid, r.id) < o.respeito && !r.deJogador()) return "Eu ainda não confio em você para isso. Mostre serviço.";
+        if (o.grande && c.diaOrdem == ultimoDia) return "Uma ordem grande por dia. Amanhã eu escuto a próxima.";
+        return switch (o) {
+            case ATAQUE -> recusaAtaque(r, alvo, 10);
+            case RECRUTAR -> r.forca >= r.teto() ? "Não cabe mais ninguém. O reino precisa crescer primeiro." : r.comida < 30 || r.fichas < 20 ? "Soldado novo custa 30 de comida e 20 fichas. O cofre não tem." : null;
+            case MURALHA -> r.novo() || r.muralha >= 2 ? "A muralha já é o melhor que a gente sabe fazer." : r.sucata < CUSTO_MURALHA ? "Muralha nova pede " + CUSTO_MURALHA + " de sucata. Temos " + r.sucata + "." : null;
+            case EVOLUIR -> r.faltaParaSubir() == null ? "Não há mais o que crescer. A ilha inteira já olha para nós." : r.faltaParaSubir().isEmpty() ? null : "Ainda falta: " + r.faltaParaSubir() + ".";
+            case GUERRA -> relacao(r.id, alvo.id) == -1 ? "Já estamos em guerra com eles." : r.forca < alvo.forca * 0.7 ? "Eles têm " + alvo.forca + " soldados e nós, " + r.forca + ". Eu sou louco, não burro." : null;
+            case PAZ -> relacao(r.id, alvo.id) != -1 ? "Não há guerra para acabar." : alvo.forca > r.forca * 1.6 ? "Eles estão ganhando. Por que aceitariam?" : null;
+            case ALIANCA -> relacao(r.id, alvo.id) == -1 ? "Primeiro a paz. Depois a gente aperta a mão." : seTrairam(r.id, alvo.id) ? "Eles já nos traíram, ou nós a eles. Não tem volta." : null;
+            default -> null;
+        };
+    }
+
+    public String recusaAtaque(Reino de, Reino alvo, int minimo) {
+        if (relacao(de.id, alvo.id) != -1) return "Não estamos em guerra com eles.";
+        if (alvo.deJogador()) return "Aquele trono é de um jogador. Isso se resolve cara a cara.";
+        if (de.ultimoAtaque == ultimoDia) return "O exército já marchou hoje. Deixe os homens dormirem.";
+        if (de.forca < minimo) return "Com " + de.forca + " soldados? Isso é enterro, não ataque.";
+        return null;
+    }
+
+    /** O comandante vai junto: o exército espera por ele diante do inimigo. */
+    public void marchar(String uuid, Reino de, Reino alvo) {
+        ordenou(uuid, de);
+        de.ultimoAtaque = ultimoDia;
+        campanhas.put(uuid, new Campanha(de.id, alvo.id, ultimoDia + Campanha.PRAZO));
+    }
+
+    /** O exército vai sozinho e a conta sai na hora. */
+    public Combate mandar(String uuid, Reino de, Reino alvo, Random a, List<Noticia> n) {
+        ordenou(uuid, de);
+        de.ultimoAtaque = ultimoDia;
+        return atacar(uuid, de, alvo, a, n);
+    }
+
+    public Combate atacar(String uuid, Reino de, Reino alvo, Random a, List<Noticia> n) {
+        Carreira c = de.dono.equals(uuid) ? null : carreira(uuid);
+        Combate k = combate(de, alvo, a, n, c == null ? 1.1 : c.cargo == Cargo.MAO ? 1.2 : c.cargo == Cargo.GENERAL ? 1.1 : 1);
+        if (k.venceu) {
+            int f = Math.min(40, alvo.fichas / 3), s = Math.min(60, alvo.sucata / 3);
+            alvo.fichas -= f;
+            alvo.sucata -= s;
+            de.fichas += f;
+            de.sucata += s;
+        }
+        if (c != null) {
+            merecer(uuid, k.tomou ? 30 : k.venceu ? 12 : -4);
+            mudarRespeito(uuid, de.id, k.venceu ? 6 : -4);
+        }
+        return k;
+    }
+
+    /** Gasta a ordem grande do dia de quem serve. */
+    public void ordenou(String uuid, Reino r) {
+        Carreira c = carreira(uuid);
+        if (c != null && c.reino.equals(r.id)) c.diaOrdem = ultimoDia;
+    }
+
+    /** Terra tomada por um servo, entregue ao rei dele. */
+    public Noticia entregar(String uuid, Reino tomado, Random a) {
+        Reino senhor = servindo(uuid);
+        String era = tomado.nome;
+        trocarRei(tomado, nomeNovo(a), a);
+        tomado.ideologia = senhor.ideologia;
+        relacoes.put(par(tomado.id, senhor.id), 1);
+        merecer(uuid, 60);
+        mudarRespeito(uuid, senhor.id, 25);
+        return new Noticia(Tipo.CONQUISTA, senhor.id, tomado.id, fama(uuid).nome + " entregou " + era + " a " + senhor.rei + ". Quem cuida de lá agora é " + tomado.rei);
+    }
+
+    /** O exército do rei derrubou o inimigo em campo. */
+    public Noticia tomarPor(Reino atacante, Reino defensor, Random a) {
+        List<Noticia> n = new ArrayList<>();
+        tomar(atacante, defensor, a, n);
+        return n.get(0);
+    }
+
+    /** Quem herda se o rei morrer sem ser pelas mãos de um jogador. Nulo se ninguém. */
+    public String herdeiro(String reino) {
+        for (String u : servos.keySet()) if (servos.get(u).equals(reino) && carreira(u).cargo == Cargo.MAO && reinoDe(u) == null) return u;
+        return null;
+    }
+
+    public Noticia herdar(Reino r, String uuid) {
+        String antigo = r.rei;
+        servos.remove(uuid);
+        carreiras.remove(uuid);
+        campanhas.remove(uuid);
+        r.dono = uuid;
+        r.rei = fama(uuid).nome;
+        r.tensao = 20;
+        fama(uuid).mudar(10, 0);
+        return new Noticia(Tipo.CONQUISTA, r.id, chave(uuid), antigo + " morreu. " + r.rei + ", a Mão do Rei, assume " + r.nome);
     }
 
     public int pesoDoMedo(String uuid) {
@@ -157,6 +327,10 @@ public final class Mundo {
         if (r.deJogador()) trair(chave(r.dono), chave(uuid));
         f.mudar(18, traiu ? 15 : 4);
         if (traiu) servos.remove(uuid);
+        campanhas.values().removeIf(c -> c.atacante.equals(reino) || c.defensor.equals(reino));
+        // Quem toma terra servindo a outro rei ainda é homem dele.
+        Reino senhor = servindo(uuid);
+        if (senhor != null) relacoes.put(par(reino, senhor.id), 1);
         relacoes.remove(par(reino, chave(uuid)));
         r.dono = uuid;
         String era = r.nome;
@@ -174,7 +348,8 @@ public final class Mundo {
     /** Um jogador rei morreu. Quem o matou leva o trono; se não foi jogador, alguém de dentro assume. */
     public List<Noticia> reiJogadorMorreu(String uuid, String matador, String novoRei, Random acaso) {
         List<Noticia> n = new ArrayList<>();
-        servos.remove(uuid);
+        // Morrer mancha a ficha, mas não apaga o serviço.
+        merecer(uuid, -10);
         for (Reino r : reinos.values()) {
             if (!r.dono.equals(uuid)) continue;
             if (matador != null && !matador.equals(uuid)) n.add(conquistar(r.id, matador));
@@ -190,6 +365,8 @@ public final class Mundo {
     }
 
     private void trocarRei(Reino r, String nome, Random acaso) {
+        Map<String, Carreira> corte = new LinkedHashMap<>();
+        if (!r.deJogador()) for (String u : servos.keySet()) if (servos.get(u).equals(r.id)) corte.put(u, carreira(u));
         r.dono = "";
         r.rei = nome;
         r.nome = batizar(r, acaso);
@@ -200,6 +377,14 @@ public final class Mundo {
         r.tensao = 20;
         respeito.keySet().removeIf(k -> k.endsWith("|" + r.id));
         servos.values().removeIf(v -> v.equals(r.id));
+        // O rei novo aproveita quem já servia ao antigo, um degrau abaixo.
+        corte.forEach((u, c) -> {
+            if (c.cargo != Cargo.SERVO) c.cargo = Cargo.values()[c.cargo.ordinal() - 1];
+            c.merito = c.cargo.merito;
+            servos.put(u, r.id);
+            mudarRespeito(u, r.id, 15);
+        });
+        campanhas.values().removeIf(c -> c.atacante.equals(r.id) || c.defensor.equals(r.id));
     }
 
     private static String base(Reino r) {
@@ -240,6 +425,7 @@ public final class Mundo {
         relacoes.keySet().removeIf(k -> k.startsWith(id + "|") || k.endsWith("|" + id));
         respeito.keySet().removeIf(k -> k.endsWith("|" + id));
         servos.values().removeIf(v -> v.equals(id));
+        campanhas.values().removeIf(c -> c.atacante.equals(id) || c.defensor.equals(id));
     }
 
     // ---------------------------------------------------------------- o dia
@@ -285,9 +471,10 @@ public final class Mundo {
 
     private void economia(Reino r, Random a, List<Noticia> n) {
         int colhe = r.deJogador() ? 4 + r.forca / 2 + r.hortas * 14 : switch (r.id) { case "A" -> 34; case "B" -> 28; case "N" -> 18; default -> 24; };
+        colhe = (int) (colhe * r.porte());
         r.comida += colhe - (int) Math.ceil(r.forca * 0.8 * r.ideologia.fome);
-        r.fichas += (int) ((3 + r.forca * 0.35) * r.ideologia.renda);
-        r.sucata += (int) ((4 + r.forca * 0.5) * r.ideologia.renda);
+        r.fichas += (int) ((3 + r.forca * 0.35) * r.ideologia.renda * r.porte());
+        r.sucata += (int) ((4 + r.forca * 0.5) * r.ideologia.renda * r.porte());
         if (r.comida < 0) {
             r.comida = 0;
             r.forca = Math.max(r.deJogador() ? 0 : 3, r.forca - 2);
@@ -295,7 +482,7 @@ public final class Mundo {
             if (a.nextInt(3) == 0) n.add(new Noticia(Tipo.FOME, r.id, "", "A fome chegou em " + r.nome));
         } else {
             r.tensao = Math.max(0, r.tensao - 3 - Math.min(8, r.casas * 2));
-            if (!r.deJogador() && r.forca < Reino.FORCA_MAXIMA && a.nextInt(2) == 0) r.forca++;
+            if (!r.deJogador() && r.forca < r.teto() && a.nextInt(2) == 0) r.forca++;
         }
         r.comida = Math.min(r.comida, 600);
         if (!r.novo() && r.muralha < 2 && r.sucata >= CUSTO_MURALHA) {
@@ -303,6 +490,9 @@ public final class Mundo {
             r.muralha++;
             n.add(new Noticia(Tipo.MURALHA, r.id, "", r.nome + " ergueu muralhas de " + (r.muralha == 1 ? "sucata" : "metal")));
         }
+        // Rei da ilha só cresce sozinho quando está sobrando. Com um servo ajudando, vai bem mais rápido.
+        if (!r.deJogador() && r.nivel < Reino.NIVEL_MAXIMO && r.sucata >= 2 * r.sucataParaSubir() && r.fichas >= 2 * r.fichasParaSubir() && r.subir())
+            n.add(new Noticia(Tipo.NIVEL, r.id, "", r.nome + " cresceu. Agora é " + r.nomeDoNivel()));
     }
 
     private void diplomacia(Reino p, Reino q, Random a, List<Noticia> n, Set<String> protegidos) {
@@ -348,11 +538,25 @@ public final class Mundo {
             n.add(new Noticia(Tipo.ATAQUE, atacante.id, defensor.id, atacante.nome + " está marchando contra " + defensor.nome));
             return;
         }
-        double fa = atacante.forca * atacante.ideologia.dano * (0.6 + a.nextDouble() * 0.8);
-        double fd = defensor.forca * defensor.ideologia.dano * (1.05 + defensor.muralha * 0.15) * (0.6 + a.nextDouble() * 0.8);
+        combate(atacante, defensor, a, n, 1);
+    }
+
+    /** tomou: além de vencer, o trono inimigo caiu. */
+    public record Combate(boolean venceu, boolean tomou, int perdas, int baixas) {}
+
+    private Combate combate(Reino atacante, Reino defensor, Random a, List<Noticia> n, double comando) {
+        int antesA = atacante.forca, antesD = defensor.forca;
+        double fa = atacante.forca * atacante.ideologia.dano * atacante.porte() * comando * (0.6 + a.nextDouble() * 0.8);
+        double fd = defensor.forca * defensor.ideologia.dano * defensor.porte() * (1.05 + defensor.muralha * 0.15) * (0.6 + a.nextDouble() * 0.8);
         atacante.forca = Math.max(3, atacante.forca - (int) (2 + fd * 0.12));
         defensor.forca = Math.max(0, defensor.forca - (int) (1 + fa * 0.12));
-        if (fa <= fd || defensor.forca > 5) return;
+        boolean tomou = fa > fd && defensor.forca <= 5;
+        Combate c = new Combate(fa > fd, tomou, antesA - atacante.forca, antesD - defensor.forca);
+        if (tomou) tomar(atacante, defensor, a, n);
+        return c;
+    }
+
+    private void tomar(Reino atacante, Reino defensor, Random a, List<Noticia> n) {
         String antigo = defensor.rei, dono = defensor.dono, era = defensor.nome;
         trocarRei(defensor, nomeNovo(a), a);
         defensor.ideologia = atacante.ideologia;
@@ -377,13 +581,16 @@ public final class Mundo {
         l.add("dia\t" + ultimoDia + "\t" + contador);
         for (Reino r : reinos.values())
             l.add(String.join("\t", "reino", r.id, limpo(r.nome), limpo(r.rei), r.dono, r.ideologia.name(), "" + r.x, "" + r.y, "" + r.z, "" + r.raio, "" + r.forca,
-                    "" + r.comida, "" + r.sucata, "" + r.fichas, "" + r.muralha, "" + r.muralhaPronta, "" + r.tensao, "" + r.madeira, "" + r.metal, "" + r.casas, "" + r.hortas));
+                    "" + r.comida, "" + r.sucata, "" + r.fichas, "" + r.muralha, "" + r.muralhaPronta, "" + r.tensao, "" + r.madeira, "" + r.metal, "" + r.casas, "" + r.hortas, "" + r.nivel, "" + r.ultimoAtaque));
         for (Obra o : obras) l.add(o.salvar());
         relacoes.forEach((k, v) -> l.add("rel\t" + k + "\t" + v));
         traidos.forEach(k -> l.add("traido\t" + k));
         respeito.forEach((k, v) -> l.add("resp\t" + k + "\t" + v));
         famas.forEach((k, f) -> l.add("fama\t" + k + "\t" + limpo(f.nome) + "\t" + f.forca + "\t" + f.crueldade));
         servos.forEach((k, v) -> l.add("servo\t" + k + "\t" + v));
+        for (String u : servos.keySet()) l.add(carreira(u) == null ? "" : carreira(u).salvar(u));
+        l.removeIf(String::isEmpty);
+        campanhas.forEach((k, c) -> l.add("campanha\t" + k + "\t" + c.atacante + "\t" + c.defensor + "\t" + c.prazo));
         vagas.forEach((k, v) -> l.add("vaga\t" + k + "\t" + v));
         return l;
     }
@@ -413,6 +620,10 @@ public final class Mundo {
                         r.casas = Integer.parseInt(c[19]);
                         r.hortas = Integer.parseInt(c[20]);
                     }
+                    if (c.length > 22) {
+                        r.nivel = Integer.parseInt(c[21]);
+                        r.ultimoAtaque = Long.parseLong(c[22]);
+                    }
                     m.reinos.put(r.id, r);
                 }
                 case "obra" -> m.obras.add(Obra.ler(c));
@@ -427,6 +638,8 @@ public final class Mundo {
                 }
                 case "vaga" -> m.vagas.put(c[1], Long.parseLong(c[2]));
                 case "servo" -> m.servos.put(c[1], c[2]);
+                case "carreira" -> m.carreiras.put(c[1], Carreira.ler(c));
+                case "campanha" -> m.campanhas.put(c[1], new Campanha(c[2], c[3], Long.parseLong(c[4])));
                 default -> { }
             }
         }

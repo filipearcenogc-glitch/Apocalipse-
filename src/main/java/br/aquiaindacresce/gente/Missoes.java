@@ -34,7 +34,12 @@ public final class Missoes {
     /** ENTREGAR leva material, LIMPAR derruba um chefe de bando, BUSCAR traz a encomenda de uma ruína. */
     public enum Tipo { ENTREGAR, LIMPAR, BUSCAR }
 
-    public record Missao(Tipo tipo, int de, int alvo, String item, int quantos, int premio, boolean feita, boolean posta) {
+    public record Missao(Tipo tipo, int de, int alvo, String item, int quantos, int premio, boolean feita, boolean posta, String rei) {
+        /** Quanto vale diante do rei que mandou. Vazio em rei é trabalho de acampamento. */
+        public int merito() {
+            return switch (tipo) { case ENTREGAR -> 8; case BUSCAR -> 12; case LIMPAR -> 16; };
+        }
+
         public Lugares.Lugar lugar() {
             return Lugares.TODOS.get(alvo);
         }
@@ -44,7 +49,7 @@ public final class Missoes {
         }
 
         private Missao com(boolean feita, boolean posta) {
-            return new Missao(tipo, de, alvo, item, quantos, premio, feita, posta);
+            return new Missao(tipo, de, alvo, item, quantos, premio, feita, posta, rei);
         }
     }
 
@@ -54,7 +59,10 @@ public final class Missoes {
         CompoundTag t = d.getCompound(CHAVE);
         int de = t.getInt("De"), alvo = t.getInt("Alvo");
         if (de >= Lugares.TODOS.size() || alvo >= Lugares.TODOS.size()) return null;
-        return new Missao(Tipo.valueOf(t.getString("Tipo")), de, alvo, t.getString("Item"), t.getInt("Quantos"), t.getInt("Premio"), t.getBoolean("Feita"), t.getBoolean("Posta"));
+        String rei = t.getString("Rei");
+        // Missão de rei só vale para quem ainda serve a ele.
+        if (!rei.isEmpty() && (Estado.de(j.server).servindo(j.getStringUUID()) == null || !Estado.de(j.server).servindo(j.getStringUUID()).id.equals(rei))) return null;
+        return new Missao(Tipo.valueOf(t.getString("Tipo")), de, alvo, t.getString("Item"), t.getInt("Quantos"), t.getInt("Premio"), t.getBoolean("Feita"), t.getBoolean("Posta"), t.getString("Rei"));
     }
 
     static void guardar(ServerPlayer j, Missao m) {
@@ -72,38 +80,51 @@ public final class Missoes {
         t.putInt("Premio", m.premio);
         t.putBoolean("Feita", m.feita);
         t.putBoolean("Posta", m.posta);
+        t.putString("Rei", m.rei);
         d.put(CHAVE, t);
     }
 
     /** O trabalho do dia neste acampamento. Perguntar de novo não muda a resposta. */
     public static Missao proposta(ServerLevel n, Lugares.Lugar l) {
-        int h = Ruido.hash(l.id(), (int) (n.getDayTime() / 24000L), 410) >>> 1;
-        Mundo m = Estado.de(n.getServer());
-        Lugares.Lugar covil = perto(l, h >>> 8, x -> x.tipo().bandido() && !Populacao.limpo(n, m, x)), ruina = perto(l, h >>> 12, x -> x.tipo().ruina());
+        return sortear(n, Estado.de(n.getServer()), Ruido.hash(l.id(), (int) (n.getDayTime() / 24000L), 410) >>> 1, l.id(), l.x(), l.z(), 520, "");
+    }
+
+    /** O rei sempre tem outra coisa para mandar: cada mérito ganho muda o pedido. */
+    static Missao propostaDoRei(ServerLevel n, Mundo m, br.aquiaindacresce.poder.Reino r, String quem) {
+        return sortear(n, m, Ruido.hash(r.id.hashCode() + m.carreira(quem).merito * 31, (int) (n.getDayTime() / 24000L), 411) >>> 1, 0, r.x, r.z, 900, r.id);
+    }
+
+    private static Missao sortear(ServerLevel n, Mundo m, int h, int de, int ox, int oz, int alcance, String rei) {
+        Lugares.Lugar covil = perto(ox, oz, alcance, h >>> 8, x -> x.tipo().bandido() && !Populacao.limpo(n, m, x)), ruina = perto(ox, oz, alcance, h >>> 12, x -> x.tipo().ruina());
         int longe = 0;
         Tipo t = switch (h % 5) { case 0, 1 -> Tipo.ENTREGAR; case 2, 3 -> covil == null ? Tipo.ENTREGAR : Tipo.LIMPAR; default -> ruina == null ? Tipo.ENTREGAR : Tipo.BUSCAR; };
-        if (t == Tipo.LIMPAR) longe = (int) Math.hypot(covil.x() - l.x(), covil.z() - l.z());
-        if (t == Tipo.BUSCAR) longe = (int) Math.hypot(ruina.x() - l.x(), ruina.z() - l.z());
-        if (t == Tipo.LIMPAR) return new Missao(t, l.id(), covil.id(), "", 0, 30 + longe / 25, false, false);
-        if (t == Tipo.BUSCAR) return new Missao(t, l.id(), ruina.id(), id(Itens.ENCOMENDA.get()), 1, 16 + longe / 20, false, false);
+        if (t == Tipo.LIMPAR) longe = (int) Math.hypot(covil.x() - ox, covil.z() - oz);
+        if (t == Tipo.BUSCAR) longe = (int) Math.hypot(ruina.x() - ox, ruina.z() - oz);
+        if (t == Tipo.LIMPAR) return new Missao(t, de, covil.id(), "", 0, 30 + longe / 25, false, false, rei);
+        if (t == Tipo.BUSCAR) return new Missao(t, de, ruina.id(), id(Itens.ENCOMENDA.get()), 1, 16 + longe / 20, false, false, rei);
         Item[] pede = {AquiAindaCresce.RETALHO.get(), Itens.TRAPO.get(), Itens.AGUA_LIMPA.get(), Itens.RACAO.get(), Armas.LEVE.get(), Itens.BANDAGEM.get()};
         int[] quanto = {16, 8, 4, 4, 10, 3}, paga = {12, 12, 14, 16, 20, 16};
         int k = (h >>> 5) % pede.length;
-        return new Missao(t, l.id(), l.id(), id(pede[k]), quanto[k], paga[k], false, false);
+        return new Missao(t, de, de, id(pede[k]), quanto[k], paga[k], false, false, rei);
     }
 
     private static String id(Item i) {
         return BuiltInRegistries.ITEM.getKey(i).toString();
     }
 
-    private static Lugares.Lugar perto(Lugares.Lugar l, int sorte, java.util.function.Predicate<Lugares.Lugar> qual) {
-        List<Lugares.Lugar> v = Lugares.aoRedor(l.x(), l.z(), 520).stream().filter(x -> x != l && x.zona() == l.zona() && qual.test(x))
-                .sorted(java.util.Comparator.comparingDouble(x -> Math.hypot(x.x() - l.x(), x.z() - l.z()))).limit(3).toList();
+    private static Lugares.Lugar perto(int ox, int oz, int alcance, int sorte, java.util.function.Predicate<Lugares.Lugar> qual) {
+        List<Lugares.Lugar> v = Lugares.aoRedor(ox, oz, alcance).stream().filter(x -> x.zona() == br.aquiaindacresce.mundo.Ilha.zona(ox, oz) && qual.test(x))
+                .sorted(java.util.Comparator.comparingDouble(x -> Math.hypot(x.x() - ox, x.z() - oz))).limit(3).toList();
         return v.isEmpty() ? null : v.get(sorte % v.size());
     }
 
     /** O pedido, na boca de quem pede. */
     static String pedido(Missao m) {
+        if (!m.rei.isEmpty()) return switch (m.tipo) {
+            case ENTREGAR -> "O depósito está sem " + new ItemStack(m.oItem()).getHoverName().getString().toLowerCase() + ". Quero " + m.quantos + ". De onde vem não é problema meu.";
+            case LIMPAR -> "Tem um bando mijando no meu quintal: " + m.lugar().nome() + ". Siga a fumaça preta e traga a notícia de que o chefe deles morreu.";
+            case BUSCAR -> "Um mensageiro meu caiu em " + m.lugar().nome() + " com uma encomenda. Ninguém mais precisa saber. Traga lacrada.";
+        };
         return switch (m.tipo) {
             case ENTREGAR -> "Estamos sem " + new ItemStack(m.oItem()).getHoverName().getString().toLowerCase() + ". Me traz " + m.quantos + " e eu te pago " + m.premio + " fichas.";
             case LIMPAR -> "Tem um bando nos matando aos poucos: " + m.lugar().nome() + ". Siga a fumaça preta e derrube o chefe deles. Pago " + m.premio + " fichas.";
@@ -111,18 +132,19 @@ public final class Missoes {
         };
     }
 
-    static String resumo(Missao m) {
+    static String resumo(Mundo w, Missao m) {
+        String casa = m.rei.isEmpty() ? Lugares.TODOS.get(m.de).nome() : w.reinos.get(m.rei).nome;
         return switch (m.tipo) {
-            case ENTREGAR -> "Levar " + m.quantos + " x " + new ItemStack(m.oItem()).getHoverName().getString() + " para " + Lugares.TODOS.get(m.de).nome();
-            case LIMPAR -> m.feita ? "Voltar a " + Lugares.TODOS.get(m.de).nome() + " para receber" : "Derrubar o chefe em " + m.lugar().nome();
-            case BUSCAR -> m.posta ? "Levar a encomenda para " + Lugares.TODOS.get(m.de).nome() : "Achar a encomenda em " + m.lugar().nome();
+            case ENTREGAR -> "Levar " + m.quantos + " x " + new ItemStack(m.oItem()).getHoverName().getString() + " para " + casa;
+            case LIMPAR -> m.feita ? "Voltar a " + casa + " para receber" : "Derrubar o chefe em " + m.lugar().nome();
+            case BUSCAR -> m.posta ? "Levar a encomenda para " + casa : "Achar a encomenda em " + m.lugar().nome();
         };
     }
 
     static void aceitar(ServerPlayer j, Missao m) {
         guardar(j, m);
-        Mapas.conhecer(j, m.lugar());
-        j.displayClientMessage(Component.literal(resumo(m) + "  (veja no mapa: M)").withStyle(ChatFormatting.GOLD), true);
+        if (m.rei.isEmpty() || m.tipo != Tipo.ENTREGAR) Mapas.conhecer(j, m.lugar());
+        j.displayClientMessage(Component.literal(resumo(Estado.de(j.server), m) + "  (veja no mapa: M)").withStyle(ChatFormatting.GOLD), true);
     }
 
     static boolean pronta(ServerPlayer j, Missao m) {
@@ -135,6 +157,18 @@ public final class Missoes {
         guardar(j, null);
         Bolso.dar(j, Armas.FICHA.get(), m.premio);
         Mundo w = Estado.de(j.server);
+        if (!m.rei.isEmpty()) {
+            br.aquiaindacresce.poder.Reino r = w.reinos.get(m.rei);
+            w.merecer(j.getStringUUID(), m.merito());
+            w.mudarRespeito(j.getStringUUID(), m.rei, 6);
+            if (m.tipo == Tipo.LIMPAR) w.fama(j.getStringUUID()).mudar(4, 0);
+            if (m.tipo == Tipo.ENTREGAR) {
+                if (m.oItem() == Itens.RACAO.get() || m.oItem() == Itens.AGUA_LIMPA.get()) r.comida += m.quantos * 6;
+                else r.sucata += 12;
+            }
+            j.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.7F, 0.8F);
+            return "Feito e bem feito. Isso vai para a sua conta.";
+        }
         w.mudarRespeito(j.getStringUUID(), "L" + m.de, 25);
         w.fama(j.getStringUUID()).mudar(m.tipo == Tipo.LIMPAR ? 4 : 1, -1);
         j.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.7F, 0.8F);
@@ -160,7 +194,7 @@ public final class Missoes {
             Missao m = atual(j);
             if (m != null && m.tipo == Tipo.LIMPAR && m.alvo == l.id() && !m.feita && j.distanceToSqr(s) < 160 * 160) {
                 guardar(j, m.com(true, false));
-                j.displayClientMessage(Component.literal(resumo(atual(j))).withStyle(ChatFormatting.GREEN), true);
+                j.displayClientMessage(Component.literal(resumo(Estado.de(j.server), atual(j))).withStyle(ChatFormatting.GREEN), true);
             }
         }
     }
@@ -184,7 +218,13 @@ public final class Missoes {
     public static void pontos(ServerPlayer j, List<EstadoDoMapa.Ponto> l) {
         Missao m = atual(j);
         if (m == null) return;
+        Mundo w = Estado.de(j.server);
+        if (!m.rei.isEmpty() && (m.feita || m.posta || m.tipo == Tipo.ENTREGAR)) {
+            br.aquiaindacresce.poder.Reino r = w.reinos.get(m.rei);
+            l.add(new EstadoDoMapa.Ponto(0, resumo(w, m), r.x, r.y, r.z));
+            return;
+        }
         Lugares.Lugar q = m.feita || m.posta ? Lugares.TODOS.get(m.de) : m.lugar();
-        l.add(new EstadoDoMapa.Ponto(0, resumo(m), q.x(), q.y(), q.z()));
+        l.add(new EstadoDoMapa.Ponto(0, resumo(w, m), q.x(), q.y(), q.z()));
     }
 }

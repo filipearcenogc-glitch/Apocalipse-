@@ -49,6 +49,14 @@ public final class Comandos {
                     Poder.passarDia(c.getSource().getServer(), Estado.de(c.getSource().getServer()));
                     return 1;
                 }))
+                .then(Commands.literal("cargo").then(Commands.argument("degrau", IntegerArgumentType.integer(0, 5)).executes(c -> {
+                    var k = Estado.de(c.getSource().getServer()).carreira(c.getSource().getPlayerOrException().getStringUUID());
+                    if (k == null) return 0;
+                    k.cargo = br.aquiaindacresce.poder.Cargo.values()[IntegerArgumentType.getInteger(c, "degrau")];
+                    k.merito = Math.max(k.merito, k.cargo.merito);
+                    c.getSource().sendSuccess(() -> Component.literal("Cargo = " + k.cargo.nome), false);
+                    return 1;
+                })))
                 .then(Commands.literal("fama").then(Commands.argument("forca", IntegerArgumentType.integer(0, 100)).executes(c -> {
                     int v = IntegerArgumentType.getInteger(c, "forca");
                     Estado.de(c.getSource().getServer()).fama(c.getSource().getPlayerOrException().getStringUUID()).forca = v;

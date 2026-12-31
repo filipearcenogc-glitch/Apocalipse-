@@ -95,6 +95,7 @@ public final class Populacao {
             if (!k.isEmpty() && e.isAlive()) v.put(k, e);
         }
         vivos = v;
+        Exercito.segundo(n, m);
         for (Reino r : m.reinos.values()) if (perto(js, r.x, r.z, r.raio + 80)) guarnicao(n, m, r);
         for (int i = 0; i < POSTOS.size(); i++) if (perto(js, POSTOS.get(i).x, POSTOS.get(i).z, POSTOS.get(i).raio + 80)) posto(n, m, POSTOS.get(i), i);
         for (ServerPlayer j : js) {
@@ -122,9 +123,14 @@ public final class Populacao {
     }
 
     static Sobrevivente criarEm(ServerLevel n, BlockPos b, Papel p, String reino) {
+        return criarEm(n, b, p, reino, s -> { });
+    }
+
+    static Sobrevivente criarEm(ServerLevel n, BlockPos b, Papel p, String reino, Consumer<Sobrevivente> antes) {
         Sobrevivente s = Gentes.SOBREVIVENTE.get().create(n);
         if (s == null) return null;
         s.moveTo(b.getX() + 0.5, b.getY(), b.getZ() + 0.5, n.getRandom().nextFloat() * 360, 0);
+        antes.accept(s);
         s.preparar(p, reino);
         n.addFreshEntity(s);
         return s;
@@ -192,7 +198,11 @@ public final class Populacao {
         for (int i = 0; i < Math.min(postos.size(), r.forca); i++) {
             int[] p = postos.get(i);
             boolean primeira = !m.vagas.containsKey(c + i);
-            ocupar(n, m, c + i, r.x + p[0], r.y + (r.novo() ? 0 : 1), r.z + p[1], i < 3 ? 5 : 9, primeira ? 0 : 14, gente, s -> s.preparar(Papel.SOLDADO, r.id));
+            ocupar(n, m, c + i, r.x + p[0], r.y + (r.novo() ? 0 : 1), r.z + p[1], i < 3 ? 5 : 9, primeira ? 0 : 14, gente, s -> {
+                // Reino que cresceu tem guarda mais bem treinada.
+                s.treino = r.novo() ? (r.nivel - 1) * 2 : Math.max(0, r.nivel - 3) * 3;
+                s.preparar(Papel.SOLDADO, r.id);
+            });
         }
     }
 

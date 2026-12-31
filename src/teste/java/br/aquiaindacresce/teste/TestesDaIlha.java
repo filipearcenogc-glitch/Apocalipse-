@@ -15,6 +15,7 @@ import br.aquiaindacresce.corpo.Corpo;
 import br.aquiaindacresce.corpo.Itens;
 import br.aquiaindacresce.corpo.Medidores;
 import br.aquiaindacresce.gente.Diversos;
+import br.aquiaindacresce.gente.Exercito;
 import br.aquiaindacresce.gente.Gentes;
 import br.aquiaindacresce.gente.Infectado;
 import br.aquiaindacresce.gente.Jardim;
@@ -30,6 +31,7 @@ import br.aquiaindacresce.mundo.Lugares;
 import br.aquiaindacresce.obras.Obra;
 import br.aquiaindacresce.obras.Planta;
 import br.aquiaindacresce.obras.Projeto;
+import br.aquiaindacresce.poder.Cargo;
 import br.aquiaindacresce.poder.Ideologia;
 import br.aquiaindacresce.poder.Mundo;
 import br.aquiaindacresce.poder.Reino;
@@ -283,6 +285,8 @@ public final class TestesDaIlha {
                 j.olhar(alvo[0]);
                 j.usarItem();
                 igual(Arma.balas(j.getMainHandItem()), a.f.pente() - 1, nome + " depois do tiro");
+                // Arma que espalha pode errar um tiro; cinco seguidos, não.
+                for (int i = 0; i < 5 && alvo[0].getHealth() >= vida; i++) Arma.disparar(n, j, a.f, 1, 1);
                 ok(alvo[0].getHealth() < vida, nome + " devia ferir a 6 blocos");
                 alvo[0].discard();
             });
@@ -305,15 +309,17 @@ public final class TestesDaIlha {
         aliado.virarAliado(j);
         h.startSequence().thenExecuteAfter(3, () -> {
             var frente = new net.minecraft.world.phys.Vec3(0, 0, 1);
+            // Altura fixa: um brutamontes atiraria por cima da cabeça do alvo.
+            java.util.function.Function<Sobrevivente, Vec3> alto = q -> new Vec3(q.getX(), p.getY() + 1.1, q.getZ());
             j.setHealth(20);
             float a = colega.getHealth(), b = fim.getHealth(), c = fimDoChefe.getHealth();
-            Arma.tiro(n, atira, atira.getEyePosition().subtract(0, 0.4, 0), frente, 20, 4);
+            Arma.tiro(n, atira, alto.apply(atira), frente, 20, 4);
             igual(colega.getHealth(), a, "vida do colega");
             ok(fim.getHealth() < b, "a bala devia seguir até o infectado");
-            Arma.tiro(n, aliado, aliado.getEyePosition().subtract(0, 0.4, 0), frente, 20, 4);
+            Arma.tiro(n, aliado, alto.apply(aliado), frente, 20, 4);
             igual(j.getHealth(), 20F, "vida do chefe");
             ok(fimDoChefe.getHealth() < c, "a bala do aliado devia seguir até o infectado");
-            Arma.tiro(n, rival, atira.getEyePosition().subtract(0, 0.4, 0), frente, 20, 4);
+            Arma.tiro(n, rival, alto.apply(atira), frente, 20, 4);
             ok(colega.getHealth() < a, "soldado de outro reino fere");
         }).thenSucceed();
     }
@@ -594,6 +600,229 @@ public final class TestesDaIlha {
             j.clicar("Declarar guerra");
             igual(m.relacao("B", eu), -1, "guerra declarada");
             ok(!m.seTrairam("B", eu), "guerra sem aliança não é traição");
+        }).thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "carreira", timeoutTicks = 900)
+    public static void carreiraNaCorte(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        BlockPos p = palco(n, 12);
+        Boneco j = jogador(n, "Servidor", p);
+        String id = j.getStringUUID();
+        Reino r = m.reinos.get("C");
+        Sobrevivente rei = gente(n, Papel.REI, "C", p.getX() + 2.5, p.getY(), p.getZ() + 0.5), a = gente(n, Papel.SOLDADO, "C", p.getX() - 4.5, p.getY(), p.getZ() + 0.5),
+                b = gente(n, Papel.SOLDADO, "C", p.getX() - 4.5, p.getY(), p.getZ() + 4.5), loja = gente(n, Papel.COMERCIANTE, "C", p.getX() + 0.5, p.getY(), p.getZ() - 2.5);
+        Runnable corte = () -> {
+            j.falarCom(rei);
+            j.clicar("Meu serviço");
+        };
+        h.startSequence().thenExecuteAfter(5, () -> {
+            j.falarCom(rei);
+            j.clicar("Jurar servir");
+            igual(m.servindo(id), r, "juramento");
+            corte.run();
+            ok(!j.temBotao("escolta") && !j.temBotao("exército") && !j.temBotao("cofre"), "servo não manda em nada");
+            j.clicar("Pedir promoção");
+            igual(m.carreira(id).cargo, Cargo.SERVO, "sem mérito não sobe");
+            // Missão.
+            j.clicar("Pedir uma missão");
+            j.clicar("Considere feito");
+            Missoes.Missao q = Missoes.atual(j);
+            ok(q != null && q.rei().equals("C") && q.merito() > 0, "missão do rei: " + q);
+            j.clicar("Sobre a minha missão");
+            for (int i = 0; i < 40 && q.tipo() != Missoes.Tipo.ENTREGAR; i++) {
+                j.clicar("Não vou conseguir");
+                m.carreira(id).merito = i + 1;
+                j.clicar("Pedir uma missão");
+                j.clicar("Considere feito");
+                q = Missoes.atual(j);
+            }
+            m.carreira(id).merito = 0;
+            igual(q.tipo(), Missoes.Tipo.ENTREGAR, "alguma entrega");
+            j.dar(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(q.item())), q.quantos());
+            corte.run();
+            j.clicar("Missão cumprida");
+            igual(m.carreira(id).merito, q.merito(), "mérito da missão");
+            ok(j.tem(Armas.FICHA.get()) >= q.premio() && Missoes.atual(j) == null, "missão paga e encerrada");
+            // Doação.
+            j.dar(AquiAindaCresce.RETALHO.get(), 64);
+            int sucata = r.sucata;
+            j.clicar("Contribuir");
+            j.clicar("16 x");
+            igual(r.sucata, sucata + 16, "sucata no cofre");
+            ok(m.carreira(id).merito > q.merito(), "doação dá mérito");
+            j.clicar("Voltar");
+            // Soldado: farda e desconto.
+            m.merecer(id, 20);
+            j.clicar("Pedir promoção");
+            igual(m.carreira(id).cargo, Cargo.SOLDADO, "promovido");
+            ok(j.tem(Itens.CONJUNTOS.stream().filter(c -> c.id().equals("forja")).findFirst().orElseThrow().pecas().get(1).get()) == 1, "ganhou a farda");
+            j.closeContainer();
+            j.falarCom(loja);
+            int antes = j.tem(Armas.FICHA.get());
+            j.dar(Armas.FICHA.get(), 20);
+            j.clicar("Clean Water");
+            igual(j.tem(Armas.FICHA.get()), antes + 17, "água de 3 com desconto ainda é 3");
+            j.clicar("Light Ammo");
+            igual(j.tem(Armas.FICHA.get()), antes + 9, "munição de 9 sai por 8");
+            j.closeContainer();
+            // Sargento: escolta.
+            m.merecer(id, 60);
+            corte.run();
+            j.clicar("Pedir promoção");
+            j.clicar("Pedir escolta");
+            igual(Exercito.escolta(j).size(), 2, "dois na escolta");
+            ok(a.seguindo && b.seguindo && !a.inimigo(j) && a.companheiro(j), "escolta obedece");
+            j.closeContainer();
+            j.ir(p.getX() + 11.5, p.getY(), p.getZ() - 9.5);
+        }).thenExecuteAfter(100, () -> {
+            ok(a.distanceTo(j) < 9 && b.distanceTo(j) < 9, "a escolta devia seguir: " + a.distanceTo(j) + " e " + b.distanceTo(j));
+            Sobrevivente x = gente(n, Papel.SAQUEADOR, "", p.getX() + 8.5, p.getY(), p.getZ() - 4.5);
+            x.hurt(n.damageSources().playerAttack(j), 1);
+            a.setTarget(x);
+            igual(a.getTarget(), x, "escolta luta contra bandido");
+            x.discard();
+            j.ir(p.getX() + 0.5, p.getY(), p.getZ() + 0.5);
+            // Capitão: melhorar o reino.
+            m.merecer(id, 100);
+            corte.run();
+            j.clicar("Dispensar a escolta");
+            ok(a.senhor == null && !b.seguindo, "dispensados");
+            j.clicar("Pedir promoção");
+            igual(m.carreira(id).cargo, Cargo.CAPITAO, "capitão");
+            r.sucata = 700;
+            r.fichas = 300;
+            r.comida = 100;
+            j.clicar("Melhorar o reino");
+            j.clicar("Subir para Cidade");
+            igual(r.nivel, 4, "o reino subiu");
+            int forca = r.forca;
+            j.clicar("Recrutar");
+            igual(r.forca, forca + 3, "recrutou");
+            j.clicar("Voltar");
+            ok(!j.temBotao("Aconselhar guerra"), "capitão não faz política");
+            // General e Mão do Rei.
+            m.merecer(id, 500);
+            j.clicar("Pedir promoção");
+            m.mudarRespeito(id, "C", 60);
+            j.clicar("Aconselhar guerra");
+            j.clicar("Guerra contra Toca Verde");
+            igual(m.relacao("C", "B"), -1, "guerra pedida pelo general");
+            ok(m.hostil("B", id), "inimigo do reino é inimigo do general");
+            j.clicar("Paz com Toca Verde");
+            igual(m.relacao("C", "B"), -1, "uma ordem grande por dia");
+            j.clicar("Voltar");
+            j.clicar("Pedir promoção");
+            igual(m.carreira(id).cargo, Cargo.MAO, "Mão do Rei");
+            int bolso = j.tem(Armas.FICHA.get());
+            r.fichas = 100;
+            j.clicar("Usar o cofre");
+            j.clicar("Usar o cofre");
+            igual(j.tem(Armas.FICHA.get()), bolso + 40, "cofre uma vez por dia");
+            j.clicar("O que cada cargo");
+            j.clicar("Voltar");
+            br.aquiaindacresce.gente.Poder.passarDia(n.getServer(), m);
+            igual(j.tem(Armas.FICHA.get()), bolso + 60, "salário da Mão do Rei");
+            // O rei cai sozinho: o trono é da Mão.
+            r.dono = "";
+            rei.kill();
+            igual(r.dono, id, "a Mão do Rei herda");
+            ok(m.servindo(id) == null, "quem reina não serve mais ali");
+        }).thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "ataque", timeoutTicks = 1600)
+    public static void comandarAtaque(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        Reino c = m.reinos.get("C"), d = m.reinos.get("D");
+        BlockPos p = palco(n, 8), sala = salaDoRei(n, d);
+        Boneco j = jogador(n, "General", p);
+        String id = j.getStringUUID();
+        Sobrevivente fornalha = gente(n, Papel.REI, "C", p.getX() + 2.5, p.getY(), p.getZ() + 0.5);
+        m.ultimoDia = 5;
+        m.jurar(id, "C");
+        m.merecer(id, 80);
+        while (m.promover(id) != null) { }
+        m.mudarRespeito(id, "C", 40);
+        c.forca = 30;
+        j.setInvulnerable(true);
+        Sobrevivente[] lobo = new Sobrevivente[1];
+        h.startSequence().thenExecuteAfter(5, () -> {
+            j.falarCom(fornalha);
+            j.clicar("Meu serviço");
+            j.clicar("Comandar o exército");
+            ok(!j.temBotao("Alfândega"), "só ataca inimigo");
+            j.clicar("Atacar Covil");
+            j.clicar("Eu vou na frente");
+            ok(m.campanhas.containsKey(id), "campanha marcada");
+            ok(m.recusaOrdem(br.aquiaindacresce.poder.Ordem.ATAQUE, id, d) != null, "um ataque por dia");
+            igual(Exercito.tropa(j).size(), 0, "longe do alvo não há tropa");
+            j.ir(sala.getX() + 0.5, sala.getY(), sala.getZ() + 6.5);
+            Cenario.povoar = true;
+        }).thenWaitUntil(() -> ok(!Exercito.tropa(j).isEmpty(), "a tropa devia chegar")).thenExecuteAfter(30, () -> {
+            ok(Exercito.tropa(j).size() >= 5, "tropa pequena: " + Exercito.tropa(j).size());
+            lobo[0] = n.getEntitiesOfClass(Sobrevivente.class, new AABB(sala).inflate(30), x -> x.papel == Papel.REI).stream().findFirst().orElse(null);
+            ok(lobo[0] != null || d.rei.isEmpty() || m.relacao("C", "D") == 1, "falta o rei do Covil");
+            if (lobo[0] != null) ok(Exercito.tropa(j).get(0).inimigo(lobo[0]), "a tropa devia querer o rei");
+        }).thenWaitUntil(() -> {
+            // A tropa luta sozinha; o golpe final sai mais rápido para o teste não depender da mira.
+            if (lobo[0] != null && lobo[0].isAlive()) lobo[0].setHealth(Math.min(lobo[0].getHealth(), 3));
+            ok(m.relacao("C", "D") == 1, "o rei ainda está de pé. tropa " + Exercito.tropa(j).size() + " rei " + (lobo[0] == null ? "?" : lobo[0].getHealth() + " alvo da tropa " + Exercito.tropa(j).stream().map(x -> String.valueOf(x.getTarget())).distinct().toList()));
+        }).thenExecute(() -> {
+            Cenario.povoar = false;
+            ok(d.dono.isEmpty(), "a terra é do rei, não do general");
+            igual(m.carreira(id).merito >= 80 + 45, true, "mérito da vitória");
+            ok(m.campanhas.isEmpty() && j.leu("Vitória"), "campanha encerrada");
+            // Agora com as próprias mãos: o servo escolhe.
+            m.guerrear("C", "B");
+            Sobrevivente mae = gente(n, Papel.REI, "B", j.getX() + 2, j.getY(), j.getZ());
+            mae.hurt(n.damageSources().playerAttack(j), 1000);
+            igual(m.reinos.get("B").dono, id, "quem mata leva");
+            j.clicar("Entregar a " + c.rei);
+            ok(m.reinos.get("B").dono.isEmpty() && m.relacao("C", "B") == 1 && m.servindo(id) == c, "trono entregue ao rei");
+        }).thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "subir", timeoutTicks = 600)
+    public static void subirOMeuReino(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        BlockPos p = palco(n, 10);
+        Boneco j = jogador(n, "Rainha", p), o = jogador(n, "Vassalo", p.south(3));
+        h.startSequence().thenExecuteAfter(70, () -> {
+            Reino r = fundar(n, j, p.east(3));
+            igual(r.nivel, 1, "começa como acampamento");
+            j.segurar(Items.AIR, 0);
+            j.dar(Armas.FICHA.get(), 40);
+            j.usarBloco(p.east(3));
+            j.clicar("Subir para Vila");
+            igual(r.nivel, 1, "não sobe de graça");
+            j.clicar("Guardar fichas");
+            j.clicar("Guardar fichas");
+            igual(r.fichas, 40, "fichas guardadas");
+            r.sucata = 80;
+            r.casas = 1;
+            j.clicar("Subir para Vila");
+            igual(r.nivel, 2, "virou vila");
+            igual(r.fichas + r.sucata, 0, "gastou");
+            ok(j.temBotao("Subir para Fortaleza"), "próximo degrau");
+            m.guerrear(r.id, "A");
+            j.clicar("Comandar o exército");
+            j.clicar("Atacar Alfândega");
+            ok(!j.temBotao("sem mim"), "reino fundado não ataca sem o dono");
+            j.clicar("Eu vou na frente");
+            ok(m.campanhas.containsKey(j.getStringUUID()), "rei também comanda");
+            // Outro jogador serve a esta rainha.
+            m.jurar(o.getStringUUID(), r.id);
+            j.falarCom(o);
+            j.clicar("Promover a Soldado");
+            igual(m.carreira(o.getStringUUID()).cargo, Cargo.SOLDADO, "promovido pela rainha");
+            o.getInventory().selected = 8;
+            o.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            o.usarBloco(p.east(3));
+            ok(o.temBotao("Contribuir"), "o servo usa a corte pelo trono: " + o.lido);
         }).thenSucceed();
     }
 

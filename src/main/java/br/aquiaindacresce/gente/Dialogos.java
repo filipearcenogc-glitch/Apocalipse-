@@ -69,6 +69,21 @@ public final class Dialogos {
             case "N" -> "O Professor sempre precisa de gente nova. Para... estudos.";
             default -> "Anda na linha. Aqui quem manda é " + r.rei + ".";
         };
+        br.aquiaindacresce.poder.Carreira patente = r == m.servindo(j.getStringUUID()) ? m.carreira(j.getStringUUID()) : null;
+        if (patente != null && patente.cargo != br.aquiaindacresce.poder.Cargo.SERVO) frase = "Às ordens, " + patente.cargo.nome.toLowerCase().replace("do rei", "do Rei") + ".";
+        if (j.getUUID().equals(s.senhor)) {
+            MenuDeBotoes.abrir(j, s, s.nomeCurto(), frase, List.of(
+                    botao(s.seguindo ? "Espere aqui" : "Me siga", p -> {
+                        s.seguindo = !s.seguindo;
+                        falar(p, s, s.seguindo ? "Atrás de você." : "Fico de olho.");
+                    }),
+                    botao(s.tropa ? "Pronto para a luta?" : "Pode voltar ao seu posto", p -> {
+                        falar(p, s, s.tropa ? "Diga onde e quem." : "Sim, senhor.");
+                        if (!s.tropa) s.voltarAoPosto();
+                    }),
+                    botao("Seguir caminho", MenuDeBotoes::fechar)));
+            return;
+        }
         MenuDeBotoes.abrir(j, s, s.nomeCurto(), frase, List.of(
                 botao("Como estão as coisas por aqui?", p -> falar(p, s, r.tensao > 55 ? "Baixa a voz. Tem gente querendo a cabeça de " + r.rei + "." : r.comida < 40 ? "Metade da ração. De novo." : "Comida tem. Bala também. É mais do que lá fora."), "Dá uma ideia da força deste reino"),
                 botao("Quem são os inimigos de vocês?", p -> {
@@ -86,7 +101,8 @@ public final class Dialogos {
         Fama f = m.fama(id);
         boolean aliado = m.relacao(r.id, eu) == 1, serve = r.id.equals(m.servos.get(id));
         List<Botao> b = new ArrayList<>();
-        b.add(botao(r.nome, null, "Rei: " + r.rei, "Regime: " + r.ideologia.nome, "Soldados: " + r.forca, "Respeito por você: " + m.respeito(id, r.id), "Sua fama: " + f.titulo()));
+        b.add(botao(r.nome, null, "Rei: " + r.rei, "Regime: " + r.ideologia.nome, "Nível " + r.nivel + ": " + r.nomeDoNivel(), "Soldados: " + r.forca + " de " + r.teto(), "Respeito por você: " + m.respeito(id, r.id), "Sua fama: " + f.titulo()));
+        if (serve) b.add(botao("Meu serviço: " + m.carreira(id).cargo.nome, p -> Corte.abrir(p, s, r), "Missões, promoção e ordens"));
         b.add(botao("Oferecer tributo", p -> {
             if (!Bolso.tirar(p, Armas.FICHA.get(), 10)) falar(p, s, "Dez fichas. Conta de novo.");
             else {
@@ -123,14 +139,16 @@ public final class Dialogos {
                 falar(p, s, "Traidor não serve ninguém.");
                 return;
             }
-            m.servos.put(id, r.id);
-            m.mudarRespeito(id, r.id, 15);
-            falar(p, s, "Então de joelhos. Você recebe 3 fichas por dia e chega perto quando eu chamar.");
-        }, "Passe livre e pagamento por dia", "Um servo sempre está perto do trono..."));
+            Exercito.recuar(p, m, "Você trocou de lado. A tropa voltou para casa.");
+            Exercito.dispensar(p);
+            m.jurar(id, r.id);
+            falar(p, s, "Então de joelhos. Começa como servo e recebe 3 fichas por dia. O resto você conquista.");
+        }, m.servindo(id) == null ? "Do servo à Mão do Rei: cada cargo dá mais poder" : "Você abandona " + m.servindo(id).nome));
         b.add(botao(aliado || serve ? "Trair" : "Declarar guerra", p -> {
             if (aliado || serve) {
                 m.trair(r.id, eu);
-                m.servos.remove(id);
+                if (serve) Exercito.recuar(p, m, "Você traiu quem mandava na tropa.");
+                if (serve) m.deixar(id);
                 f.mudar(4, 8);
             } else {
                 m.guerrear(r.id, eu);
@@ -140,7 +158,7 @@ public final class Dialogos {
             if (meu != null) m.trair(r.id, meu.id);
             Poder.anunciar(p.server, p.getGameProfile().getName() + (aliado || serve ? " traiu " : " declarou guerra a ") + r.nome);
         }, aliado || serve ? "Não tem volta" : "Todos daqui vão atirar em você"));
-        MenuDeBotoes.abrir(j, s, r.rei, aliado ? "Meu aliado. Entre, sente. O que você precisa?" : serve ? "Ajoelhe e fale." : switch (r.id) {
+        MenuDeBotoes.abrir(j, s, r.rei, aliado ? "Meu aliado. Entre, sente. O que você precisa?" : serve ? m.carreira(id).cargo.ordinal() < 2 ? "Ajoelhe e fale." : m.carreira(id).cargo.nome + ". Fale." : switch (r.id) {
             case "A" -> "Seja bem-vindo ao último lugar onde dinheiro vale alguma coisa. Compra, vende ou incomoda?";
             case "B" -> "A mata me contou que você vinha. Ela não disse se era para te dar comida ou te dar de comer.";
             case "C" -> "Fala rápido. O ferro esfria e eu perco a paciência.";
@@ -171,7 +189,8 @@ public final class Dialogos {
         }
         if (r != null) {
             v.add(new Oferta(Itens.RADIO.get(), 1, 34));
-            for (Itens.Conjunto c : Itens.CONJUNTOS) if (c.id().equals(switch (z) { case "A" -> "alfandega"; case "B" -> "cacador"; case "C" -> "forja"; case "D" -> "militar"; default -> "ossos"; })) {
+            Itens.Conjunto c = Corte.farda(z);
+            {
                 int[] preco = {40, 70, 58, 34};
                 for (int i = 0; i < 4; i++) v.add(new Oferta(c.pecas().get(i).get(), 1, c.id().equals("cacador") ? preco[i] * 2 / 3 : c.id().equals("forja") ? preco[i] * 3 / 2 : preco[i]));
             }
@@ -180,7 +199,9 @@ public final class Dialogos {
             if (z.equals("B")) v.addAll(List.of(new Oferta(Items.ARROW, 10, 6), new Oferta(Armas.BESTA.get(), 1, 55)));
         } else if (s.papel == Papel.ARMEIRO) for (var x : Itens.ESTRADA.pecas()) v.add(new Oferta(x.get(), 1, 26));
         List<Botao> b = new ArrayList<>();
-        b.add(botao("Suas fichas: " + Bolso.contar(j, Armas.FICHA.get()), null));
+        int desconto = Corte.desconto(j, r);
+        b.add(desconto == 0 ? botao("Suas fichas: " + Bolso.contar(j, Armas.FICHA.get()), null) : botao("Suas fichas: " + Bolso.contar(j, Armas.FICHA.get()), null, "Desconto do seu cargo: " + desconto + "%"));
+        if (desconto > 0) v.replaceAll(o -> new Oferta(o.item, o.quantos, Math.max(1, Math.round(o.preco * (100 - desconto) / 100F))));
         for (Oferta o : v) b.add(produto(o.item, o.quantos, new net.minecraft.world.item.ItemStack(o.item).getHoverName().getString() + (o.quantos > 1 ? " x" + o.quantos : ""), p -> {
             if (!Bolso.tirar(p, Armas.FICHA.get(), o.preco)) falar(p, s, "Sem ficha, sem conversa.");
             else {
@@ -363,8 +384,25 @@ public final class Dialogos {
         String id = j.getStringUUID();
         List<Botao> b = new ArrayList<>();
         Fama f = m.fama(id);
-        b.add(botao(r.nome, null, "Soldados: " + r.forca, "Comida: " + r.comida, "Sucata: " + r.sucata, "Fichas: " + r.fichas,
+        b.add(botao(r.nome, null, "Nível " + r.nivel + ": " + r.nomeDoNivel(), "Soldados: " + r.forca + " de " + r.teto(), "Comida: " + r.comida, "Sucata: " + r.sucata, "Fichas: " + r.fichas,
                 "Clima: " + (r.tensao > 60 ? "pesado demais" : r.tensao > 35 ? "tenso" : "calmo"), "Fama: " + f.titulo() + " (força " + f.forca + ", crueldade " + f.crueldade + ")"));
+        if (r.proximoNivel() != null) b.add(botao("Subir para " + r.proximoNivel(), p -> {
+            if (r.subir()) {
+                Poder.anunciar(p.server, r.nome + " cresceu. Agora é " + r.nomeDoNivel());
+                p.playNotifySound(net.minecraft.sounds.SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, net.minecraft.sounds.SoundSource.PLAYERS, 0.7F, 0.8F);
+                MenuDeBotoes.respondeu(p, "O reino cresceu. Agora cabem " + r.teto() + " soldados.");
+            } else MenuDeBotoes.respondeu(p, "Ainda falta: " + r.faltaParaSubir() + ".");
+            trono(p, r);
+        }, r.faltaParaSubir().isEmpty() ? "Custa " + r.sucataParaSubir() + " de sucata e " + r.fichasParaSubir() + " fichas. Já dá" : "Falta " + r.faltaParaSubir()));
+        b.add(botao("Comandar o exército", p -> Exercito.escolherAlvo(p, null, r, m, (x, o) -> m.recusaAtaque(r, o, r.novo() ? 0 : 6), x -> trono(x, r)), "Ataca um reino com quem você está em guerra"));
+        if (!r.novo()) {
+            int com = Exercito.escolta(j).size();
+            b.add(botao(com > 0 ? "Dispensar a escolta" : "Chamar escolta", p -> {
+                if (com > 0) Exercito.dispensar(p);
+                else MenuDeBotoes.respondeu(p, Exercito.chamar(p, r, 8) + " guardas agora seguem você.");
+                trono(p, r);
+            }, com > 0 ? com + " guardas com você" : "Até 8 guardas seguem você"));
+        }
         b.add(botao("Regime: " + r.ideologia.nome, p -> {
             r.ideologia = r.ideologia.proxima();
             r.tensao = Math.min(100, r.tensao + 8);
@@ -385,6 +423,12 @@ public final class Dialogos {
             Bolso.dar(p, Armas.FICHA.get(), n);
             trono(p, r);
         }, "Tira até 20 do cofre"));
+        b.add(botao("Guardar fichas", p -> {
+            int n = Math.min(20, Bolso.contar(p, Armas.FICHA.get()));
+            Bolso.tirar(p, Armas.FICHA.get(), n);
+            r.fichas += n;
+            trono(p, r);
+        }, "Põe até 20 no cofre", "Subir de nível custa fichas"));
         b.add(botao("Dar um banquete", p -> {
             if (r.comida >= 40) {
                 r.comida -= 40;

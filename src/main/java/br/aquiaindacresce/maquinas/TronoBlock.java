@@ -73,6 +73,7 @@ public final class TronoBlock extends Block {
             Reino r = Estado.de(j.server).em(p.getX(), p.getZ());
             if (r == null) j.displayClientMessage(Component.literal("Um trono sem reino"), true);
             else if (r.dono.equals(j.getStringUUID())) Dialogos.trono(j, r);
+            else if (r.deJogador() && r == Estado.de(j.server).servindo(j.getStringUUID())) br.aquiaindacresce.gente.Corte.abrir(j, null, r);
             else j.displayClientMessage(Component.literal("Este trono é de " + r.rei + ". Só há um jeito de sentar nele.").withStyle(ChatFormatting.RED), true);
         }
         return InteractionResult.sidedSuccess(n.isClientSide);

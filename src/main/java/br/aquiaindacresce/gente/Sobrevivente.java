@@ -65,6 +65,10 @@ public final class Sobrevivente extends PathfinderMob {
     public UUID senhor;
     public final Lealdade lealdade = new Lealdade(20, 30, 0);
     public boolean seguindo, traidor, rendido, construtor;
+    /** Veio para um ataque comandado por um jogador. Some quando a batalha acaba. */
+    public boolean tropa;
+    private BlockPos posto;
+    private int raioDoPosto;
     public int treino, oficio;
     private long ultimoDia = -1;
     private boolean ofendido;
@@ -190,7 +194,28 @@ public final class Sobrevivente extends PathfinderMob {
         setPersistenceRequired();
         setCustomName(Component.literal(nomeCurto() + ", aliado de " + j.getGameProfile().getName()));
         Reino r = mundo().reinoDe(j.getStringUUID());
-        if (r != null) r.forca = Math.min(Reino.FORCA_MAXIMA, r.forca + 1);
+        if (r != null) r.somarForca(1);
+    }
+
+    /** Guarda que passa a andar com quem o rei mandou. O posto continua sendo dele. */
+    void escoltar(ServerPlayer j) {
+        posto = hasRestriction() ? getRestrictCenter() : blockPosition();
+        raioDoPosto = hasRestriction() ? (int) getRestrictRadius() : 6;
+        senhor = j.getUUID();
+        seguindo = true;
+        clearRestriction();
+    }
+
+    void voltarAoPosto() {
+        senhor = null;
+        seguindo = false;
+        if (posto == null || posto.distSqr(blockPosition()) > 70 * 70) discard();
+        else restrictTo(posto, raioDoPosto);
+    }
+
+    /** Soldado que obedece a um jogador, na escolta ou num ataque. */
+    private boolean comandado() {
+        return papel == Papel.SOLDADO && senhor != null;
     }
 
     public void prender(ServerPlayer j) {
@@ -260,7 +285,7 @@ public final class Sobrevivente extends PathfinderMob {
     public void setTarget(LivingEntity e) {
         if (e != null && !level().isClientSide) {
             // Só briga com inimigo, com quem o feriu, ou com quem o chefe está enfrentando.
-            ServerPlayer j = papel == Papel.ALIADO ? chefe() : null;
+            ServerPlayer j = papel == Papel.ALIADO || comandado() ? chefe() : null;
             boolean motivo = inimigo(e) || e == getLastHurtByMob() || j != null && (e == j.getLastHurtByMob() || e == j.getLastHurtMob());
             if (!podeLutar() || companheiro(e) || !motivo) e = null;
         }
@@ -381,7 +406,15 @@ public final class Sobrevivente extends PathfinderMob {
         if (tickCount % 200 == 0 && getTarget() == null) heal(1);
         if (senhor == null) return;
         ServerPlayer j = chefe();
-        if (papel == Papel.ALIADO && !traidor && getTarget() == null && j != null && distanceToSqr(j) < 900) {
+        if (comandado() && !tropa) {
+            Reino r = mundo().reinos.get(reino);
+            boolean manda = j != null && r != null && (r.dono.equals(j.getStringUUID()) || r == mundo().servindo(j.getStringUUID()));
+            if (!manda) {
+                voltarAoPosto();
+                return;
+            }
+        }
+        if ((papel == Papel.ALIADO || comandado()) && !traidor && getTarget() == null && j != null && distanceToSqr(j) < 900) {
             LivingEntity e = j.getLastHurtByMob() != null ? j.getLastHurtByMob() : j.getLastHurtMob();
             if (e != null && e.isAlive() && j.tickCount - Math.max(j.getLastHurtByMobTimestamp(), j.getLastHurtMobTimestamp()) < 200) setTarget(e);
         }
@@ -483,7 +516,10 @@ public final class Sobrevivente extends PathfinderMob {
             ofendido = true;
             if (m.relacao(reino, Mundo.chave(id)) == 1 || reino.equals(m.servos.get(id))) {
                 m.trair(reino, Mundo.chave(id));
-                m.servos.remove(id);
+                if (reino.equals(m.servos.get(id))) {
+                    Exercito.recuar(j, m, "Você traiu quem mandava na tropa.");
+                    m.deixar(id);
+                }
                 Poder.anunciar(getServer(), j.getGameProfile().getName() + " traiu " + m.reinos.get(reino).nome);
             } else m.mudarRespeito(id, reino, -25);
         }
@@ -559,13 +595,13 @@ public final class Sobrevivente extends PathfinderMob {
 
     @Override
     public boolean removeWhenFarAway(double d) {
-        return papel != Papel.ALIADO && papel != Papel.PRISIONEIRO && papel != Papel.PERDIDO && Populacao.vaga(this).isEmpty();
+        return papel != Papel.ALIADO && papel != Papel.PRISIONEIRO && papel != Papel.PERDIDO && !(tropa && seguindo) && Populacao.vaga(this).isEmpty();
     }
 
     /** Quem tem lugar fixo não vai para o save: volta ao lugar dele quando alguém se aproxima. */
     @Override
     public boolean shouldBeSaved() {
-        return super.shouldBeSaved() && Populacao.vaga(this).isEmpty();
+        return super.shouldBeSaved() && !tropa && Populacao.vaga(this).isEmpty();
     }
 
     @Override
