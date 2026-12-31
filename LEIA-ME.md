@@ -91,7 +91,7 @@ Fale com um rei e escolha **Jurar servir**. Depois, **Meu serviço** abre a cort
 - **Mercadores:** todo reino da ilha tem comerciante, armeiro e médico, na praça em frente ao trono. O nome aparece sobre a cabeça, eles aparecem no mapa (M) quando você está no reino, e qualquer soldado responde *Onde ficam os mercadores?* fazendo-os brilhar. Com 25 de confiança, o comerciante abre um estoque especial.
 - **No reino que você fundou:** o comerciante chega na Vila, o armeiro na Fortaleza e o médico na Cidade.
 - **Servo leal:** fica ao lado do trono e atende o rei e quem tem 25 de confiança. Nunca trai. Quando você chega, ele vem oferecer ajuda.
-  1. Escolha **Escolher a minha casa**, leve-o até lá e diga **Minha casa é aqui**. Ele põe seis baús com etiqueta: armas, munição, roupas, comida e remédio, material, fichas e diversos.
+  1. Escolha **Escolher a minha casa**, leve-o até lá e diga **Minha casa é aqui**. Ele põe seis baús, cada um com seu nome (aparece ao abrir): armas, munição, roupas, comida e remédio, material, fichas e diversos.
   2. **Guarde o que eu trouxe** leva a mochila e separa tudo. A barra de baixo e o que você veste ficam.
   3. **Traga uma coisa para mim** faz o caminho inverso. Só você abre os seus baús, a não ser que haja guerra.
 

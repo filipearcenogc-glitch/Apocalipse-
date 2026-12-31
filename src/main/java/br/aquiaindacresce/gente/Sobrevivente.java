@@ -439,7 +439,8 @@ public final class Sobrevivente extends PathfinderMob {
     /** Aliado e prisioneiro andam atrás do jogador. */
     private static final class Seguir extends Goal {
         private final Sobrevivente s;
-        private int relogio;
+        private int relogio, parado;
+        private double perto;
 
         Seguir(Sobrevivente s) {
             this.s = s;
@@ -449,13 +450,25 @@ public final class Sobrevivente extends PathfinderMob {
         @Override
         public boolean canUse() {
             ServerPlayer j = s.guia();
-            return s.seguindo && !s.traidor && j != null && j.level() == s.level() && s.distanceToSqr(j) > 36;
+            return s.seguindo && !s.traidor && j != null && j.level() == s.level() && longe(j, 36);
         }
 
         @Override
         public boolean canContinueToUse() {
             ServerPlayer j = s.guia();
-            return s.seguindo && j != null && s.distanceToSqr(j) > 9;
+            return s.seguindo && j != null && longe(j, 9);
+        }
+
+        /** Para o servo leal, do outro lado da parede ainda é longe. */
+        private boolean longe(ServerPlayer j, double limite) {
+            double d = s.distanceToSqr(j);
+            return d > limite || s.papel == Papel.SERVO_LEAL && d > 2 && !s.hasLineOfSight(j);
+        }
+
+        @Override
+        public void start() {
+            relogio = parado = 0;
+            perto = Double.MAX_VALUE;
         }
 
         @Override
@@ -467,7 +480,13 @@ public final class Sobrevivente extends PathfinderMob {
             Reino r = s.mundo().reinoDe(j.getStringUUID());
             boolean enrola = s.papel == Papel.ALIADO && s.lealdade.risco(r == null ? Ideologia.COMERCIO : r.ideologia) > 40;
             s.getNavigation().moveTo(j, enrola ? 0.8 : 1.2);
-            if (s.distanceToSqr(j) > 40 * 40 && j.onGround()) s.teleportTo(j.getX(), j.getY(), j.getZ());
+            // O servo leal dá um jeito: porta fechada, escada ou muro no caminho não o deixam para trás.
+            double d = s.distanceToSqr(j);
+            if (d < perto - 1) {
+                perto = d;
+                parado = 0;
+            } else parado++;
+            if ((d > 40 * 40 || s.papel == Papel.SERVO_LEAL && parado >= 4) && (j.onGround() || !s.level().noCollision(j, j.getBoundingBox().move(0, -0.6, 0)))) s.teleportTo(j.getX(), j.getY(), j.getZ());
         }
     }
 

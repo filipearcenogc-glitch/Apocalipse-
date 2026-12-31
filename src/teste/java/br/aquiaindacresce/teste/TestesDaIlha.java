@@ -1090,8 +1090,10 @@ public final class TestesDaIlha {
             j.falarCom(s[0]);
             j.clicar("Escolher a minha casa");
             j.ir(casa.getX() + 0.5, casa.getY(), casa.getZ() + 0.5);
-            s[0].teleportTo(casa.getX() + 1.5, casa.getY(), casa.getZ() + 1.5);
-        }).thenExecuteAfter(5, () -> {
+            // Porta emparedada: mesmo assim ele chega.
+            for (int k = 0; k < 2; k++) n.setBlock(casa.offset(0, k, 4), Blocks.STONE.defaultBlockState(), 2);
+            s[0].teleportTo(casa.getX() + 0.5, casa.getY(), casa.getZ() + 5.5);
+        }).thenWaitUntil(() -> ok(s[0].distanceToSqr(j) < 9 && s[0].hasLineOfSight(j), "o servo não chegou: " + s[0].position())).thenExecuteAfter(5, () -> {
             j.falarCom(s[0]);
             j.clicar("Minha casa é aqui");
             j.getInventory().clearContent();
@@ -1180,6 +1182,9 @@ public final class TestesDaIlha {
                 boolean firme = n.getBlockState(b.set(x, y - 1, z)).isCollisionShapeFullBlock(n, b) && n.getBlockState(b.set(x, y - 2, z)).isCollisionShapeFullBlock(n, b);
                 boolean livre = true;
                 for (int k = 0; k < 30; k++) livre &= n.getBlockState(b.set(x, y + k, z)).isAir();
+                // Destroço da ilha não pode virar remendo no chão novo.
+                int nat = Ilha.altura(x, z);
+                if (nat < y - 1) firme &= n.getBlockState(b.set(x, y - 1, z)).is(br.aquiaindacresce.geracao.GeradorDaIlha.estado(br.aquiaindacresce.mundo.Gerador.gerar(x >> 4, z >> 4).ler(x, nat, z)).getBlock());
                 if (firme && livre) continue;
                 if (++errado < 8) q.append(x - X).append(",").append(z - Z).append(" ").append(n.getBlockState(b.set(x, y - 1, z))).append(n.getBlockState(b.set(x, y, z))).append("; ");
             }

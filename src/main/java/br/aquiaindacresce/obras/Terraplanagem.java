@@ -165,7 +165,7 @@ public final class Terraplanagem {
             firmes = vazio ? 0 : firmes + 1;
             Bloco quero = y == chao ? pele : y > chao - 4 ? carne : Bloco.PEDRA;
             // Terra que já estava no lugar certo fica como está.
-            if (vazio || y == chao && natural != chao || y > chao - 4 && natural > chao && !solto(e)) n.setBlock(b, GeradorDaIlha.estado(quero), QUIETO);
+            if (vazio || y > natural || y == chao && natural != chao || y > chao - 4 && natural > chao && !solto(e)) n.setBlock(b, GeradorDaIlha.estado(quero), QUIETO);
         }
         for (Entity e : n.getEntities((Entity) null, new AABB(x, Math.min(chao, natural) - 2, z, x + 1, chao + 1, z + 1), k -> !k.isSpectator())) if (e.getY() < chao + 1 && e.getY() > chao - 14) e.teleportTo(e.getX(), chao + 1.0, e.getZ());
     }

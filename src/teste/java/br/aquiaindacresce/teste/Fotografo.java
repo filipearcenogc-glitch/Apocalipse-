@@ -101,6 +101,14 @@ final class Fotografo {
                 else if (mc.screen instanceof AbstractContainerScreen<?> t) mc.gameMode.handleInventoryMouseClick(t.getMenu().containerId, Integer.parseInt(v), 0, ClickType.PICKUP, j);
                 else System.out.println("[roteiro] nenhum menu aberto");
             }
+            case "opcao" -> {
+                int i = -1;
+                if (mc.screen instanceof br.aquiaindacresce.cliente.TelaDeConversa t) {
+                    for (int k = 0; k < t.c.opcoes().size() && i < 0; k++) if (t.c.opcoes().get(k).texto().contains(v)) i = k;
+                    if (i >= 0) t.escolher(i);
+                }
+                if (i < 0) System.out.println("[roteiro] sem opção: " + v);
+            }
             case "menu" -> {
                 if (mc.screen instanceof br.aquiaindacresce.cliente.TelaDeConversa t) for (int i = 0; i < t.c.opcoes().size(); i++) System.out.println("[menu] " + i + " " + t.c.opcoes().get(i).texto());
                 if (mc.screen instanceof AbstractContainerScreen<?> t) for (int i = 0; i < t.getMenu().slots.size() - 36; i++) if (t.getMenu().getSlot(i).hasItem()) System.out.println("[menu] " + i + " " + t.getMenu().getSlot(i).getItem().getHoverName().getString());

@@ -138,7 +138,7 @@ public final class ServoLeal {
             }
             m.moradias.put(chave(p, r), new int[] {p.getBlockX(), p.getBlockY(), p.getBlockZ()});
             s.voltarAoPosto();
-            Dialogos.falar(p, s, "Deixei " + caixas + " baús com etiqueta. Só você abre. Me chame sempre que chegar.");
+            Dialogos.falar(p, s, "Deixei " + caixas + " baús. O nome de cada um aparece ao abrir, e só você abre. Me chame sempre que chegar.");
         }, "Fique de pé dentro da casa que você escolheu", "Ele põe um baú para cada tipo de coisa"));
         else if (casa != null) {
             b.add(botao("Guarde o que eu trouxe", p -> guardar(p, s, m, r), "Leva tudo da mochila e separa por tipo", "A barra de baixo e a roupa ficam com você"));
