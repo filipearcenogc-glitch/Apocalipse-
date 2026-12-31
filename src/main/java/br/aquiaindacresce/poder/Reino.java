@@ -180,6 +180,10 @@ public final class Reino {
         return NIVEIS[nivel];
     }
 
+    public static String nomeDoNivel(int n) {
+        return NIVEIS[n];
+    }
+
     public String proximoNivel() {
         return nivel >= NIVEL_MAXIMO ? null : NIVEIS[nivel + 1];
     }

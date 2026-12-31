@@ -37,13 +37,15 @@ import net.minecraft.world.phys.Vec3;
 
 /** O miolo de todas as máquinas. */
 public final class MaquinaBE extends BlockEntity {
-    private static final int LOTE = 100, CHEIO = 512;
+    private static final int CHEIO = 512;
 
     private UUID dono;
     /** Gerador: segundos de combustível. Torreta: balas. */
     private int carga;
     private int polvora, cobre, sucata, saida, receita, progresso;
     private boolean energia;
+    /** Nível do reino de jogador onde a fábrica está; zero fora de um. */
+    private int reino;
 
     public MaquinaBE(BlockPos p, BlockState s) {
         super(Blocos.MAQUINA.get(), p, s);
@@ -62,6 +64,15 @@ public final class MaquinaBE extends BlockEntity {
         return switch (receita) { case 0 -> Armas.LEVE.get(); case 1 -> Armas.PESADA.get(); default -> Armas.CARTUCHO.get(); };
     }
 
+    private int medirReino(ServerLevel n) {
+        br.aquiaindacresce.poder.Reino r = Estado.de(n.getServer()).em(worldPosition.getX(), worldPosition.getZ());
+        return r != null && r.deJogador() ? r.nivel : 0;
+    }
+
+    private int pede() {
+        return br.aquiaindacresce.poder.Oficina.nivel(br.aquiaindacresce.guerra.Bancada.nome(produto()));
+    }
+
     private int rende() {
         return switch (receita) { case 0 -> 10; case 1 -> 6; default -> 4; };
     }
@@ -78,7 +89,7 @@ public final class MaquinaBE extends BlockEntity {
                 n.playSound(null, p, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, 0.4F, 2);
                 n.sendParticles(ParticleTypes.ELECTRIC_SPARK, e.getX(), e.getY() + 0.8, e.getZ(), 8, 0.3, 0.4, 0.3, 0.1);
             }
-        if (m.tipo() == Tipo.FABRICA && m.polvora > 0 && m.cobre > 0 && m.sucata > 0 && m.saida + m.rende() <= CHEIO && ++m.progresso >= LOTE) {
+        if (m.tipo() == Tipo.FABRICA && m.reino >= m.pede() && m.polvora > 0 && m.cobre > 0 && m.sucata > 0 && m.saida + m.rende() <= CHEIO && ++m.progresso >= br.aquiaindacresce.poder.Oficina.lote(m.reino)) {
             m.progresso = 0;
             m.polvora--;
             m.cobre--;
@@ -104,7 +115,10 @@ public final class MaquinaBE extends BlockEntity {
             case SOLAR -> liga = n.isDay() && !n.isRaining() && n.canSeeSky(p.above());
             default -> {
                 // Conferir a rede inteira custa caro; a cada 2 segundos basta.
-                if (Math.floorMod(n.getGameTime() / 20 + p.asLong(), 2) == 0) energia = Energia.medir(n, p).basta();
+                if (Math.floorMod(n.getGameTime() / 20 + p.asLong(), 2) == 0) {
+                    energia = Energia.medir(n, p).basta();
+                    if (tipo() == Tipo.FABRICA) reino = medirReino(n);
+                }
                 liga = energia;
             }
         }
@@ -184,8 +198,10 @@ public final class MaquinaBE extends BlockEntity {
                     Bolso.dar(j, produto(), saida);
                     saida = 0;
                 }
-                avisar(j, (energia ? "" : "SEM ENERGIA | ") + "Faz: " + new ItemStack(produto()).getHoverName().getString() + " | Pólvora " + polvora + ", cobre " + cobre + ", sucata " + sucata + " | Pronta: " + saida,
-                        energia ? ChatFormatting.WHITE : ChatFormatting.RED);
+                reino = medirReino(n);
+                boolean sabe = reino >= pede();
+                avisar(j, (energia ? "" : "SEM ENERGIA | ") + (sabe ? "" : reino == 0 ? "SÓ TRABALHA DENTRO DO SEU REINO | " : "PEDE " + br.aquiaindacresce.poder.Reino.nomeDoNivel(pede()).toUpperCase() + " | ") + "Faz: " + new ItemStack(produto()).getHoverName().getString() + " | Pólvora " + polvora + ", cobre " + cobre + ", sucata " + sucata + " | Pronta: " + saida,
+                        energia && sabe ? ChatFormatting.WHITE : ChatFormatting.RED);
             }
             case TORRETA -> {
                 if (mao.is(Armas.LEVE.get())) {

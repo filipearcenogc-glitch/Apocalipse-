@@ -390,13 +390,57 @@ public final class TestesDaIlha {
             ok(j.leu("SEM ENERGIA") && j.leu("Pronta: 0"), "fábrica sem energia não produz: " + j.lido);
             j.segurar(Items.COAL, 5);
             j.usarBloco(ger);
-        }).thenExecuteAfter(400, () -> {
+        }).thenExecuteAfter(120, () -> {
+            j.segurar(Items.AIR, 0);
+            j.usarBloco(fab);
+            ok(j.leu("SÓ TRABALHA DENTRO DO SEU REINO") && j.leu("Pólvora 2"), "fábrica fora de um reino não trabalha: " + j.lido);
+            Mundo m = br.aquiaindacresce.poder.Estado.de(n.getServer());
+            Reino r = m.fundar(j.getStringUUID(), fab.getX(), fab.getY(), fab.getZ());
+            j.setShiftKeyDown(true);
+            j.usarBloco(fab);
+            ok(j.leu("PEDE FORTALEZA"), "acampamento não faz munição pesada: " + j.lido);
+            j.usarBloco(fab);
+            j.usarBloco(fab);
+            j.setShiftKeyDown(false);
+            r.nivel = 5;
+        }).thenExecuteAfter(300, () -> {
             ok(z[0].isDeadOrDying() || z[0].getHealth() < z[0].getMaxHealth(), "torreta ligada devia atirar");
             ok(z[1].isDeadOrDying() || z[1].getHealth() < z[1].getMaxHealth(), "cerca ligada devia ferir");
             ok(n.getBlockState(fab).getValue(BlockStateProperties.LIT), "a fábrica devia estar acesa");
             j.segurar(Items.AIR, 0);
             j.usarBloco(fab);
             igual(j.tem(Armas.LEVE.get()), 20, "a fábrica devia render 10 por carga");
+        }).thenSucceed();
+    }
+
+    /** Fuzil na bancada: em lugar nenhum fora do próprio reino, e lá só a partir de Fortaleza. */
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "oficina", timeoutTicks = 400)
+    public static void armaDeGuerraPedeReino(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        comecar(h);
+        BlockPos p = palco(n, 8);
+        Boneco j = jogador(n, "Ferreiro", p);
+        Mundo m = br.aquiaindacresce.poder.Estado.de(n.getServer());
+        n.setBlockAndUpdate(p.east(), net.minecraft.world.level.block.Blocks.CRAFTING_TABLE.defaultBlockState());
+        java.util.function.Function<String, Boolean> sai = nome -> {
+            var bancada = new net.minecraft.world.inventory.CraftingMenu(9, j.getInventory(), net.minecraft.world.inventory.ContainerLevelAccess.create(n, p.east()));
+            var receita = (net.minecraft.world.item.crafting.ShapedRecipe) n.getRecipeManager().byKey(AquiAindaCresce.id(nome)).orElseThrow().value();
+            for (int i = 0; i < receita.getIngredients().size(); i++) {
+                var in = receita.getIngredients().get(i);
+                if (!in.isEmpty()) bancada.getSlot(1 + i / receita.getWidth() * 3 + i % receita.getWidth()).set(in.getItems()[0].copy());
+            }
+            return bancada.getSlot(0).hasItem();
+        };
+        h.startSequence().thenExecuteAfter(3, () -> {
+            ok(sai.apply("pistola"), "pistola se faz em qualquer lugar");
+            ok(!sai.apply("fuzil") && j.leu("a partir de Fortaleza"), "fuzil fora do reino: " + j.lido);
+            Reino r = m.fundar(j.getStringUUID(), p.getX(), p.getY(), p.getZ());
+            ok(sai.apply("submetralhadora"), "acampamento faz submetralhadora");
+            ok(!sai.apply("fuzil"), "acampamento não faz fuzil");
+            r.nivel = 3;
+            ok(sai.apply("fuzil") && !sai.apply("lanca_foguetes"), "fortaleza faz fuzil, e não lança-foguetes");
+            r.nivel = 4;
+            ok(sai.apply("lanca_foguetes"), "cidade faz lança-foguetes");
         }).thenSucceed();
     }
 
@@ -763,7 +807,7 @@ public final class TestesDaIlha {
             j.clicar("Clean Water");
             igual(j.tem(Armas.FICHA.get()), antes + 17, "água de 3 com desconto ainda é 3");
             j.clicar("Light Ammo");
-            igual(j.tem(Armas.FICHA.get()), antes + 9, "munição de 9 sai por 8");
+            igual(j.tem(Armas.FICHA.get()), antes + 1, "munição custa o dobro: 16 com desconto");
             j.closeContainer();
             // Sargento: escolta.
             m.merecer(id, 60);
@@ -1780,7 +1824,10 @@ public final class TestesDaIlha {
             ok(pessoas(n, Missoes.atual(j).lugar()).stream().noneMatch(x -> x.papel.bandido()), "covil vencido devia ficar vazio");
             ir.accept(limpa);
         }).thenExecuteAfter(60, () -> {
+            j.getInventory().clearContent();
             cobrar.accept(limpa);
+            ok(j.tem(Armas.LEVE.get()) >= 16, "covil derrubado paga em munição");
+            ok(j.getInventory().items.stream().filter(k -> !k.isEmpty()).count() >= 3, "e em material de guerra");
             Cenario.povoar = false;
         }).thenSucceed();
     }
@@ -1872,11 +1919,22 @@ public final class TestesDaIlha {
                 Sobrevivente s = gente(n, Papel.COMERCIANTE, r, p.getX() + 2.5, p.getY(), p.getZ() + 0.5);
                 j.getInventory().clearContent();
                 j.dar(Armas.FICHA.get(), 300);
+                Mundo m = br.aquiaindacresce.poder.Estado.de(n.getServer());
+                m.desarmados.add(j.getStringUUID());
+                m.jurar(j.getStringUUID(), r);
+                j.falarCom(s);
+                Itens.Conjunto f = Itens.CONJUNTOS.stream().filter(x -> x.id().equals(switch (r) { case "A" -> "alfandega"; case "B" -> "cacador"; case "C" -> "forja"; case "D" -> "militar"; default -> "ossos"; })).findFirst().orElseThrow();
+                j.clicar(new ItemStack(f.pecas().get(1).get()).getHoverName().getString());
+                igual(j.tem(f.pecas().get(1).get()), 0, "servo não compra armadura de " + r);
+                igual(j.tem(Armas.FICHA.get()), 300, "nem paga");
+                m.carreira(j.getStringUUID()).cargo = Cargo.SARGENTO;
                 j.falarCom(s);
                 Itens.Conjunto c = Itens.CONJUNTOS.stream().filter(x -> x.id().equals(switch (r) { case "A" -> "alfandega"; case "B" -> "cacador"; case "C" -> "forja"; case "D" -> "militar"; default -> "ossos"; })).findFirst().orElseThrow();
                 j.clicar(new ItemStack(c.pecas().get(1).get()).getHoverName().getString());
                 igual(j.tem(c.pecas().get(1).get()), 1, "comprou o peitoral de " + r);
                 ok(j.tem(Armas.FICHA.get()) < 300 && !j.semMenu(), "pagou e a loja continua aberta");
+                for (int i = 0; i < 4; i++) j.clicar(new ItemStack(Armas.LEVE.get()).getHoverName().getString());
+                igual(j.tem(Armas.LEVE.get()), r.equals("A") ? 12 : 0, "munição contada por dia, somando todas as lojas");
                 s.discard();
             }
         }).thenSucceed();
@@ -1920,10 +1978,13 @@ public final class TestesDaIlha {
             int itens = 0, balas = 0;
             for (int i = 0; i < 200; i++) for (ItemStack k : t.getRandomItems(new LootParams.Builder(n).withParameter(LootContextParams.ORIGIN, Vec3.ZERO).create(LootContextParamSets.CHEST))) {
                 itens++;
+                ok(br.aquiaindacresce.guerra.Bancada.nivel(k) == 0 || br.aquiaindacresce.poder.Oficina.municao(br.aquiaindacresce.guerra.Bancada.nome(k.getItem())), "material de guerra no baú de " + s + ": " + k);
+                ok(!(k.getItem() instanceof br.aquiaindacresce.guerra.Projeto), "projeto no baú de " + s);
                 if (k.is(Armas.LEVE.get()) || k.is(Armas.PESADA.get()) || k.is(Armas.CARTUCHO.get())) balas += k.getCount();
             }
             System.out.println("[saque] " + s + ": " + itens / 200.0 + " itens e " + balas / 200.0 + " balas por baú");
             ok(itens > 200, "baú de " + s + " vazio");
+            ok(balas < 200, "munição demais no baú de " + s);
         }
         h.succeed();
     }

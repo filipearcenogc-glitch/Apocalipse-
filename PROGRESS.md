@@ -1,8 +1,12 @@
 # Progresso
 
-## Estado: 0.11.1 "guerra"
-Passou em 50 testes dentro do jogo, nos testes de regras, no cliente com fotos e num servidor NeoForge 21.1.268 limpo só com o `.jar`.
+## Estado: 0.11.2 "guerra"
+Passou em 51 testes dentro do jogo, nos testes de regras, no cliente com fotos e num servidor NeoForge 21.1.268 limpo só com o `.jar`.
 Mundos da 0.7.0 até a 0.10.0 continuam valendo.
+
+## O que entrou na 0.11.2
+- **Munição rara e material de guerra só por missão ou oficina**: `poder/Oficina` (nível de cada item), `guerra/Bancada` e `mixin/` (bancada e fabricador), `gente/Espolio` (pagamento das missões), baús sem arma pesada, carga, armadura de reino nem projeto.
+- Fábrica de munição só dentro de reino de jogador, com produto e ritmo pelo nível. Lojas dos reis cobram cargo e contam munição por dia.
 
 ## O que entrou na 0.11.1
 - Bater em gente da mesma casa não é traição; matar é. No rei, um golpe basta (`Sobrevivente.traicao`).
@@ -53,11 +57,11 @@ Mundos da 0.7.0 até a 0.10.0 continuam valendo.
 
 ## O que existe
 Ilha fixa com 5 zonas, 5 reinos, travessias, águas mortas e 9 fogueiras; vida, sede, frio e radiação; 17 armas de fogo, 8 brancas e 3 bombas; carros e canhões;
-munição só por saque, comércio ou fábrica com energia; infectados, cães e javalis; gangues com guerra, vassalagem, traição e golpe;
+munição por missão, fábrica com energia ou comércio contado; infectados, cães e javalis; gangues com guerra, vassalagem, traição e golpe;
 aliados com lealdade escondida; prisioneiros (NPC e jogador); obras feitas por aliados; pedágio; mapa e jardim final.
 
 ## Testes dentro do jogo
-- `runGameTestServer`, `runGameTestServer2` e `runGameTestServer3` juntos: 50 testes, cerca de 3 minutos. `-Pso=nome` roda um só. Ficam em `src/teste` e não entram no `.jar`. Antes, criar `eula.txt` em `run/gametest`, `run/gametest2` e `run/gametest3` com `eula=true`.
+- `runGameTestServer`, `runGameTestServer2` e `runGameTestServer3` juntos: 51 testes, cerca de 3 minutos. `-Pso=nome` roda um só. Ficam em `src/teste` e não entram no `.jar`. Antes, criar `eula.txt` em `run/gametest`, `run/gametest2` e `run/gametest3` com `eula=true`.
 - `xvfb-run -a -s "-screen 0 1280x720x24" bash ./gradlew runFotos`: cliente guiado por `run/fotos/roteiro.txt` (comandos em `Fotografo.java`).
 
 ## Testes fora do jogo

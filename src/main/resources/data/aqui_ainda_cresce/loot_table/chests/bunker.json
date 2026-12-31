@@ -42,14 +42,14 @@
         {
           "type": "minecraft:item",
           "name": "aqui_ainda_cresce:municao_pesada",
-          "weight": 14,
+          "weight": 2,
           "functions": [
             {
               "function": "minecraft:set_count",
               "count": {
                 "type": "minecraft:uniform",
-                "min": 5,
-                "max": 12
+                "min": 1,
+                "max": 2
               }
             }
           ]
@@ -57,14 +57,14 @@
         {
           "type": "minecraft:item",
           "name": "aqui_ainda_cresce:municao_leve",
-          "weight": 12,
+          "weight": 2,
           "functions": [
             {
               "function": "minecraft:set_count",
               "count": {
                 "type": "minecraft:uniform",
-                "min": 6,
-                "max": 14
+                "min": 1,
+                "max": 4
               }
             }
           ]
@@ -131,21 +131,6 @@
         },
         {
           "type": "minecraft:item",
-          "name": "aqui_ainda_cresce:granada",
-          "weight": 8,
-          "functions": [
-            {
-              "function": "minecraft:set_count",
-              "count": {
-                "type": "minecraft:uniform",
-                "min": 1,
-                "max": 3
-              }
-            }
-          ]
-        },
-        {
-          "type": "minecraft:item",
           "name": "minecraft:diamond",
           "weight": 4,
           "functions": [
@@ -158,16 +143,6 @@
               }
             }
           ]
-        },
-        {
-          "type": "minecraft:item",
-          "name": "aqui_ainda_cresce:carabina",
-          "weight": 3
-        },
-        {
-          "type": "minecraft:item",
-          "name": "aqui_ainda_cresce:metralhadora_pesada",
-          "weight": 2
         },
         {
           "type": "minecraft:item",
@@ -188,127 +163,6 @@
           "type": "minecraft:item",
           "name": "aqui_ainda_cresce:semente_viva",
           "weight": 1
-        },
-        {
-          "type": "minecraft:item",
-          "name": "aqui_ainda_cresce:capacete_militar",
-          "weight": 2
-        },
-        {
-          "type": "minecraft:item",
-          "name": "aqui_ainda_cresce:peitoral_militar",
-          "weight": 2
-        },
-        {
-          "type": "minecraft:item",
-          "name": "aqui_ainda_cresce:perneiras_militar",
-          "weight": 2
-        },
-        {
-          "type": "minecraft:item",
-          "name": "aqui_ainda_cresce:botas_militar",
-          "weight": 2
-        },
-        {
-          "type": "minecraft:item",
-          "name": "aqui_ainda_cresce:capacete_forja",
-          "weight": 1
-        },
-        {
-          "type": "minecraft:item",
-          "name": "aqui_ainda_cresce:peitoral_forja",
-          "weight": 1
-        },
-        {
-          "type": "minecraft:item",
-          "name": "aqui_ainda_cresce:perneiras_forja",
-          "weight": 1
-        },
-        {
-          "type": "minecraft:item",
-          "name": "aqui_ainda_cresce:botas_forja",
-          "weight": 1
-        },
-        {
-          "type": "minecraft:item",
-          "name": "aqui_ainda_cresce:foguete",
-          "weight": 8,
-          "functions": [
-            {
-              "function": "minecraft:set_count",
-              "count": {
-                "type": "minecraft:uniform",
-                "min": 2,
-                "max": 4
-              }
-            }
-          ]
-        },
-        {
-          "type": "minecraft:item",
-          "name": "aqui_ainda_cresce:carga_de_demolicao",
-          "weight": 5,
-          "functions": [
-            {
-              "function": "minecraft:set_count",
-              "count": {
-                "type": "minecraft:uniform",
-                "min": 1,
-                "max": 2
-              }
-            }
-          ]
-        },
-        {
-          "type": "minecraft:item",
-          "name": "aqui_ainda_cresce:lanca_foguetes",
-          "weight": 2
-        },
-        {
-          "type": "minecraft:item",
-          "weight": 3,
-          "name": "aqui_ainda_cresce:carga_perfurante"
-        },
-        {
-          "type": "minecraft:item",
-          "weight": 2,
-          "name": "aqui_ainda_cresce:carga_termica"
-        },
-        {
-          "type": "minecraft:item",
-          "weight": 3,
-          "name": "aqui_ainda_cresce:kit_de_sabotagem"
-        }
-      ]
-    },
-    {
-      "rolls": 1,
-      "conditions": [
-        {
-          "condition": "minecraft:random_chance",
-          "chance": 0.45
-        }
-      ],
-      "entries": [
-        {
-          "type": "minecraft:item",
-          "name": "aqui_ainda_cresce:projeto_de_armaduras",
-          "weight": 4
-        },
-        {
-          "type": "minecraft:item",
-          "name": "aqui_ainda_cresce:projeto_de_armas",
-          "weight": 4
-        },
-        {
-          "type": "minecraft:item",
-          "name": "aqui_ainda_cresce:projeto_de_carro",
-          "weight": 3
-        },
-        {
-          "type": "minecraft:item",
-          "name": "aqui_ainda_cresce:projeto_de_canhao",
-          "weight": 3
         }
       ]
     }

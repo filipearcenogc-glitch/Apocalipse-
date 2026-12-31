@@ -132,7 +132,9 @@ public final class TelaDoManual extends Screen {
             g.drawString(font, Painel.cortar(font, fim.getHoverName().getString(), rw), rx, ry, Painel.TEXTO);
             boolean forno = r.value() instanceof AbstractCookingRecipe;
             g.drawString(font, forno ? "Feito na fornalha ou fogueira" : cabeNaMao(r.value()) ? "Feito na mão ou na bancada" : "Feito na bancada", rx, ry + 11, Painel.APAGADO);
-            int gy = ry + 26;
+            int nv = br.aquiaindacresce.guerra.Bancada.nivel(fim);
+            if (nv > 0) g.drawString(font, Painel.cortar(font, "Só no seu reino: " + br.aquiaindacresce.poder.Reino.nomeDoNivel(nv) + " ou mais", rw), rx, ry + 22, Painel.LARANJA);
+            int gy = ry + (nv > 0 ? 36 : 26);
             List<Ingredient> in = r.value().getIngredients();
             int larg = r.value() instanceof ShapedRecipe q ? q.getWidth() : 3;
             for (int i = 0; i < 9; i++) {

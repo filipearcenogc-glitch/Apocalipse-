@@ -106,8 +106,8 @@ public final class Missoes {
         if (t == Tipo.BUSCAR) longe = (int) Math.hypot(ruina.x() - ox, ruina.z() - oz);
         if (t == Tipo.LIMPAR) return new Missao(t, de, covil.id(), "", 0, 30 + longe / 25, false, false, rei);
         if (t == Tipo.BUSCAR) return new Missao(t, de, ruina.id(), id(Itens.ENCOMENDA.get()), 1, 16 + longe / 20, false, false, rei);
-        Item[] pede = {AquiAindaCresce.RETALHO.get(), Itens.TRAPO.get(), Itens.AGUA_LIMPA.get(), Itens.RACAO.get(), Armas.LEVE.get(), Itens.BANDAGEM.get()};
-        int[] quanto = {16, 8, 4, 4, 10, 3}, paga = {12, 12, 14, 16, 20, 16};
+        Item[] pede = {AquiAindaCresce.RETALHO.get(), Itens.TRAPO.get(), Itens.AGUA_LIMPA.get(), Itens.RACAO.get(), net.minecraft.world.item.Items.IRON_INGOT, Itens.BANDAGEM.get()};
+        int[] quanto = {16, 8, 4, 4, 8, 3}, paga = {12, 12, 14, 16, 20, 16};
         int k = (h >>> 5) % pede.length;
         return new Missao(t, de, de, id(pede[k]), quanto[k], paga[k], false, false, rei);
     }
@@ -190,22 +190,15 @@ public final class Missoes {
                 else r.sucata += 12;
             }
             j.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.7F, 0.8F);
-            // Serviço perigoso às vezes rende um desenho da oficina do rei.
-            if (m.tipo != Tipo.ENTREGAR && j.getRandom().nextInt(3) == 0) {
-                ItemStack p = new ItemStack(br.aquiaindacresce.guerra.Projeto.de(br.aquiaindacresce.poder.Encomenda.values()[j.getRandom().nextInt(4)]));
-                String nome = p.getHoverName().getString().toLowerCase();
-                if (!j.getInventory().add(p)) j.drop(p, false);
-                return "Feito e bem feito. Toma, isto estava na mesa do armeiro: " + nome + ".";
-            }
-            return "Feito e bem feito. Isso vai para a sua conta.";
+            return "Feito e bem feito. Isso vai para a sua conta." + Espolio.entregar(j, m);
         }
         w.mudarRespeito(j.getStringUUID(), "L" + m.de, 10);
         w.fama(j.getStringUUID()).mudar(m.tipo == Tipo.LIMPAR ? 4 : 1, -1);
         j.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.7F, 0.8F);
-        String mais = "";
-        if (j.getRandom().nextInt(3) == 0) {
+        String mais = Espolio.entregar(j, m);
+        if (mais.isEmpty() && j.getRandom().nextInt(3) == 0) {
             ItemStack[] l = {new ItemStack(Armas.PECA.get(), 2), new ItemStack(Armas.MOLOTOV.get(), 2), new ItemStack(Itens.RADIO.get()), new ItemStack(Itens.IODO.get(), 2),
-                new ItemStack(Itens.ESTRADA.pecas().get(j.getRandom().nextInt(4)).get()), new ItemStack(Armas.GRANADA.get(), 2)};
+                new ItemStack(Itens.ESTRADA.pecas().get(j.getRandom().nextInt(4)).get())};
             ItemStack p = l[j.getRandom().nextInt(l.length)];
             mais = " E leva isto: " + p.getHoverName().getString().toLowerCase() + ".";
             if (!j.getInventory().add(p)) j.drop(p, false);

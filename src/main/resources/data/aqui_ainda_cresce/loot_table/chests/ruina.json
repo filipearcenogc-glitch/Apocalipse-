@@ -271,21 +271,6 @@
         {
           "type": "minecraft:item",
           "name": "aqui_ainda_cresce:municao_leve",
-          "weight": 2,
-          "functions": [
-            {
-              "function": "minecraft:set_count",
-              "count": {
-                "type": "minecraft:uniform",
-                "min": 1,
-                "max": 4
-              }
-            }
-          ]
-        },
-        {
-          "type": "minecraft:item",
-          "name": "aqui_ainda_cresce:cartucho",
           "weight": 1,
           "functions": [
             {

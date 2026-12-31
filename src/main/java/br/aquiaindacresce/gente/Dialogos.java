@@ -13,6 +13,7 @@ import br.aquiaindacresce.jogo.Fogueiras;
 import br.aquiaindacresce.mundo.Ilha;
 import br.aquiaindacresce.poder.Fama;
 import br.aquiaindacresce.poder.Mundo;
+import br.aquiaindacresce.poder.Oficina;
 import br.aquiaindacresce.poder.Reino;
 import java.util.ArrayList;
 import java.util.List;
@@ -238,14 +239,31 @@ public final class Dialogos {
         int desconto = Corte.desconto(j, r);
         b.add(desconto == 0 ? botao("Suas fichas: " + Bolso.contar(j, Armas.FICHA.get()), null) : botao("Suas fichas: " + Bolso.contar(j, Armas.FICHA.get()), null, "Desconto do seu cargo: " + desconto + "%"));
         if (desconto > 0) v.replaceAll(o -> new Oferta(o.item, o.quantos, Math.max(1, Math.round(o.preco * (100 - desconto) / 100F))));
-        for (Oferta o : v) b.add(produto(o.item, o.quantos, new net.minecraft.world.item.ItemStack(o.item).getHoverName().getString() + (o.quantos > 1 ? " x" + o.quantos : ""), p -> {
-            if (!Bolso.tirar(p, Armas.FICHA.get(), o.preco)) falar(p, s, "Sem ficha, sem conversa.");
-            else {
-                Bolso.dar(p, o.item, o.quantos);
-                if (r != null) r.fichas += o.preco;
-            }
-            loja(p, s);
-        }, o.preco + " fichas"));
+        Mundo w = s.mundo();
+        // Munição é contada: o mercador não esvazia a caixa por causa de um freguês.
+        net.minecraft.nbt.CompoundTag gasto = br.aquiaindacresce.jogo.Fogueiras.dados(j);
+        int lotes = gasto.getLong("DiaDaMunicao") == j.serverLevel().getDayTime() / 24000L ? gasto.getInt("Municao") : 0;
+        for (Oferta o : v) {
+            String qual = br.aquiaindacresce.guerra.Bancada.nome(o.item), nao = Oficina.recusaVenda(qual, r, w, j.getStringUUID());
+            boolean bala = Oficina.municao(qual);
+            int preco = bala ? o.preco * 2 : o.preco;
+            if (nao == null && bala && lotes >= Oficina.LOTES_POR_DIA) nao = "Munição, por hoje, acabou";
+            String recusa = nao;
+            b.add(produto(o.item, o.quantos, new net.minecraft.world.item.ItemStack(o.item).getHoverName().getString() + (o.quantos > 1 ? " x" + o.quantos : ""), p -> {
+                if (recusa != null) falar(p, s, recusa + ".");
+                else if (!Bolso.tirar(p, Armas.FICHA.get(), preco)) falar(p, s, "Sem ficha, sem conversa.");
+                else {
+                    Bolso.dar(p, o.item, o.quantos);
+                    if (r != null) r.fichas += preco;
+                    if (bala) {
+                        net.minecraft.nbt.CompoundTag t = br.aquiaindacresce.jogo.Fogueiras.dados(p);
+                        t.putLong("DiaDaMunicao", p.serverLevel().getDayTime() / 24000L);
+                        t.putInt("Municao", lotes + 1);
+                    }
+                }
+                loja(p, s);
+            }, recusa != null ? recusa : preco + " fichas" + (bala ? ". Restam " + (Oficina.LOTES_POR_DIA - lotes) + " hoje" : "")));
+        }
         for (Oferta o : List.of(new Oferta(AquiAindaCresce.RETALHO.get(), 8, 2), new Oferta(Items.IRON_INGOT, 1, 2), new Oferta(Items.GOLD_INGOT, 1, 6), new Oferta(Items.DIAMOND, 1, 25)))
             if (Bolso.contar(j, o.item) >= o.quantos) b.add(produto(o.item, o.quantos, "Vender " + o.quantos + " " + new net.minecraft.world.item.ItemStack(o.item).getHoverName().getString(), p -> {
                 if (Bolso.tirar(p, o.item, o.quantos)) Bolso.dar(p, Armas.FICHA.get(), o.preco);

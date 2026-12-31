@@ -128,7 +128,7 @@ public final class Sobrevivente extends PathfinderMob {
         };
         setItemSlot(EquipmentSlot.MAINHAND, arma == null ? ItemStack.EMPTY : new ItemStack(arma));
         // A arma do rei sempre fica para quem o derrubou.
-        setDropChance(EquipmentSlot.MAINHAND, p == Papel.REI && r.length() == 1 ? 2 : p == Papel.CHEFE ? 0.3F : p == Papel.SERVO_LEAL ? 0 : 0.05F);
+        setDropChance(EquipmentSlot.MAINHAND, p == Papel.REI && r.length() == 1 ? 2 : p == Papel.CHEFE ? 0.1F : p == Papel.SERVO_LEAL ? 0 : 0.02F);
         double vida = switch (p) { case REI -> 90; case CHEFE -> 60; case COLETOR, LIDER, DESERTOR -> 30; default -> 24; };
         vidaBase = vida;
         // A coroa e a couraça do rei fazem parte do corpo dele: protegem como antes, mas aparecem no estilo da ilha.
@@ -767,7 +767,7 @@ public final class Sobrevivente extends PathfinderMob {
             spawnAtLocation(new ItemStack(Armas.PECA.get(), 3));
         } else if (a.nextInt(2) == 0) spawnAtLocation(new ItemStack(Armas.FICHA.get(), 1 + a.nextInt(4)));
         // O que o morto vestia é o que há para vestir os seus.
-        if (papel == Papel.SOLDADO) for (EquipmentSlot e : EquipmentSlot.values()) if (e.isArmor() && !getItemBySlot(e).isEmpty() && a.nextInt(100) < 30) {
+        if (papel == Papel.SOLDADO) for (EquipmentSlot e : EquipmentSlot.values()) if (e.isArmor() && !getItemBySlot(e).isEmpty() && a.nextInt(100) < 8) {
             ItemStack p = getItemBySlot(e).copy();
             p.setDamageValue((int) (p.getMaxDamage() * (0.3 + a.nextDouble() * 0.5)));
             spawnAtLocation(p);
@@ -775,11 +775,10 @@ public final class Sobrevivente extends PathfinderMob {
         if (papel == Papel.CHEFE) {
             spawnAtLocation(new ItemStack(Armas.FICHA.get(), 12 + a.nextInt(14)));
             spawnAtLocation(new ItemStack(Armas.PECA.get(), 1 + a.nextInt(2)));
-            if (a.nextInt(5) < 2) spawnAtLocation(new ItemStack(br.aquiaindacresce.guerra.Projeto.de(br.aquiaindacresce.poder.Encomenda.values()[a.nextInt(2)])));
         }
         // Munição é rara: só às vezes sobra alguma no corpo.
-        if (getMainHandItem().getItem() instanceof Arma arma && a.nextInt(papel == Papel.REI ? 1 : 4) == 0)
-            spawnAtLocation(new ItemStack(arma.municao.get(), 1 + a.nextInt(papel == Papel.REI ? 12 : 4)));
+        if (getMainHandItem().getItem() instanceof Arma arma && a.nextInt(papel == Papel.REI ? 1 : 8) == 0)
+            spawnAtLocation(new ItemStack(arma.municao.get(), 1 + a.nextInt(papel == Papel.REI ? 12 : 2)));
         if (a.nextInt(6) == 0) spawnAtLocation(new ItemStack(Itens.TRAPO.get(), 1 + a.nextInt(2)));
     }
 

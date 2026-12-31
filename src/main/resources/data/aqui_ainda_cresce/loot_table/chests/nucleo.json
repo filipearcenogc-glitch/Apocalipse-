@@ -220,36 +220,6 @@
         },
         {
           "type": "minecraft:item",
-          "name": "aqui_ainda_cresce:municao_pesada",
-          "weight": 4,
-          "functions": [
-            {
-              "function": "minecraft:set_count",
-              "count": {
-                "type": "minecraft:uniform",
-                "min": 2,
-                "max": 5
-              }
-            }
-          ]
-        },
-        {
-          "type": "minecraft:item",
-          "name": "aqui_ainda_cresce:cartucho",
-          "weight": 4,
-          "functions": [
-            {
-              "function": "minecraft:set_count",
-              "count": {
-                "type": "minecraft:uniform",
-                "min": 1,
-                "max": 4
-              }
-            }
-          ]
-        },
-        {
-          "type": "minecraft:item",
           "name": "aqui_ainda_cresce:peca_de_arma",
           "weight": 8,
           "functions": [
@@ -265,23 +235,13 @@
         },
         {
           "type": "minecraft:item",
-          "name": "aqui_ainda_cresce:espingarda",
-          "weight": 1
-        },
-        {
-          "type": "minecraft:item",
-          "name": "aqui_ainda_cresce:fuzil",
-          "weight": 1
-        },
-        {
-          "type": "minecraft:item",
           "name": "aqui_ainda_cresce:facao",
           "weight": 3
         },
         {
           "type": "minecraft:item",
-          "name": "aqui_ainda_cresce:foguete",
-          "weight": 5,
+          "name": "aqui_ainda_cresce:municao_leve",
+          "weight": 2,
           "functions": [
             {
               "function": "minecraft:set_count",
@@ -292,57 +252,6 @@
               }
             }
           ]
-        },
-        {
-          "type": "minecraft:item",
-          "name": "aqui_ainda_cresce:carga_de_demolicao",
-          "weight": 4,
-          "functions": [
-            {
-              "function": "minecraft:set_count",
-              "count": {
-                "type": "minecraft:uniform",
-                "min": 1,
-                "max": 2
-              }
-            }
-          ]
-        },
-        {
-          "type": "minecraft:item",
-          "weight": 2,
-          "name": "aqui_ainda_cresce:carga_termica"
-        }
-      ]
-    },
-    {
-      "rolls": 1,
-      "conditions": [
-        {
-          "condition": "minecraft:random_chance",
-          "chance": 0.25
-        }
-      ],
-      "entries": [
-        {
-          "type": "minecraft:item",
-          "name": "aqui_ainda_cresce:projeto_de_armaduras",
-          "weight": 4
-        },
-        {
-          "type": "minecraft:item",
-          "name": "aqui_ainda_cresce:projeto_de_armas",
-          "weight": 4
-        },
-        {
-          "type": "minecraft:item",
-          "name": "aqui_ainda_cresce:projeto_de_carro",
-          "weight": 3
-        },
-        {
-          "type": "minecraft:item",
-          "name": "aqui_ainda_cresce:projeto_de_canhao",
-          "weight": 3
         }
       ]
     }

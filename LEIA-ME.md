@@ -1,4 +1,4 @@
-# Aqui Ainda Cresce 0.11.1 (Minecraft 1.21.1, NeoForge 21.1.268)
+# Aqui Ainda Cresce 0.11.2 (Minecraft 1.21.1, NeoForge 21.1.268)
 
 ## Como testar
 1. **Extraia o ZIP** (botão direito, "Extrair tudo"). Abrir de dentro do ZIP não funciona.
@@ -7,7 +7,7 @@
    Se a pasta tiver espaço no nome, tudo roda numa cópia em `C:\aquiaindacresce`, e o .jar sai lá.
 3. Crie um mundo novo com o tipo "Padrão". Enquanto o mod estiver instalado, todo mundo novo do tipo Padrão é a ilha. A seed não muda nada.
 
-**Mundos da 0.7.0 até a 0.10.0 continuam valendo na 0.11.1.** Quem já tinha reino fica com ele, e quem servia um rei fica com o cargo. Para aplainar um reino antigo: trono, **Obras**, **Aplainar o terreno**. Mundo da 0.6.0 fica com pedaços velhos e novos misturados.
+**Mundos da 0.7.0 até a 0.10.0 continuam valendo na 0.11.2.** Quem já tinha reino fica com ele, e quem servia um rei fica com o cargo. Para aplainar um reino antigo: trono, **Obras**, **Aplainar o terreno**. Mundo da 0.6.0 fica com pedaços velhos e novos misturados.
 
 ## Coordenadas úteis (modo criativo)
 | Lugar | Comando |
@@ -45,8 +45,20 @@
 - Granada e coquetel molotov: botão direito arremessa. Não abrem buraco no chão.
 - A roupa de caçador esquenta; a de ossos barra um pouco da radiação; a da Forja é a mais forte.
 - Tiro faz barulho e atrai infectados de até 38 blocos.
-- Munição não tem receita: vem de corpos, saques, comércio ou da sua **Fábrica de Munição**.
-- Fábrica: clique com pólvora, cobre e retalho para abastecer. Mão vazia pega a munição pronta. Agachado de mão vazia troca o tipo. Precisa de energia.
+- **Munição é rara.** No chão sobra uma bala ou outra. De verdade, ela vem de **missão** e da sua **Fábrica de Munição**. Mercador vende no máximo 2 lotes por dia, contando todas as lojas.
+- **Material de guerra não sai de baú.** Vem de missão ou da oficina do seu reino, que aprende conforme ele sobe:
+
+| Nível do reino | A bancada, dentro do seu reino, e a fábrica passam a fazer |
+|---|---|
+| 1 Acampamento | munição leve, submetralhadora, granada, gancho, kit de sabotagem |
+| 2 Vila | cartucho, espingarda, carga de demolição, carro de guerra, armaduras da Alfândega, dos Caçadores e de Ossos |
+| 3 Fortaleza | munição pesada, carabina, fuzil, carga perfurante, canhão, armaduras Militar e da Forja |
+| 4 Cidade | foguete, lança-foguetes, rifle de precisão, metralhadora pesada, carga térmica, blindado |
+
+- Vale para o dono e para quem serve a ele. O manual mostra o nível que cada receita pede. Pistola, revólver, cano serrado, besta, facas e coquetel molotov se fazem em qualquer lugar.
+- **Reis da ilha** só vendem essas coisas a quem serve a eles: níveis 1 e 2 a partir de Soldado, 3 de Sargento, 4 de Capitão.
+- **Missões:** buscar encomenda paga munição; derrubar covil paga o dobro e mais uma peça de guerra ou um projeto que falta a você. Servindo um rei, o que vem melhora com o cargo. Entregar material paga só fichas.
+- Fábrica: só trabalha dentro de um reino de jogador, e mais rápido a cada nível (12 segundos por carga no Acampamento, 4 no Império). Clique com pólvora, cobre e retalho para abastecer. Mão vazia pega a munição pronta. Agachado de mão vazia troca o tipo. Precisa de energia.
 
 ## Energia
 - Gerador (carvão) fornece 8. Painel solar fornece 2, só de dia e sem chuva.
@@ -164,7 +176,7 @@ Vale para o seu reino (clique no trono) e para quem é Capitão ou mais de um re
 
 Matou o rei sem ter um reino à altura? Você leva o saque e o mapa, mas outro rei assume. Os reinos da ilha também se armam com o tempo.
 
-**Projetos** (armaduras, armas, carro, canhão): achados em bunker, base militar, Núcleo e baú de rei, com chefe de covil, e na 1ª e na 3ª missão de rei. Botão direito aprende. Também são pedidos na bancada e não se gastam.
+**Projetos** (armaduras, armas, carro, canhão): só como pagamento de quem derruba um covil a pedido de alguém. Botão direito aprende. Também são pedidos na bancada e não se gastam.
 
 **Máquinas:**
 - **Carro de Guerra** e **Blindado:** galão abastece, botão direito entra. W, A, S e D dirigem, botão esquerdo atira (munição pesada no carro, foguete no blindado). Atropela. Chapa conserta; agachado de mão vazia, desmonta.
@@ -221,6 +233,7 @@ Cada nível rende 12% a mais de comida, fichas e sucata, e a guarda atira melhor
 - `poder/Encomenda.java`, `poder/Feitos.java` e `poder/Campanha.java`: preço do arsenal, o que cada nível exige e as regras do cerco.
 - `guerra/`: carros, canhões, projetos e estandarte. `gente/Exercito.java`: o cerco no mundo.
 - `gente/Missoes.java` e `gente/Socorro.java`: trabalhos e pedidos no rádio.
+- `poder/Oficina.java`: o que cada nível de reino fabrica e a quem se vende. `gente/Espolio.java`: o que a missão paga.
 - `armas/Armas.java`: dano, alcance, pente e coice.
 - `gente/Vigilancia.java`: vigias, portões, alarme e furtividade. `guerra/{Brechas,Gancho,Sabotagem}.java`: como entrar.
 - `poder/Infiltrado.java`: riscos e preços de quem está lá dentro. `gente/Defesa.java`: o ataque ao seu reino.
