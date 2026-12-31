@@ -72,12 +72,21 @@ public final class Mundo {
     public boolean guerrear(String a, String b) {
         if (a.equals(b)) return false;
         boolean traicao = relacao(a, b) == 1;
+        romper(a, b);
+        romper(b, a);
         if (traicao) traidos.add(par(a, b));
         relacoes.put(par(a, b), -1);
         return traicao;
     }
 
+    /** Guerra com o próprio rei acaba com o juramento. */
+    private void romper(String reino, String jogador) {
+        if (jogador.startsWith("@") && reino.equals(servos.get(jogador.substring(1)))) deixar(jogador.substring(1));
+    }
+
     public void trair(String a, String b) {
+        romper(a, b);
+        romper(b, a);
         traidos.add(par(a, b));
         relacoes.put(par(a, b), -1);
     }

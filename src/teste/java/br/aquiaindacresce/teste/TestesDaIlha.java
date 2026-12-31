@@ -414,7 +414,7 @@ public final class TestesDaIlha {
         BlockPos p = palco(n, 14);
         Boneco j = jogador(n, "Chefe", p);
         Sobrevivente s = gente(n, Papel.ANDARILHO, "", p.getX() + 2.5, p.getY(), p.getZ() + 0.5);
-        double[] onde = new double[2];
+        double[] onde = new double[3];
         h.startSequence().thenExecuteAfter(5, () -> {
             j.falarCom(s);
             j.clicar("Recrutar com comida");
@@ -444,10 +444,12 @@ public final class TestesDaIlha {
             ok(!s.seguindo && s.getRestrictRadius() > 20, "patrulha circula mais longe");
             j.falarCom(s);
             j.clicar("Guarde este lugar");
+            // O corpo é sorteado: um magro nasce com menos de 24.
+            onde[2] = s.getMaxHealth();
             n.setBlock(s.blockPosition().offset(3, 0, 0), Blocos.BONECO.get().defaultBlockState(), 3);
         }).thenExecuteAfter(2500, () -> {
             ok(s.treino >= 1, "perto do boneco devia treinar");
-            ok(s.getMaxHealth() > 24, "treino devia dar mais vida");
+            ok(s.getMaxHealth() > onde[2], "treino devia dar mais vida");
             CompoundTag t = new CompoundTag();
             s.addAdditionalSaveData(t);
             Sobrevivente c = Gentes.SOBREVIVENTE.get().create(n);
