@@ -165,6 +165,25 @@ public final class Exercito {
             dizer(p, rei, v == null ? "Não há mais nenhum canhão de pé lá." : "Areia na culatra. Restam " + m.canhoes(alvo, p.level().getGameTime()) + " canhões de pé.");
             aqui.accept(p);
         }));
+        if (alvo.ramo != null) {
+            b.add(servico(aqui, m, id, "Queimar os desenhos", Infiltrado.PARA_SABOTAR, "Perdem o que juntaram para a próxima era e param por " + Mundo.DIAS_DE_ATRASO + " dias. " + alvo.situacaoDaPesquisa(), p -> {
+                m.sabotarPesquisa(id);
+                Poder.anunciar(p.server, "Fogo na oficina de " + alvo.nome + ". Os desenhos viraram cinza");
+                dizer(p, rei, "Queimou bem. Eles vão levar dias para achar onde pararam.");
+                aqui.accept(p);
+            }));
+            String nao = m.recusaRoubo(id);
+            b.add(botao("Roubar a pesquisa", p -> {
+                String agora = m.recusaRoubo(id);
+                if (agora != null) MenuDeBotoes.respondeu(p, agora);
+                else {
+                    int q = m.roubarPesquisa(id);
+                    if (de.avancar()) Pesquisa.anunciar(p.server, de);
+                    dizer(p, rei, "Os desenhos chegaram costurados num casaco. Valem " + q + " pontos para nós.");
+                }
+                aqui.accept(p);
+            }, nao != null ? nao : alvo.era > de.era ? "Eles estão na frente: rende muito" : "Eles não estão na frente: rende pouco"));
+        }
         b.add(servico(aqui, m, id, "Virar a guarda contra o rei", Infiltrado.PARA_GOLPE, "Chance de dar certo: " + i.chanceDoGolpe(alvo) + "%. Se falhar, " + i.nome + " morre", p -> {
             Mundo.Noticia x = m.golpeDeDentro(id, new Random(p.getRandom().nextLong()));
             Poder.anunciar(p.server, x.texto());
@@ -364,18 +383,21 @@ public final class Exercito {
     }
 
     private static void reunir(ServerLevel n, Mundo m, ServerPlayer j, Campanha c, Reino de, Reino alvo, BlockPos campo) {
-        int quer = de.tropa(), vieram = 0;
+        int quer = de.tropa() + de.mercenarios(), vieram = 0;
         for (int i = 0; i < quer * 3 && vieram < quer; i++) {
             double a = i * 2.39996, r = 3 + i * 0.5;
             BlockPos b = Populacao.achar(n, campo.getX() + (int) Math.round(Math.cos(a) * r), campo.getY(), campo.getZ() + (int) Math.round(Math.sin(a) * r));
             Sobrevivente x = b == null ? null : Populacao.criarEm(n, b, Papel.SOLDADO, de.id, s -> {
-                s.treino = Math.min(10, 2 + (de.nivel - 1) * 2);
+                s.treino = de.treino(1 + (de.nivel - 1) * 2);
                 s.tropa = true;
                 s.senhor = j.getUUID();
                 s.seguindo = true;
             });
             if (x == null) continue;
-            x.equipar(vieram < de.armaduras, vieram < de.armas);
+            boolean aluguel = vieram >= de.tropa();
+            x.equipar(aluguel || vieram < de.armaduras, aluguel || vieram < de.armas);
+            // O que o mercenário traz é dele: morrendo, o arsenal não perde nada.
+            if (aluguel) x.equipado = false;
             vieram++;
         }
         if (vieram == 0 && quer > 0) {
@@ -384,7 +406,7 @@ public final class Exercito {
         }
         int forca = Math.min(4, de.carros), carros = 0;
         for (int i = 0; forca > 0 && i < 4; i++) {
-            boolean pesado = forca >= 2 && de.nivel >= 3 && carros == 0;
+            boolean pesado = forca >= 2 && (de.nivel >= 3 || de.blindado()) && carros == 0;
             BlockPos b = Populacao.praca(n, campo.getX() + (i % 2 == 0 ? 8 : -8), campo.getY(), campo.getZ() + (i < 2 ? 8 : -8), pesado ? 3 : 2);
             br.aquiaindacresce.guerra.Carro q = b == null ? null : (pesado ? br.aquiaindacresce.guerra.Guerra.BLINDADO : br.aquiaindacresce.guerra.Guerra.CARRO).get().create(n);
             if (q == null) continue;

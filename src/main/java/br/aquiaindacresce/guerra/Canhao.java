@@ -45,7 +45,7 @@ public final class Canhao extends Maquina {
     /** Reino maior funde canhão mais grosso. */
     public void preparar(Reino r) {
         reino = r.id;
-        getAttribute(Attributes.MAX_HEALTH).setBaseValue(100 + r.nivel * 25);
+        getAttribute(Attributes.MAX_HEALTH).setBaseValue(100 + r.nivel * 25 + (r.ramo == br.aquiaindacresce.poder.Ramo.ARTILHARIA ? r.era * 30 : r.era * 10));
         setHealth(getMaxHealth());
     }
 

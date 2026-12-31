@@ -120,7 +120,7 @@ public final class Dialogos {
         Reino casa = m.reinoDe(id);
         boolean jurado = casa != null && m.relacao(casa.id, r.id) == 1, serve = r.id.equals(m.servos.get(id));
         List<Botao> b = new ArrayList<>();
-        b.add(botao(r.nome, null, "Rei: " + r.rei, "Regime: " + r.ideologia.nome, "Nível " + r.nivel + ": " + r.nomeDoNivel(), "Soldados: " + r.forca + " de " + r.teto(), "Respeito por você: " + m.respeito(id, r.id), "Sua fama: " + f.titulo()));
+        b.add(botao(r.nome, null, "Rei: " + r.rei, "Regime: " + r.ideologia.nome, "Nível " + r.nivel + ": " + r.nomeDoNivel(), r.nomeDaEra() + (r.ramo == null ? "" : ". " + r.ramo.nome), "Soldados: " + r.forca + " de " + r.teto(), "Respeito por você: " + m.respeito(id, r.id), "Sua fama: " + f.titulo()));
         if (serve) b.add(botao("Meu serviço: " + m.carreira(id).cargo.nome, p -> Corte.abrir(p, s, r), "Missões, promoção e ordens"));
         b.add(botao("Oferecer tributo", p -> {
             if (m.respeito(id, r.id) >= 20) falar(p, s, "Ficha eu já tenho. Quer mais confiança? Mostre serviço.");
@@ -438,7 +438,7 @@ public final class Dialogos {
         String id = j.getStringUUID();
         List<Botao> b = new ArrayList<>();
         Fama f = m.fama(id);
-        b.add(botao(r.nome, null, "Nível " + r.nivel + ": " + r.nomeDoNivel(), "Soldados: " + r.forca + " de " + r.teto(), "Comida: " + r.comida, "Sucata: " + r.sucata, "Fichas: " + r.fichas,
+        b.add(botao(r.nome, null, "Nível " + r.nivel + ": " + r.nomeDoNivel(), r.nomeDaEra() + (r.ramo == null ? "" : ". " + r.ramo.nome), "Soldados: " + r.forca + " de " + r.teto(), "Comida: " + r.comida, "Sucata: " + r.sucata, "Fichas: " + r.fichas,
                 "Clima: " + (r.tensao > 60 ? "pesado demais" : r.tensao > 35 ? "tenso" : "calmo"), "Fama: " + f.titulo() + " (força " + f.forca + ", crueldade " + f.crueldade + ")"));
         if (r.proximoNivel() != null) b.add(botao("Subir para " + r.proximoNivel(), p -> {
             if (m.faltaParaSubir(r).isEmpty() && r.subir()) {
@@ -449,6 +449,7 @@ public final class Dialogos {
             trono(p, r);
         }, m.faltaParaSubir(r).isEmpty() ? "Custa " + r.sucataParaSubir() + " de sucata e " + r.fichasParaSubir() + " fichas. Já dá" : "Falta " + m.faltaParaSubir(r)));
         b.add(botao("Comandar o exército", p -> Exercito.escolherAlvo(p, null, r, m, (x, o) -> m.recusaAtaque(id, r, o, r.novo() ? 0 : 6), x -> trono(x, r)), "Espiões, cerco e ataque contra quem está em guerra com você"));
+        b.add(botao("Pesquisa", p -> Pesquisa.abrir(p, r, x -> trono(x, r)), r.situacaoDaPesquisa()));
         b.add(botao("Arsenal", p -> Arsenal.abrir(p, null, r, x -> trono(x, r)), "Armaduras: " + r.armaduras + ", armas: " + r.armas, "Carros: " + r.carros + ", canhões: " + r.defesas));
         if (!r.novo()) {
             int com = Exercito.escolta(j).size();

@@ -212,7 +212,7 @@ public final class Populacao {
             boolean primeira = !m.vagas.containsKey(c + i);
             ocupar(n, m, c + i, r.x + p[0], r.y + (r.novo() ? 0 : 1), r.z + p[1], i < 3 ? 5 : 9, primeira ? 0 : 14, gente, s -> {
                 // Reino que cresceu tem guarda mais bem treinada.
-                s.treino = r.novo() ? (r.nivel - 1) * 2 : Math.max(0, r.nivel - 3) * 3;
+                s.treino = r.treino(r.novo() ? (r.nivel - 1) * 2 : Math.max(0, r.nivel - 3) * 2);
                 s.preparar(Papel.SOLDADO, r.id);
                 s.equipar(k < r.armaduras, k < r.armas);
             });
@@ -255,14 +255,14 @@ public final class Populacao {
         String k = c + "carro";
         if (r.carros < 2 || r.novo() || vivos.containsKey(k)) return;
         BlockPos b = praca(n, r.x - 9, r.y + 1, r.z + 18, 3);
-        Carro q = b == null ? null : ocupar(n, m, k, b.getX(), b.getY(), b.getZ(), 6, m.vagas.containsKey(k) ? 24 : 0, r.nivel >= 4 ? Guerra.BLINDADO.get() : Guerra.CARRO.get(), x -> x.reino = r.id);
+        Carro q = b == null ? null : ocupar(n, m, k, b.getX(), b.getY(), b.getZ(), 6, m.vagas.containsKey(k) ? 24 : 0, r.blindado() ? Guerra.BLINDADO.get() : Guerra.CARRO.get(), x -> x.reino = r.id);
         if (q != null) tripular(n, q, r, null);
     }
 
     /** Põe um soldado ao volante. Com chefe, o carro é da tropa dele. */
     static void tripular(ServerLevel n, Carro q, Reino r, ServerPlayer chefe) {
         Sobrevivente s = criarEm(n, q.blockPosition(), Papel.SOLDADO, r.id, x -> {
-            x.treino = Math.min(10, 2 + (r.nivel - 1) * 2);
+            x.treino = r.treino(1 + (r.nivel - 1) * 2);
             x.tropa = true;
             if (chefe != null) x.senhor = chefe.getUUID();
         });

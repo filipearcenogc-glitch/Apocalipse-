@@ -104,6 +104,7 @@ public final class Poder {
         for (Mundo.Noticia x : m.dia(new Random(n.getRandom().nextLong()), protegidos)) {
             anunciar(s, x.texto());
             Reino alvo = m.reinos.get(x.outro());
+            if (x.tipo() == Mundo.Tipo.ERA) Pesquisa.chegou(s, m.reinos.get(x.reino()));
             if (x.tipo() == Mundo.Tipo.ATAQUE && alvo != null) cerco(n, m.reinos.get(x.reino()), alvo);
             if (x.tipo() == Mundo.Tipo.GOLPE && x.outro().equals("@")) golpe(n, m.reinos.get(x.reino()));
         }

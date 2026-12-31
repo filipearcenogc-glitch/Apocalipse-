@@ -104,7 +104,7 @@ public final class Vigilancia {
             if (b == null) continue;
             boolean armadura = 13 + i < r.armaduras;
             Populacao.ocupar(n, m, k, b.getX(), b.getY(), b.getZ(), 1, m.vagas.containsKey(k) ? 14 : 0, Gentes.SOBREVIVENTE.get(), g -> {
-                g.treino = Math.min(10, r.nivel * 2);
+                g.treino = r.treino(r.nivel * 2 - 2);
                 g.preparar(Papel.SOLDADO, r.id);
                 g.vigiar(armadura, r.nivel);
             });
@@ -147,7 +147,7 @@ public final class Vigilancia {
             int x = p[0] + p[2] * 12 + p[3] * 9, z = p[1] + p[3] * 12 + p[2] * 9;
             if (!n.isLoaded(new BlockPos(x, r.y, z))) continue;
             BlockPos b = Populacao.praca(n, x, n.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z, 2);
-            boolean pesado = r.nivel >= 4 && i % 2 == 0;
+            boolean pesado = r.blindado() && i % 2 == 0;
             Carro q = b == null ? null : Populacao.ocupar(n, m, k, b.getX(), b.getY(), b.getZ(), 6, m.vagas.containsKey(k) ? 24 : 0, pesado ? Guerra.BLINDADO.get() : Guerra.CARRO.get(), v -> v.reino = r.id);
             if (q == null) continue;
             float giro = (float) Math.toDegrees(Math.atan2(-p[2], p[3]));
@@ -391,7 +391,7 @@ public final class Vigilancia {
                 int q = i;
                 if (onde != null) Populacao.criarEm(n, onde, Papel.SOLDADO, r.id, s -> {
                     s.tropa = true;
-                    s.treino = Math.min(10, r.nivel * 2);
+                    s.treino = r.treino(r.nivel * 2 - 2);
                 }).equipar(q < r.armaduras, q < r.armas);
             }
         }

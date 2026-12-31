@@ -67,9 +67,9 @@ public final class Defesa {
             Sobrevivente s = Populacao.criar(n, (int) (alvo.x + Math.cos(a) * d), (int) (alvo.z + Math.sin(a) * d), Papel.SOLDADO, de.id);
             if (s == null) continue;
             s.tropa = true;
-            s.treino = Math.min(10, (de.nivel - 1) * 2);
+            s.treino = Math.min(10, (de.nivel - 1) * 2 - 1 + Math.min(de.era, alvo.nivel + 1));
             s.restrictTo(new BlockPos(alvo.x, alvo.y + 1, alvo.z), 10);
-            s.equipar(o.gente.size() < de.armaduras, o.gente.size() < de.armas);
+            s.equipar(o.gente.size() < de.armaduras, o.gente.size() < de.armas, alvo.nivel + 1);
             s.setTarget(j);
             o.gente.add(s);
         }
@@ -80,7 +80,7 @@ public final class Defesa {
             int x = (int) (alvo.x + Math.cos(a) * (alvo.raio + 30)), z = (int) (alvo.z + Math.sin(a) * (alvo.raio + 30));
             if (!n.hasChunk(x >> 4, z >> 4)) continue;
             BlockPos b = Populacao.praca(n, x, n.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z, 2);
-            Carro q = b == null ? null : (i == 0 && de.nivel >= 4 && alvo.nivel >= 4 ? Guerra.BLINDADO : Guerra.CARRO).get().create(n);
+            Carro q = b == null ? null : (i == 0 && de.blindado() && alvo.nivel >= 4 ? Guerra.BLINDADO : Guerra.CARRO).get().create(n);
             if (q == null) continue;
             q.moveTo(b.getX() + 0.5, b.getY(), b.getZ() + 0.5, 0, 0);
             q.reino = de.id;
@@ -88,6 +88,17 @@ public final class Defesa {
             n.addFreshEntity(q);
             Populacao.tripular(n, q, de, null);
             o.carros.add(q);
+        }
+        // O Ossário solta a praga do outro lado, para dividir quem defende. Acampamento eles nem gastam isca.
+        if (de.sabe(br.aquiaindacresce.poder.Ramo.VENENO, 3) && alvo.nivel >= 2) for (int i = 0; i < 1 + de.era; i++) {
+            double a = lado + 4 + i * 0.12, d = alvo.raio + 18;
+            BlockPos b = Populacao.achar(n, (int) (alvo.x + Math.cos(a) * d), alvo.y + 1, (int) (alvo.z + Math.sin(a) * d));
+            Infectado f = b == null ? null : Gentes.INFECTADO.get().create(n);
+            if (f == null) continue;
+            f.moveTo(b.getX() + 0.5, b.getY(), b.getZ() + 0.5, 0, 0);
+            f.finalizeSpawn(n, n.getCurrentDifficultyAt(b), net.minecraft.world.entity.MobSpawnType.EVENT, null);
+            f.setTarget(j);
+            n.addFreshEntity(f);
         }
         o.total = o.gente.size();
         ONDAS.put(alvo.id, o);

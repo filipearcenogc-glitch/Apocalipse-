@@ -16,7 +16,7 @@ import java.util.Set;
  * Jogadores entram nas relações com a chave "@uuid".
  */
 public final class Mundo {
-    public enum Tipo { GUERRA, JOELHO, TRAICAO, GOLPE, CONQUISTA, ATAQUE, MURALHA, FOME, NOVO, NIVEL }
+    public enum Tipo { GUERRA, JOELHO, TRAICAO, GOLPE, CONQUISTA, ATAQUE, MURALHA, FOME, NOVO, NIVEL, ERA }
 
     public record Noticia(Tipo tipo, String reino, String outro, String texto) {}
 
@@ -361,6 +361,33 @@ public final class Mundo {
             return v;
         }
         return null;
+    }
+
+    public static final int DIAS_DE_ATRASO = 4;
+
+    /** Queima os desenhos: o que juntaram para a próxima era se perde, e a oficina para. */
+    public void sabotarPesquisa(String uuid) {
+        Reino r = reinos.get(gastar(uuid, 12, 22).alvo);
+        r.pesquisa = 0;
+        r.atraso = DIAS_DE_ATRASO;
+    }
+
+    /** Copia os desenhos para quem mandou. Rende mais quando eles estão na frente. Devolve quantos pontos vieram. */
+    public int roubarPesquisa(String uuid) {
+        Infiltrado i = gastar(uuid, 20, 26);
+        Reino de = reinos.get(i.de), r = reinos.get(i.alvo);
+        int q = Ramo.pede(de.era) * (r.era > de.era ? 70 : 30) / 100;
+        de.pesquisa += q;
+        if (!de.dono.equals(uuid)) merecer(uuid, 12);
+        return q;
+    }
+
+    /** Nulo quando há o que copiar. */
+    public String recusaRoubo(String uuid) {
+        String nao = recusaServico(uuid, Infiltrado.PARA_ROUBO);
+        if (nao != null) return nao;
+        Reino de = reinos.get(infiltrados.get(uuid).de);
+        return de.ramo == null ? "Escolha primeiro, no trono, o que o seu reino vai pesquisar." : de.era >= Ramo.ULTIMA ? "Não há nada lá que já não saibamos." : de.pesquisa >= Ramo.pede(de.era) ? "A nossa oficina já tem mais desenho do que consegue usar. O reino precisa crescer." : null;
     }
 
     private Infiltrado gastar(String uuid, int influencia, int suspeita) {
@@ -960,9 +987,10 @@ public final class Mundo {
 
     private void economia(Reino r, Random a, List<Noticia> n) {
         int colhe = r.deJogador() ? 4 + r.forca / 2 + r.hortas * 14 : switch (r.id) { case "A" -> 34; case "B" -> 28; case "N" -> 18; default -> 24; };
-        colhe = (int) (colhe * r.porte());
+        // Reino que descobre coisas também planta melhor, e a guarnição cresce com ele.
+        colhe = (int) (colhe * r.porte() * (1 + 0.22 * r.era));
         r.comida += colhe - (int) Math.ceil(r.forca * 0.8 * r.ideologia.fome);
-        r.fichas += (int) ((3 + r.forca * 0.35) * r.ideologia.renda * r.porte());
+        r.fichas += (int) ((3 + r.forca * 0.35) * r.ideologia.renda * r.porte() * (r.ramo == Ramo.MERCENARIOS ? 1 + 0.15 * r.era : 1));
         r.sucata += (int) ((4 + r.forca * 0.5) * r.ideologia.renda * r.porte());
         if (r.comida < 0) {
             r.comida = 0;
@@ -971,8 +999,10 @@ public final class Mundo {
             if (a.nextInt(3) == 0) n.add(new Noticia(Tipo.FOME, r.id, "", "A fome chegou em " + r.nome));
         } else {
             r.tensao = Math.max(0, r.tensao - 3 - Math.min(8, r.casas * 2));
-            if (!r.deJogador() && r.forca < r.teto() && a.nextInt(2) == 0) r.forca++;
-            if (!r.deJogador()) armar(r, a);
+            if (!r.deJogador()) {
+                recrutar(r, a);
+                armar(r, a);
+            }
         }
         r.comida = Math.min(r.comida, 600);
         if (!r.novo() && r.muralha < 2 && r.sucata >= CUSTO_MURALHA) {
@@ -980,17 +1010,37 @@ public final class Mundo {
             r.muralha++;
             n.add(new Noticia(Tipo.MURALHA, r.id, "", r.nome + " ergueu muralhas de " + (r.muralha == 1 ? "sucata" : "metal")));
         }
-        // Rei da ilha só cresce sozinho quando está sobrando. Com um servo ajudando, vai bem mais rápido.
-        if (!r.deJogador() && r.nivel < Reino.NIVEL_MAXIMO && r.sucata >= 2 * r.sucataParaSubir() && r.fichas >= 2 * r.fichasParaSubir() && r.subir())
+        // Rei da ilha cresce quando sobra um pouco. Com um servo ajudando, vai bem mais rápido.
+        if (!r.deJogador() && r.nivel < Reino.NIVEL_MAXIMO && r.sucata >= 1.25 * r.sucataParaSubir() && r.fichas >= 1.25 * r.fichasParaSubir() && r.subir())
             n.add(new Noticia(Tipo.NIVEL, r.id, "", r.nome + " cresceu. Agora é " + r.nomeDoNivel()));
+        pesquisar(r, a, n);
+    }
+
+    private void pesquisar(Reino r, Random a, List<Noticia> n) {
+        // Reino que perdeu o fundador antes de escolher: o novo rei decide.
+        if (r.ramo == null && !r.deJogador()) r.ramo = Ramo.values()[a.nextInt(Ramo.values().length)];
+        if (r.ramo == null || r.era >= Ramo.ULTIMA) return;
+        if (r.atraso > 0) r.atraso--;
+        else r.pesquisa += r.ritmo() + a.nextInt(3) - (r.comida == 0 ? 4 : 0);
+        if (r.avancar()) n.add(new Noticia(Tipo.ERA, r.id, "", r.nome + " entrou na " + r.nomeDaEra() + ": " + r.ramo.descoberta(r.era)));
+    }
+
+    /** Guarnição rala se refaz depressa; cheia, cresce aos poucos. Reino pequeno e com fome não cresce. */
+    private static void recrutar(Reino r, Random a) {
+        int quer = 14 + r.nivel * 4 + r.era * 3;
+        int vem = (r.forca < quer ? 1 + a.nextInt(3) : a.nextInt(2)) + (r.sabe(Ramo.MERCENARIOS, 2) && r.fichas >= 80 && r.forca < quer ? 1 : 0);
+        // Ninguém alista quem não dá para alimentar.
+        if (r.comida < r.forca) vem = Math.min(vem, a.nextInt(2));
+        r.somarForca(vem);
     }
 
     /** As oficinas de um rei da ilha não param: aos poucos ele se arma até onde o nível deixa. */
     private static void armar(Reino r, Random a) {
-        if (r.armaduras < r.forca && a.nextInt(3) == 0) r.armaduras++;
-        if (r.armas < r.forca && a.nextInt(3) == 0) r.armas++;
-        if (r.carros < r.tetoDeCarros() && a.nextInt(20) == 0) r.carros++;
-        if (r.defesas < r.tetoDeDefesas() && a.nextInt(20) == 0) r.defesas++;
+        // A cada era a oficina trabalha mais depressa.
+        if (r.armaduras < r.forca && a.nextInt(6) < 2 + r.era) r.armaduras++;
+        if (r.armas < r.forca && a.nextInt(6) < 2 + r.era) r.armas++;
+        if (r.carros < r.tetoDeCarros() && a.nextInt(r.ramo == Ramo.BLINDADOS ? 10 : 20) <= r.era / 2) r.carros++;
+        if (r.defesas < r.tetoDeDefesas() && a.nextInt(r.ramo == Ramo.ARTILHARIA ? 10 : 20) <= r.era / 2) r.defesas++;
     }
 
     public static final int DIAS_DE_AVISO = 2;
@@ -1003,8 +1053,9 @@ public final class Mundo {
     }
 
     public void marcarAtaque(Reino de, Reino alvo, List<Noticia> n) {
-        ataques.put(alvo.id, de.id + "|" + DIAS_DE_AVISO);
-        n.add(new Noticia(Tipo.GUERRA, de.id, alvo.id, "Viram tropa de " + de.nome + " na estrada de " + alvo.nome + ". Chegam em " + DIAS_DE_AVISO + " dias. Muralha, canhão e gente armada, agora"));
+        int dias = de.aviso();
+        ataques.put(alvo.id, de.id + "|" + dias);
+        n.add(new Noticia(Tipo.GUERRA, de.id, alvo.id, "Viram tropa de " + de.nome + " na estrada de " + alvo.nome + ". Chegam em " + dias + (dias == 1 ? " dia" : " dias") + ". Muralha, canhão e gente armada, agora"));
     }
 
     private void chegadas(Random a, List<Noticia> n, Set<String> protegidos) {
@@ -1067,8 +1118,8 @@ public final class Mundo {
 
     private Combate combate(Reino atacante, Reino defensor, Random a, List<Noticia> n, double comando) {
         int antesA = atacante.forca, antesD = defensor.forca;
-        double fa = atacante.forca * atacante.ideologia.dano * atacante.porte() * atacante.equipado() * (1 + 0.07 * atacante.carros) * comando * (0.6 + a.nextDouble() * 0.8);
-        double fd = defensor.forca * defensor.ideologia.dano * defensor.porte() * defensor.equipado() * (1.05 + defensor.muralha * 0.12 + defensor.defesas * 0.05) * (0.6 + a.nextDouble() * 0.8);
+        double fa = atacante.forca * atacante.ideologia.dano * atacante.porte() * atacante.equipado() * atacante.doutrina() * (1 + 0.07 * atacante.carros) * comando * (0.6 + a.nextDouble() * 0.8);
+        double fd = defensor.forca * defensor.ideologia.dano * defensor.porte() * defensor.equipado() * defensor.doutrina() * (1.05 + defensor.muralha * 0.12 + defensor.defesas * 0.05) * (0.6 + a.nextDouble() * 0.8);
         atacante.forca = Math.max(3, atacante.forca - (int) (2 + fd * 0.12));
         defensor.forca = Math.max(0, defensor.forca - (int) (1 + fa * 0.12));
         gastar(atacante, antesA - atacante.forca);
@@ -1113,7 +1164,8 @@ public final class Mundo {
         for (Reino r : reinos.values())
             l.add(String.join("\t", "reino", r.id, limpo(r.nome), limpo(r.rei), r.dono, r.ideologia.name(), "" + r.x, "" + r.y, "" + r.z, "" + r.raio, "" + r.forca,
                     "" + r.comida, "" + r.sucata, "" + r.fichas, "" + r.muralha, "" + r.muralhaPronta, "" + r.tensao, "" + r.madeira, "" + r.metal, "" + r.casas, "" + r.hortas, "" + r.nivel, "" + r.ultimoAtaque,
-                    "" + r.armaduras, "" + r.pecas, "" + r.armas, "" + r.carros, "" + r.defesas, "" + r.plano, "" + r.limpos));
+                    "" + r.armaduras, "" + r.pecas, "" + r.armas, "" + r.carros, "" + r.defesas, "" + r.plano, "" + r.limpos,
+                    "" + r.era, "" + r.pesquisa, "" + r.atraso, r.ramo == null ? "" : r.ramo.name(), "" + r.diaPago, "" + r.pagos));
         for (Obra o : obras) l.add(o.salvar());
         relacoes.forEach((k, v) -> l.add("rel\t" + k + "\t" + v));
         traidos.forEach(k -> l.add("traido\t" + k));
@@ -1180,6 +1232,14 @@ public final class Mundo {
                         r.plano = Integer.parseInt(c[28]);
                         r.limpos = Integer.parseInt(c[29]);
                     }
+                    if (c.length > 35) {
+                        r.era = Integer.parseInt(c[30]);
+                        r.pesquisa = Integer.parseInt(c[31]);
+                        r.atraso = Integer.parseInt(c[32]);
+                        r.ramo = c[33].isEmpty() ? null : Ramo.valueOf(c[33]);
+                        r.diaPago = Long.parseLong(c[34]);
+                        r.pagos = Integer.parseInt(c[35]);
+                    } else if (!r.deJogador()) r.era = Math.max(0, r.nivel - 3); // Mundo anterior às eras: quem já cresceu não volta à sucata.
                     m.reinos.put(r.id, r);
                 }
                 case "acesso" -> m.acessos.put(c[1], Acesso.ler(c));

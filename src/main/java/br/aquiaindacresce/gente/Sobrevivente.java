@@ -145,20 +145,86 @@ public final class Sobrevivente extends PathfinderMob {
 
     /** Põe nele a armadura do reino e, se houver, uma arma pesada. */
     public void equipar(boolean armadura, boolean arma) {
+        equipar(armadura, arma, br.aquiaindacresce.poder.Ramo.ULTIMA);
+    }
+
+    /** Com teto: ninguém gasta o melhor do arsenal contra um acampamento. */
+    public void equipar(boolean armadura, boolean arma, int teto) {
         equipado = armadura || arma;
-        var a = getRandom();
-        if (armadura) for (var p : Corte.farda(reino).pecas()) {
+        Reino r = mundo().reinos.get(reino);
+        era = r == null ? 0 : Math.min(teto, r.era);
+        // Na Era do Terror ninguém mais luta de peito aberto.
+        if (armadura || era >= br.aquiaindacresce.poder.Ramo.ULTIMA) for (var p : Corte.farda(reino).pecas()) {
             ItemStack s = new ItemStack(p.get());
             EquipmentSlot onde = getEquipmentSlotForItem(s);
             setItemSlot(onde, s);
             setDropChance(onde, 0);
         }
-        if (arma) setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(switch (reino) {
-            case "A" -> um(a, Armas.CARABINA.get(), Armas.FUZIL.get(), Armas.CARABINA.get(), Armas.LANCA_FOGUETES.get());
-            case "B" -> um(a, Armas.PRECISAO.get(), Armas.CARABINA.get(), Armas.PRECISAO.get());
-            case "D" -> um(a, Armas.FUZIL.get(), Armas.PESADONA.get(), Armas.FUZIL.get(), Armas.LANCA_FOGUETES.get());
-            default -> um(a, Armas.FUZIL.get(), Armas.PESADONA.get(), Armas.CARABINA.get(), Armas.CARABINA.get(), Armas.LANCA_FOGUETES.get());
-        }));
+        if (arma) setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(armaDaEra(r == null ? null : r.ramo)));
+        reforcar();
+        if (r != null) era = r.era;
+    }
+
+    /** Era do reino quando ele recebeu o que carrega. */
+    private int era;
+
+    /** O que o arsenal entrega muda com o que o reino já descobriu. */
+    private Item armaDaEra(br.aquiaindacresce.poder.Ramo ramo) {
+        var a = getRandom();
+        Item c = Armas.CARABINA.get(), f = Armas.FUZIL.get(), p = Armas.PRECISAO.get(), m = Armas.PESADONA.get(), l = Armas.LANCA_FOGUETES.get();
+        return switch (era) {
+            case 0 -> c;
+            case 1 -> ramo == br.aquiaindacresce.poder.Ramo.EMBOSCADA || ramo == br.aquiaindacresce.poder.Ramo.ARTILHARIA ? um(a, c, p) : um(a, c, f);
+            case 2 -> ramo == br.aquiaindacresce.poder.Ramo.EMBOSCADA ? um(a, p, p, f) : ramo == br.aquiaindacresce.poder.Ramo.ARTILHARIA ? um(a, f, p, m) : um(a, f, f, m);
+            case 3 -> ramo == br.aquiaindacresce.poder.Ramo.EMBOSCADA ? um(a, p, p, m) : um(a, f, m, p, l);
+            default -> ramo == br.aquiaindacresce.poder.Ramo.EMBOSCADA ? um(a, p, m) : um(a, m, m, p, l);
+        };
+    }
+
+    /** Da Era do Aço em diante ninguém anda sem elmo; da Era das Máquinas em diante, a armadura vem temperada. */
+    private void reforcar() {
+        if (era >= 2 && getItemBySlot(EquipmentSlot.HEAD).isEmpty()) {
+            setItemSlot(EquipmentSlot.HEAD, new ItemStack(Corte.farda(reino).pecas().get(0).get()));
+            setDropChance(EquipmentSlot.HEAD, 0);
+        }
+        if (era < 3) return;
+        var tempera = registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.PROTECTION);
+        for (EquipmentSlot onde : EquipmentSlot.values()) if (onde.isArmor() && !getItemBySlot(onde).isEmpty()) getItemBySlot(onde).enchant(tempera, era - 2);
+    }
+
+    /** O reino descobriu coisa nova enquanto ele estava de guarda: troca a arma e aprende o que falta. */
+    private void acompanharEra() {
+        if (papel != Papel.SOLDADO || traidor || rendido) return;
+        Reino r = mundo().reinos.get(reino);
+        if (r == null || r.era <= era) return;
+        int antes = era;
+        treino = Math.min(10, treino + r.era - antes);
+        boolean armadura = !getItemBySlot(EquipmentSlot.CHEST).isEmpty(), arma = Armas.forte(getMainHandItem());
+        boolean tinha = equipado;
+        if (vigia) vigiar(armadura, r.nivel);
+        else equipar(armadura, arma);
+        equipado = tinha;
+        float vida = getHealth() / getMaxHealth();
+        vestirCorpo(fisico());
+        setHealth(getMaxHealth() * vida);
+    }
+
+    /** O que a pesquisa do reino põe em cada golpe: a emboscada atrasa, o veneno envenena. */
+    public void marcar(LivingEntity alvo) {
+        Reino r = casa();
+        if (r == null || !alvo.isAlive() || alvo instanceof br.aquiaindacresce.guerra.Maquina) return;
+        if (r.sabe(br.aquiaindacresce.poder.Ramo.EMBOSCADA, 1)) alvo.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 30 + 10 * r.era, r.era >= 4 ? 1 : 0));
+        if (r.sabe(br.aquiaindacresce.poder.Ramo.VENENO, 1)) {
+            alvo.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.POISON, 30 + 15 * r.era, 0));
+            if (r.era >= 3 && alvo instanceof ServerPlayer j) br.aquiaindacresce.corpo.Corpo.de(j).radiacao = Math.min(100, br.aquiaindacresce.corpo.Corpo.de(j).radiacao + 1.5F);
+        }
+    }
+
+    @Override
+    public boolean doHurtTarget(Entity alvo) {
+        boolean pegou = super.doHurtTarget(alvo);
+        if (pegou && alvo instanceof LivingEntity e) marcar(e);
+        return pegou;
     }
 
     /** Fica parado em cima do muro e atira de longe. */
@@ -169,12 +235,13 @@ public final class Sobrevivente extends PathfinderMob {
         vigia = true;
         var a = getRandom();
         equipar(armadura, false);
+        boolean avancado = nivel >= 4 || era >= 2;
         setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(switch (reino) {
-            case "A" -> nivel >= 4 ? Armas.PRECISAO.get() : um(a, Armas.CARABINA.get(), Armas.REVOLVER.get());
-            case "B" -> nivel >= 4 ? Armas.PRECISAO.get() : Armas.BESTA.get();
-            case "C" -> nivel >= 4 ? Armas.PESADONA.get() : um(a, Armas.CARABINA.get(), Armas.FUZIL.get());
+            case "A" -> avancado ? Armas.PRECISAO.get() : um(a, Armas.CARABINA.get(), Armas.REVOLVER.get());
+            case "B" -> avancado ? Armas.PRECISAO.get() : Armas.BESTA.get();
+            case "C" -> avancado ? Armas.PESADONA.get() : um(a, Armas.CARABINA.get(), Armas.FUZIL.get());
             case "D" -> um(a, Armas.PRECISAO.get(), Armas.FUZIL.get());
-            default -> um(a, Armas.CARABINA.get(), Armas.BESTA.get());
+            default -> avancado ? Armas.PRECISAO.get() : um(a, Armas.CARABINA.get(), Armas.BESTA.get());
         }));
         getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(48);
     }
@@ -584,6 +651,7 @@ public final class Sobrevivente extends PathfinderMob {
         }
         if (rendido && getHealth() > getMaxHealth() * 0.6F) rendido = false;
         if (tickCount % 200 == 0 && getTarget() == null) heal(1);
+        acompanharEra();
         if (senhor == null) return;
         ServerPlayer j = guia();
         if (emprestado != null) {
@@ -861,6 +929,7 @@ public final class Sobrevivente extends PathfinderMob {
         t.putBoolean("Seguindo", seguindo);
         t.putBoolean("Traidor", traidor);
         t.putInt("Treino", treino);
+        t.putInt("Era", era);
         t.putBoolean("Construtor", construtor);
         t.putInt("Oficio", oficio);
         t.putInt("Pele", pele());
@@ -892,6 +961,7 @@ public final class Sobrevivente extends PathfinderMob {
         seguindo = t.getBoolean("Seguindo");
         traidor = t.getBoolean("Traidor");
         treino = t.getInt("Treino");
+        era = t.getInt("Era");
         construtor = t.getBoolean("Construtor");
         oficio = t.getInt("Oficio");
         entityData.set(PELE, t.getInt("Pele"));

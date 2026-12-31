@@ -1,4 +1,4 @@
-# Aqui Ainda Cresce 0.11.2 (Minecraft 1.21.1, NeoForge 21.1.268)
+# Aqui Ainda Cresce 0.12.0 (Minecraft 1.21.1, NeoForge 21.1.268)
 
 ## Como testar
 1. **Extraia o ZIP** (botão direito, "Extrair tudo"). Abrir de dentro do ZIP não funciona.
@@ -7,7 +7,7 @@
    Se a pasta tiver espaço no nome, tudo roda numa cópia em `C:\aquiaindacresce`, e o .jar sai lá.
 3. Crie um mundo novo com o tipo "Padrão". Enquanto o mod estiver instalado, todo mundo novo do tipo Padrão é a ilha. A seed não muda nada.
 
-**Mundos da 0.7.0 até a 0.10.0 continuam valendo na 0.11.2.** Quem já tinha reino fica com ele, e quem servia um rei fica com o cargo. Para aplainar um reino antigo: trono, **Obras**, **Aplainar o terreno**. Mundo da 0.6.0 fica com pedaços velhos e novos misturados.
+**Mundos da 0.7.0 até a 0.11.2 continuam valendo na 0.12.0.** Quem já tinha reino fica com ele, e quem servia um rei fica com o cargo. Para aplainar um reino antigo: trono, **Obras**, **Aplainar o terreno**. Mundo da 0.6.0 fica com pedaços velhos e novos misturados.
 
 ## Coordenadas úteis (modo criativo)
 | Lugar | Comando |
@@ -206,6 +206,25 @@ No reino que é seu, subir também cobra o que **você** já fez na ilha:
 O nível também limita carros (0, 1, 3, 5, 7) e canhões (1, 2, 4, 5, 6).
 
 Cada nível rende 12% a mais de comida, fichas e sucata, e a guarda atira melhor. Reino fundado leva 5, 8, 11 e 14 soldados ao ataque, da Vila ao Império. Os cinco reinos da ilha começam no nível 3; se você tomar um, os níveis 4 e 5 pedem 1 e 2 casas (e 1 horta no 5).
+
+## As eras
+
+O nível diz o tamanho do reino; a era diz a qualidade. São cinco: **Sucata, Pólvora, Aço, Máquinas e Terror**. Os reis da ilha pesquisam sozinhos e levam de sete a doze dias de jogo em cada uma. O rádio avisa quando alguém passa.
+
+| Caminho | De quem | O que dá |
+|---|---|---|
+| Mercenários | Alfândega | Mais fichas por dia; da Era do Aço em diante, gente a mais na tropa comandada |
+| Emboscada | Toca Verde | Tiro que atrasa; da Era das Máquinas em diante, ataque com um só dia de aviso |
+| Blindados | Forja | Um carro a mais na Era do Aço e outro na do Terror; blindado desde a do Aço |
+| Artilharia | Covil | Um canhão a mais na Era do Aço e outro na do Terror, todos mais resistentes; rifles |
+| Veneno | Ossário | Tiro que envenena; da Era das Máquinas em diante, contamina e traz infectados no ataque |
+
+- **Para todos**: a cada era a colheita rende mais, a tropa briga melhor e as armas mudam. Do Aço em diante todos têm elmo; das Máquinas em diante a armadura brilha.
+- **No seu reino**: trono, **Pesquisa**. Escolha um caminho (não dá para trocar) e pague a oficina: 30 de sucata e 15 fichas, até duas vezes por dia. A era nunca passa do nível do reino.
+- **Servindo um rei**: leve Peças de Arma em **Contribuir**; duas valem 5 pontos de pesquisa.
+- **Para atrapalhar**: com um infiltrado, **Queimar os desenhos** (influência 35) zera o que juntaram e para a oficina por 4 dias. **Roubar a pesquisa** (influência 60) traz os desenhos para o seu lado, e rende mais se eles estiverem na frente.
+- Reino da ilha nunca passa da Era das Máquinas sem virar Cidade. Quem ataca um reino de jogador ainda pequeno não traz o melhor do arsenal.
+- Teste (modo criativo): `/reino era C 4` muda a era da Forja. Letras: A Alfândega, B Toca Verde, C Forja, D Covil, N Ossário.
 
 ## Obras
 1. Coloque um Trono e recrute andarilhos.

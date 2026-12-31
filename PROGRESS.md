@@ -1,8 +1,14 @@
 # Progresso
 
-## Estado: 0.11.2 "guerra"
-Passou em 51 testes dentro do jogo, nos testes de regras, no cliente com fotos e num servidor NeoForge 21.1.268 limpo só com o `.jar`.
-Mundos da 0.7.0 até a 0.10.0 continuam valendo.
+## Estado: 0.12.0 "eras"
+Passou em 52 testes dentro do jogo, nos testes de regras, no cliente com fotos e num servidor NeoForge 21.1.268 limpo só com o `.jar`.
+Mundos da 0.7.0 até a 0.11.2 continuam valendo.
+
+## O que entrou na 0.12.0 (pedido do Filipe: "Fazer as eras")
+- **Eras e caminhos**: `poder/Ramo` (nomes, custo), `Reino.era/pesquisa/ramo/atraso`, `Mundo.pesquisar`. Menu do trono em `gente/Pesquisa`.
+- **No mundo**: `Sobrevivente.acompanharEra` troca arma e armadura de quem já está de guarda; `Sobrevivente.marcar` põe veneno ou lentidão no golpe.
+- **Exército não definha**: `Mundo.recrutar`. Na simulação, 27 soldados por reino no dia 0 e 30 no dia 50 (antes caía para 14).
+- **Infiltrado**: queimar os desenhos e roubar a pesquisa.
 
 ## O que entrou na 0.11.2
 - **Munição rara e material de guerra só por missão ou oficina**: `poder/Oficina` (nível de cada item), `guerra/Bancada` e `mixin/` (bancada e fabricador), `gente/Espolio` (pagamento das missões), baús sem arma pesada, carga, armadura de reino nem projeto.

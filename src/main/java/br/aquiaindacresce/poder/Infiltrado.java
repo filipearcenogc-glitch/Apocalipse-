@@ -15,7 +15,7 @@ public final class Infiltrado {
         }
     }
 
-    public static final int CUSTO = 60, SUBORNO_POR_DIA = 20, PARA_PORTAO = 25, PARA_CANHAO = 45, PARA_GOLPE = 80;
+    public static final int CUSTO = 60, SUBORNO_POR_DIA = 20, PARA_PORTAO = 25, PARA_SABOTAR = 35, PARA_ROUBO = 60, PARA_CANHAO = 45, PARA_GOLPE = 80;
 
     /** De quem saiu o dinheiro, e onde ele está. */
     public final String de, alvo;

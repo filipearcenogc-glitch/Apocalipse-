@@ -210,6 +210,7 @@ public final class Arma extends Item {
             else alvo.hurt(nivel.damageSources().source(BALA, quem), cabeca && !(alvo instanceof Maquina) ? dano * 1.6F : dano);
             nivel.sendParticles(ParticleTypes.DAMAGE_INDICATOR, toque.x, toque.y, toque.z, 2, 0.1, 0.1, 0.1, 0.1);
             acertou(nivel, quem, alvo, dir, efeito);
+            if (quem instanceof Sobrevivente s) s.marcar(alvo);
         }
         if (alvos.isEmpty()) nivel.sendParticles(ParticleTypes.SMOKE, fim.x, fim.y, fim.z, 3, 0.05, 0.05, 0.05, 0.01);
         Vec3 boca = de.add(dir.scale(1.1));

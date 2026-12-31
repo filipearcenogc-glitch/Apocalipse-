@@ -30,6 +30,15 @@ public final class Reino {
     public int armaduras, pecas, armas, carros, defesas;
     /** Metade do lado da área aplainada em volta do trono, 0 quando não há, e quantas colunas dela já foram limpas. */
     public int plano, limpos;
+    /** De 0 a 4: o que o reino já descobriu. O nível diz o tamanho; a era diz a qualidade. */
+    public int era;
+    /** Pontos juntados para a próxima era, e dias que a pesquisa ainda fica parada depois de uma sabotagem. */
+    public int pesquisa, atraso;
+    /** Nulo enquanto o dono de um reino fundado não escolher. */
+    public Ramo ramo;
+    /** Último dia em que o dono pôs dinheiro na pesquisa, e quantas vezes. */
+    public long diaPago = -1;
+    public int pagos;
 
     public Reino(String id, String nome, String rei, Ideologia ideologia, int x, int y, int z, int raio, int forca, int muralha) {
         this.id = id;
@@ -43,6 +52,7 @@ public final class Reino {
         this.forca = forca;
         this.muralha = this.muralhaPronta = muralha;
         this.nivel = nivelInicial();
+        this.ramo = Ramo.doReino(id);
         this.comida = 120;
         this.sucata = 60;
         this.fichas = 60;
@@ -63,11 +73,104 @@ public final class Reino {
     // ---------------------------------------------------------------- arsenal
 
     public int tetoDeCarros() {
-        return CARROS[nivel];
+        return CARROS[nivel] + maisDoRamo(Ramo.BLINDADOS);
     }
 
     public int tetoDeDefesas() {
-        return DEFESAS[nivel];
+        return DEFESAS[nivel] + maisDoRamo(Ramo.ARTILHARIA);
+    }
+
+    // ---------------------------------------------------------------- pesquisa
+
+    public static final int CUSTO_SUCATA = 30, CUSTO_FICHAS = 15, PAGA = 12, PAGOS_POR_DIA = 2;
+
+    /** Tem este ramo e já chegou nesta era. */
+    public boolean sabe(Ramo qual, int desde) {
+        return ramo == qual && era >= desde;
+    }
+
+    private int maisDoRamo(Ramo qual) {
+        return (sabe(qual, 2) ? 1 : 0) + (sabe(qual, 4) ? 1 : 0);
+    }
+
+    public String nomeDaEra() {
+        return Ramo.ERAS[era];
+    }
+
+    /** O nível segura a era: acampamento não vira potência só com pesquisa. */
+    public int eraMaxima() {
+        return Math.min(Ramo.ULTIMA, nivel);
+    }
+
+    /** Uma linha para os menus. */
+    public String situacaoDaPesquisa() {
+        if (ramo == null) return nomeDaEra() + ". Nenhum caminho escolhido";
+        if (era >= Ramo.ULTIMA) return nomeDaEra() + ". " + ramo.nome + ", tudo descoberto";
+        return nomeDaEra() + ". " + ramo.nome + ": " + pesquisa * 100 / Ramo.pede(era) + "% para " + ramo.descoberta(era + 1) + (atraso > 0 ? " (parada por " + atraso + (atraso == 1 ? " dia)" : " dias)") : "")
+                + (era >= eraMaxima() ? ". Só passa quando o reino for " + NIVEIS[nivel + 1] : "");
+    }
+
+    /** Quanto a pesquisa anda sozinha num dia. */
+    public int ritmo() {
+        return deJogador() && novo() ? 1 + nivel : 7 + nivel;
+    }
+
+    /** O que impede o dono de investir hoje. Nulo quando dá. */
+    public String recusaPesquisa(long hoje) {
+        if (ramo == null) return "Escolha primeiro um caminho";
+        if (era >= Ramo.ULTIMA) return "Não há mais o que descobrir";
+        if (pesquisa >= Ramo.pede(era) && era >= eraMaxima()) return "O reino precisa ser " + NIVEIS[nivel + 1];
+        if (atraso > 0) return "A oficina ainda conserta o que foi sabotado";
+        if (diaPago == hoje && pagos >= PAGOS_POR_DIA) return "Por hoje a oficina não rende mais";
+        return sucata < CUSTO_SUCATA || fichas < CUSTO_FICHAS ? "Custa " + CUSTO_SUCATA + " de sucata e " + CUSTO_FICHAS + " fichas. O cofre não tem" : null;
+    }
+
+    public boolean investir(long hoje) {
+        if (recusaPesquisa(hoje) != null) return false;
+        sucata -= CUSTO_SUCATA;
+        fichas -= CUSTO_FICHAS;
+        pagos = diaPago == hoje ? pagos + 1 : 1;
+        diaPago = hoje;
+        pesquisa += PAGA;
+        return true;
+    }
+
+    /** Passa de era se já juntou o bastante. O que sobra fica para a próxima. */
+    public boolean avancar() {
+        if (ramo == null || era >= eraMaxima()) {
+            if (era < Ramo.ULTIMA) pesquisa = Math.min(pesquisa, Ramo.pede(era));
+            return false;
+        }
+        if (pesquisa < Ramo.pede(era)) return false;
+        pesquisa -= Ramo.pede(era);
+        era++;
+        if (era >= Ramo.ULTIMA) pesquisa = 0;
+        return true;
+    }
+
+    /** Treino da guarda e da tropa, com o que a era ensinou. */
+    public int treino(int base) {
+        return Math.min(10, base + era);
+    }
+
+    /** Já põe blindado na estrada? */
+    public boolean blindado() {
+        return nivel >= 4 && era >= 1 || sabe(Ramo.BLINDADOS, 2);
+    }
+
+    /** Gente de fora que marcha junto sem gastar o arsenal. */
+    public int mercenarios() {
+        return ramo == Ramo.MERCENARIOS && era >= 2 ? era - 1 : 0;
+    }
+
+    /** Dias entre verem a tropa na estrada e ela chegar. */
+    public int aviso() {
+        return sabe(Ramo.EMBOSCADA, 3) ? 1 : Mundo.DIAS_DE_AVISO;
+    }
+
+    /** Quanto a era multiplica a força em combate. */
+    public double doutrina() {
+        return 1 + 0.08 * era;
     }
 
     /** Quantos marcham num ataque. Reino fundado por jogador manda milícia conforme o nível; os aliados dele vão por fora. */
@@ -105,7 +208,7 @@ public final class Reino {
     /** O que um olheiro conta. */
     public String relatorio() {
         return forca + " soldados, " + armaduras + " de armadura e " + armas + " com arma pesada. " + carros + (carros == 1 ? " carro" : " carros") + ", " + defesas + (defesas == 1 ? " canhão" : " canhões") + " e muralha de "
-                + nomeDaMuralha() + (brecha ? ", com uma brecha aberta" : "");
+                + nomeDaMuralha() + (brecha ? ", com uma brecha aberta" : "") + ". " + situacaoDaPesquisa();
     }
 
     public String nomeDaMuralha() {

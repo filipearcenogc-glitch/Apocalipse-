@@ -2270,10 +2270,73 @@ public final class TestesDaIlha {
             i.servico = -1;
             j.clicar("Estragar um canhão");
             igual(m.canhoes(d, n.getGameTime()), d.defesas - 1, "canhão estragado por dentro");
+            i.servico = -1;
+            d.pesquisa = 50;
+            j.clicar("Queimar os desenhos");
+            ok(d.pesquisa == 0 && d.atraso == Mundo.DIAS_DE_ATRASO, "pesquisa queimada");
+            i.servico = -1;
+            i.influencia = 90;
+            d.era = 2;
+            f.pesquisa = 30;
+            j.clicar("Roubar a pesquisa");
+            ok(f.era == 1 && f.pesquisa == 9 && j.leu("Era da Pólvora"), "desenho roubado leva à era seguinte: " + f.era + " " + f.pesquisa + " " + j.lido);
             j.clicar("Voltar");
             j.clicar("Derrubar a muralha");
             j.clicar("Voltar");
             j.clicar("Na calada da noite");
+            j.clicar("Voltar");
+        }).thenSucceed();
+    }
+
+    /** Soldado de guarda acompanha a era do reino; o ramo aparece no tiro; o dono pesquisa pelo trono. */
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "eras", timeoutTicks = 600)
+    public static void reinosMudamDeEra(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        BlockPos p = palco(n, 12);
+        Boneco j = jogador(n, "Inventor", p);
+        j.setInvulnerable(true);
+        String id = j.getStringUUID();
+        Reino o = m.reinos.get("N"), b = m.reinos.get("B");
+        Sobrevivente s = gente(n, Papel.SOLDADO, "N", p.getX() + 5.5, p.getY(), p.getZ() + 5.5), t = gente(n, Papel.SOLDADO, "B", p.getX() - 5.5, p.getY(), p.getZ() + 5.5);
+        s.equipar(true, true);
+        t.equipar(false, false);
+        m.desarmados.add(id);
+        ok(s.getMainHandItem().is(Armas.CARABINA.get()), "era da sucata só tem carabina");
+        double vida = s.getMaxHealth();
+        Infectado z = por(n, Gentes.INFECTADO.get(), p.getX() + 0.5, p.getY(), p.getZ() - 6.5), y = por(n, Gentes.INFECTADO.get(), p.getX() + 3.5, p.getY(), p.getZ() - 6.5);
+        z.setNoAi(true);
+        y.setNoAi(true);
+        h.startSequence().thenExecuteAfter(5, () -> {
+            o.era = 4;
+            b.era = 2;
+        }).thenExecuteAfter(60, () -> {
+            ok(Armas.forte(s.getMainHandItem()) && !s.getMainHandItem().is(Armas.CARABINA.get()), "arma da era nova: " + s.getMainHandItem());
+            ok(s.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).isEnchanted() && s.getMaxHealth() > vida && s.treino >= 4, "armadura temperada e mais treino");
+            ok(!t.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).isEmpty(), "da Era do Aço em diante todos têm elmo");
+            var frente = new Vec3(0, 0, 1);
+            Arma.tiro(n, t, z.position().add(0, 1, -3), frente, 8, 1);
+            Arma.tiro(n, s, y.position().add(0, 1, -3), frente, 8, 1);
+            ok(z.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN), "tiro da Toca atrasa");
+            s.marcar(j);
+            ok(j.hasEffect(net.minecraft.world.effect.MobEffects.POISON), "bala do Ossário envenena");
+            // No reino do jogador.
+            Reino r = m.fundar(id, p.getX(), p.getY(), p.getZ());
+            r.sucata = r.fichas = 200;
+            br.aquiaindacresce.gente.Dialogos.trono(j, r);
+            j.clicar("Pesquisa");
+            j.clicar("Blindados");
+            igual(r.ramo, br.aquiaindacresce.poder.Ramo.BLINDADOS, "caminho escolhido");
+            j.clicar("Pagar a oficina");
+            j.clicar("Pagar a oficina");
+            j.clicar("Pagar a oficina");
+            ok(r.pesquisa == 24 && r.sucata == 140 && r.fichas == 170, "duas vezes por dia: " + r.pesquisa);
+            m.ultimoDia++;
+            r.pesquisa = 65;
+            j.clicar("Voltar");
+            j.clicar("Pesquisa");
+            j.clicar("Pagar a oficina");
+            ok(r.era == 1 && j.leu("Oficina de Motores"), "chegou à Era da Pólvora: " + j.lido);
             j.clicar("Voltar");
         }).thenSucceed();
     }

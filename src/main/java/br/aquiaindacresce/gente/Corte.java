@@ -45,7 +45,7 @@ public final class Corte {
         List<Botao> b = new ArrayList<>();
         b.add(botao(k.nome, null, p == null ? "Mérito: " + c.merito : "Mérito: " + c.merito + " de " + p.merito, "Recebe " + k.salario + " fichas por dia", p == null ? "Confiança: " + m.respeito(id, r.id) : "Confiança: " + m.respeito(id, r.id) + " de " + p.confianca,
                 "Missões que ainda cabem hoje: " + m.missoesHoje(id)));
-        b.add(botao(r.nome, null, "Nível " + r.nivel + ": " + r.nomeDoNivel(), "Soldados: " + r.forca + " de " + r.teto()));
+        b.add(botao(r.nome, null, "Nível " + r.nivel + ": " + r.nomeDoNivel(), r.situacaoDaPesquisa(), "Soldados: " + r.forca + " de " + r.teto()));
         Reino meu = m.reinoDe(id);
         if (meu != null && meu != r) b.add(botao("Entregar " + meu.nome, x -> Exercito.entregar(x, m, meu), "O trono que você tomou passa para " + r.rei + ". Muito mérito"));
         missao(j, s, r, m, b);
@@ -194,7 +194,7 @@ public final class Corte {
         b.add(botao("Cofre de " + r.nome, null, "Comida: " + r.comida, "Sucata: " + r.sucata, "Fichas: " + r.fichas, "Mérito por doação hoje: " + hoje + " de " + Carreira.DOACAO_POR_DIA));
         for (Doacao d : List.of(new Doacao(Itens.RACAO.get(), 4, "+32 de comida", 4, x -> x.comida += 32), new Doacao(Items.BREAD, 8, "+40 de comida", 3, x -> x.comida += 40),
                 new Doacao(AquiAindaCresce.RETALHO.get(), 16, "+16 de sucata", 3, x -> x.sucata += 16), new Doacao(Items.IRON_INGOT, 6, "+24 de sucata", 4, x -> x.sucata += 24),
-                new Doacao(Armas.FICHA.get(), 20, "+20 fichas", 5, x -> x.fichas += 20)))
+                new Doacao(Armas.FICHA.get(), 20, "+20 fichas", 5, x -> x.fichas += 20), new Doacao(Armas.PECA.get(), 2, "+5 de pesquisa", 4, x -> x.pesquisa += 5)))
             b.add(botao(d.quantos + " x " + new ItemStack(d.item).getHoverName().getString(), x -> {
                 if (!Bolso.tirar(x, d.item, d.quantos)) dizer(x, s, r, "Você não tem isso tudo.");
                 else {

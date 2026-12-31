@@ -45,6 +45,14 @@ public final class Comandos {
                         c.getSource().sendSuccess(() -> Component.literal(r.nome + " | " + r.rei + " | " + r.ideologia.nome + " | soldados " + r.forca + " | comida " + r.comida + " | " + r.x + ", " + r.z), false);
                     return 1;
                 }))
+                .then(Commands.literal("era").then(Commands.argument("reino", com.mojang.brigadier.arguments.StringArgumentType.word()).then(Commands.argument("era", IntegerArgumentType.integer(0, br.aquiaindacresce.poder.Ramo.ULTIMA)).executes(c -> {
+                    Reino r = Estado.de(c.getSource().getServer()).reinos.get(com.mojang.brigadier.arguments.StringArgumentType.getString(c, "reino"));
+                    if (r == null) return 0;
+                    r.era = IntegerArgumentType.getInteger(c, "era");
+                    r.pesquisa = 0;
+                    c.getSource().sendSuccess(() -> Component.literal(r.nome + ": " + r.nomeDaEra()), false);
+                    return 1;
+                }))))
                 .then(Commands.literal("dia").executes(c -> {
                     Poder.passarDia(c.getSource().getServer(), Estado.de(c.getSource().getServer()));
                     return 1;
