@@ -180,8 +180,8 @@ for y, l in enumerate(CAVEIRA):
 for x in range(28): im[40 - r.integers(0, 7) - (x % 9 == 4) * 5:40, x, 3] = 0
 Image.fromarray(im).save(f"{ASSETS}/textures/block/estandarte_de_cerco.png")
 def cubo(de, ate, u): return {"from": de, "to": ate, "faces": {f: {"uv": [v / 4 for v in u], "texture": "#t"} for f in ("north", "south", "east", "west", "up", "down")}}
-partes = [cubo([7, 0, 7], [9, 32, 9], (28, 0, 36, 64)), cubo([0, 29, 6.5], [16, 30.5, 8], (36, 0, 60, 8)), cubo([1, 9, 6.2], [15, 29, 6.6], (0, 0, 28, 40)),
-          cubo([2, 0, 2], [8, 3, 6], (36, 8, 64, 36)), cubo([8, 0, 3], [14, 3, 7], (36, 8, 64, 36)), cubo([3, 0, 10], [12, 3, 14], (36, 8, 64, 36)), cubo([4, 3, 9], [10, 5, 12], (36, 8, 64, 36)), cubo([-.5, 28.5, 6], [.8, 31, 8.4], (52, 36, 64, 48)), cubo([15.2, 28.5, 6], [16.5, 31, 8.4], (52, 36, 64, 48))]
+partes = [cubo([7, 0, 7], [9, 32, 9], (28, 0, 36, 64)), cubo([0, 29, 6], [16, 30.5, 10], (36, 0, 60, 8)), cubo([1, 9, 6.2], [15, 29, 6.6], (0, 0, 28, 40)), cubo([1, 9, 9.4], [15, 29, 9.8], (0, 0, 28, 40)),
+          cubo([2, 0, 2], [8, 3, 6], (36, 8, 64, 36)), cubo([8, 0, 3], [14, 3, 7], (36, 8, 64, 36)), cubo([3, 0, 10], [12, 3, 14], (36, 8, 64, 36)), cubo([4, 3, 9], [10, 5, 12], (36, 8, 64, 36)), cubo([-.5, 28.5, 5.8], [.8, 31, 10.2], (52, 36, 64, 48)), cubo([15.2, 28.5, 5.8], [16.5, 31, 10.2], (52, 36, 64, 48))]
 json.dump({"parent": "minecraft:block/block", "render_type": "minecraft:cutout", "textures": {"t": "aqui_ainda_cresce:block/estandarte_de_cerco", "particle": "minecraft:block/oak_planks"},
            "display": {"gui": {"rotation": [10, 200, 0], "translation": [0, -3.5, 0], "scale": [.48] * 3}, "ground": {"scale": [.3] * 3}, "thirdperson_righthand": {"rotation": [0, 0, 0], "translation": [0, 2, 0], "scale": [.4] * 3}}, "elements": partes},
           open(f"{ASSETS}/models/block/estandarte_de_cerco.json", "w"), separators=(",", ":"))

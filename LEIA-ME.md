@@ -1,4 +1,4 @@
-# Aqui Ainda Cresce 0.8.0 (Minecraft 1.21.1, NeoForge 21.1.268)
+# Aqui Ainda Cresce 0.9.0 (Minecraft 1.21.1, NeoForge 21.1.268)
 
 ## Como testar
 1. **Extraia o ZIP** (botão direito, "Extrair tudo"). Abrir de dentro do ZIP não funciona.
@@ -7,7 +7,7 @@
    Se a pasta tiver espaço no nome, tudo roda numa cópia em `C:\aquiaindacresce`, e o .jar sai lá.
 3. Crie um mundo novo com o tipo "Padrão". Enquanto o mod estiver instalado, todo mundo novo do tipo Padrão é a ilha. A seed não muda nada.
 
-**Mundo da 0.7.0 continua valendo na 0.8.0.** Mundo da 0.6.0 fica com pedaços velhos e novos misturados.
+**Mundos da 0.7.0 e da 0.8.0 continuam valendo na 0.9.0.** Quem já tinha reino fica com ele. Mundo da 0.6.0 fica com pedaços velhos e novos misturados.
 
 ## Coordenadas úteis (modo criativo)
 | Lugar | Comando |
@@ -56,15 +56,15 @@
 ## Poder
 - **Fama:** força e crueldade abrem portas, porque todos respondem ao medo. Ela cai 1 por dia.
 - **Falar com gente:** botão direito. Reis aceitam tributo, ameaça, aliança, juramento ou guerra. Andarilhos podem ser recrutados.
-- **Tomar um reino:** mate o rei. O trono, os soldados e o cofre passam a ser seus.
-- **Fundar um reino:** coloque um Trono longe dos outros. Clique nele para governar.
+- **Tomar um reino:** exige um cerco. Veja *Tomar um reino*, abaixo.
+- **Fundar um reino:** só para quem já provou o que vale: 2 covis derrubados, 3 missões, 5 ruínas exploradas e 3 aliados por perto. Aí coloque um Trono longe dos outros.
 - **Traição:** quem trai uma aliança nunca mais se alia àquele reino.
 - **Aliados:** precisam de comida e de medo. Os sinais de traição aparecem em cinza no chat.
 - **Prisioneiros:** bata até se renderem, use a Algema e deixe perto de grades de ferro.
 - **Treino:** deixe aliados perto de um Boneco de Treino.
 - **Morreu:** o trono vai para quem matou você, ou para alguém de dentro.
 - **Final:** cada rei morto deixa um pedaço de mapa. Junte quatro.
-- **Teste rápido:** `/reino lista`, `/reino dia` (passa um dia de política), `/reino fama 80`, `/reino cargo 3` (0 a 5, para quem já serve).
+- **Teste rápido:** `/reino lista`, `/reino dia` (passa um dia de política), `/reino fama 80`, `/reino cargo 3` (0 a 5, para quem já serve), `/reino veterano` (conta como quem já fez todas as missões, covis e ruínas).
 
 ## Servir um rei
 Fale com um rei e escolha **Jurar servir**. Depois, **Meu serviço** abre a corte. Mérito vem de missão (8 a 16), doação (até 12 por dia), guerra e tempo de casa. Com o mérito na mão, peça a promoção.
@@ -79,9 +79,27 @@ Fale com um rei e escolha **Jurar servir**. Depois, **Meu serviço** abre a cort
 | Mão do Rei | 220 | 20 | Escolta de 8, muda o regime, usa o cofre e herda o trono se o rei morrer |
 
 - **O rei pode dizer não:** falta de confiança, exército pequeno, cofre vazio ou uma ordem grande já dada hoje.
-- **Atacar:** *Eu vou na frente* marca o alvo no mapa; a tropa se junta a você perto do inimigo, e derrubar o rei toma o reino. *Mandar o exército sem mim* resolve na hora.
+- **Atacar:** *Eu vou na frente* começa o cerco. *Mandar o exército sem mim* resolve na hora, enfraquece o inimigo e saqueia, mas não toma o trono.
 - **Matou o rei inimigo você mesmo?** Escolha: entregar o trono ao seu rei ou ficar com ele.
 - **Morrer** custa 10 de mérito. **Rei deposto:** o novo mantém você, um cargo abaixo. **Sair** não é traição, mas perde tudo.
+
+## Tomar um reino
+Vale para o seu reino (clique no trono) e para quem é Capitão ou mais de um rei.
+
+1. **Encher o arsenal.** Cada soldado da tropa precisa de armadura e arma pesada; para romper o muro, 1 carro de guerra e mais 1 por grau da muralha; e comida para a marcha. Guarde o que saquear em **Arsenal**, ou mande fazer: aí é preciso saber o projeto.
+2. **Ter o nível.** O seu reino precisa ter no mínimo o nível do alvo.
+3. **Descobrir a força deles.** Mande um **espião** (25 fichas; pode ser pego, e aí eles se reforçam) ou vá **ver de perto**: 40 segundos perto do castelo sem ser visto. Vale por 6 dias.
+4. **Marchar e armar o cerco.** Você recebe um Estandarte. Finque fora dos muros, a céu aberto. Eles mandam patrulha contra você.
+5. **Segurar um dia.** A tropa chega no dia seguinte. Cada dia de cerco tira 2 soldados deles, e o prazo é de 6 dias.
+6. **Avançar!** no estandarte chama a tropa e os carros. Derrube os **canhões de defesa**: enquanto houver um de pé, o rei não morre. Depois, o rei.
+
+Matou o rei sem ter um reino à altura? Você leva o saque e o mapa, mas outro rei assume. Os reinos da ilha também se armam com o tempo.
+
+**Projetos** (armaduras, armas, carro, canhão): achados em bunker, base militar, Núcleo e baú de rei, com chefe de covil, e na 1ª e na 3ª missão de rei. Botão direito aprende. Também são pedidos na bancada e não se gastam.
+
+**Máquinas:**
+- **Carro de Guerra** e **Blindado:** galão abastece, botão direito entra. W, A, S e D dirigem, botão esquerdo atira (munição pesada no carro, foguete no blindado). Atropela. Chapa conserta; agachado de mão vazia, desmonta.
+- **Canhão de Defesa:** fique perto do seu trono e coloque no chão. Bala só arranha; use foguete, carga de demolição ou blindado.
 
 ## Subir o nível do reino
 Vale para o seu (clique no trono) e para o do rei a quem você serve.
@@ -94,7 +112,19 @@ Vale para o seu (clique no trono) e para o do rei a quem você serve.
 | 4 Cidade | 50 | 320 | 220 | 3 casas, 2 hortas, muralha de sucata |
 | 5 Império | 60 | 600 | 450 | 4 casas, 3 hortas, muralha de metal |
 
-Cada nível rende 12% a mais de comida, fichas e sucata, e a guarda atira melhor. Reino fundado leva 2 milicianos ao ataque por nível acima do primeiro. Os cinco reinos da ilha começam no nível 3; se você tomar um, os níveis 4 e 5 pedem 1 e 2 casas (e 1 horta no 5).
+No reino que é seu, subir também cobra o que **você** já fez na ilha:
+
+| Para virar | Covis | Missões | Ruínas |
+|---|---|---|---|
+| Fundar (Acampamento) | 2 | 3 | 5 |
+| Vila | 3 | 6 | 8 |
+| Fortaleza | 5 | 10 | 12 |
+| Cidade | 8 | 15 | 16 |
+| Império | 12 | 20 | 20 |
+
+O nível também limita carros (0, 1, 3, 5, 7) e canhões (1, 2, 4, 5, 6).
+
+Cada nível rende 12% a mais de comida, fichas e sucata, e a guarda atira melhor. Reino fundado leva 5, 8, 11 e 14 soldados ao ataque, da Vila ao Império. Os cinco reinos da ilha começam no nível 3; se você tomar um, os níveis 4 e 5 pedem 1 e 2 casas (e 1 horta no 5).
 
 ## Obras
 1. Coloque um Trono e recrute andarilhos.
@@ -119,6 +149,8 @@ Cada nível rende 12% a mais de comida, fichas e sucata, e a guarda atira melhor
 - `poder/Mundo.java`: guerras, alianças, golpes e economia.
 - `mundo/Lugares.java` e `mundo/Reinos.java`: acampamentos, ruínas e o desenho de cada reino.
 - `gente/Populacao.java`: quem nasce em cada vaga e quanto tempo ela fica vazia.
+- `poder/Encomenda.java`, `poder/Feitos.java` e `poder/Campanha.java`: preço do arsenal, o que cada nível exige e as regras do cerco.
+- `guerra/`: carros, canhões, projetos e estandarte. `gente/Exercito.java`: o cerco no mundo.
 - `gente/Missoes.java` e `gente/Socorro.java`: trabalhos e pedidos no rádio.
 - `armas/Armas.java`: dano, alcance, pente e coice.
 - `obras/Planta.java`: o desenho das construções. `obras/Construir.java`: a velocidade do trabalho.
