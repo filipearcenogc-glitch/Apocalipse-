@@ -87,6 +87,13 @@ public final class Brechas {
         return melhor;
     }
 
+    /** Distância do trono ao muro de pé num reino fundado; 0 quando não há. */
+    public static int tamanho(ServerLevel n, Reino r) {
+        for (Obra o : br.aquiaindacresce.poder.Estado.de(n.getServer()).obras) if (o.reino.equals(r.id) && o.projeto == Projeto.MURALHA) return o.tamanho;
+        Muro w = r.novo() ? muro(n, r) : null;
+        return w == null ? 0 : w.tamanho;
+    }
+
     /** O pé do muro na direção dada, longe dos portões. Nulo quando não há muro. */
     public static BlockPos ponto(ServerLevel n, Reino r, double rumo) {
         Muro w = muro(n, r);

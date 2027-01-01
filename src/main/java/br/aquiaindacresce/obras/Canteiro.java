@@ -41,7 +41,7 @@ public final class Canteiro {
             Planta.Peca q = p.get(o.feito);
             BlockPos b = new BlockPos(q.x(), q.y(), q.z());
             if (!n.isLoaded(b)) return null;
-            if (precisa(n, b, q) || troca(n, o, b, q)) return q;
+            if (precisa(n, o, b, q) || troca(n, o, b, q)) return q;
             o.feito++;
         }
         return null;
@@ -53,9 +53,9 @@ public final class Canteiro {
 
     /** Prédio que cresce: o que era do tamanho anterior dá lugar ao novo. Caixa com coisa dentro fica. */
     private static boolean troca(ServerLevel n, Obra o, BlockPos b, Planta.Peca q) {
-        if (o.projeto.predio == null || o.nivel == 0 || q.abrir()) return false;
+        if (o.projeto.predio == null || o.nivel == 0) return false;
         BlockState s = n.getBlockState(b);
-        if (s.is(GeradorDaIlha.estado(q.bloco()).getBlock()) || n.getBlockEntity(b) instanceof net.minecraft.world.Container c && !c.isEmpty()) return false;
+        if (s.isAir() || s.is(GeradorDaIlha.estado(q.bloco()).getBlock()) || n.getBlockEntity(b) instanceof net.minecraft.world.Container c && !c.isEmpty()) return false;
         Bloco era = ANTIGAS.computeIfAbsent(o, k -> {
             Obra a = new Obra(k.reino, k.projeto, k.nivel - 1, 0, k.x, k.y, k.z);
             a.plano = k.plano;
@@ -67,16 +67,31 @@ public final class Canteiro {
     }
 
     /** Nunca derruba o que o jogador construiu. Só troca mato, árvore e muralha mais fraca. */
-    private static boolean precisa(ServerLevel n, BlockPos b, Planta.Peca q) {
+    private static boolean precisa(ServerLevel n, Obra o, BlockPos b, Planta.Peca q) {
         BlockState s = n.getBlockState(b), quero = GeradorDaIlha.estado(q.bloco());
         if (s.is(quero.getBlock())) return false;
         boolean mato = s.canBeReplaced() || s.is(BlockTags.LEAVES) || s.is(BlockTags.LOGS) || s.is(BlockTags.FLOWERS);
-        if (q.abrir()) return !s.isAir() && mato && s.getFluidState().isEmpty();
+        // Prédio grande corta o barranco; a mina desce no chão. Só terra e pedra do lugar.
+        boolean cava = o.projeto.predio != null && (o.nivel == 0 || b.getY() <= o.y) && natural(s);
+        if (q.abrir()) return !s.isAir() && (mato || cava) && s.getFluidState().isEmpty();
         boolean chao = s.is(BlockTags.DIRT) || s.is(Blocks.SNOW_BLOCK) || s.is(Blocks.GRAVEL) || s.is(Blocks.SAND) || s.is(Blocks.STONE) || s.is(GeradorDaIlha.estado(Bloco.CINZA).getBlock());
         boolean parede = q.bloco() == Bloco.SUCATA || q.bloco() == Bloco.CHAPA || q.bloco() == Bloco.FERRO_BLOCO;
         boolean velha = parede && (s.is(GeradorDaIlha.estado(Bloco.SUCATA).getBlock()) || s.is(GeradorDaIlha.estado(Bloco.CHAPA).getBlock())
                 || s.is(GeradorDaIlha.estado(Bloco.TABUA).getBlock()));
-        return mato || chao || velha;
+        return mato || chao || velha || cava;
+    }
+
+    /** Chão da ilha como ele nasceu: terra, pedra e minério. */
+    public static boolean natural(BlockState s) {
+        return s.is(BlockTags.DIRT) || s.is(BlockTags.SAND) || s.is(BlockTags.BASE_STONE_OVERWORLD) || s.is(Blocks.GRAVEL) || s.is(Blocks.SNOW_BLOCK) || s.is(Blocks.CLAY) || s.is(Blocks.SMOOTH_BASALT)
+                || s.is(BlockTags.COAL_ORES) || s.is(BlockTags.IRON_ORES) || s.is(BlockTags.COPPER_ORES) || s.is(BlockTags.GOLD_ORES) || s.is(BlockTags.REDSTONE_ORES) || s.is(BlockTags.DIAMOND_ORES)
+                || s.is(GeradorDaIlha.estado(Bloco.CINZA).getBlock());
+    }
+
+    /** O bloco já ligado aos vizinhos: cerca emendada, vidro e degrau de canto. */
+    public static BlockState ligado(ServerLevel n, BlockPos b, BlockState s) {
+        BlockState l = net.minecraft.world.level.block.Block.updateFromNeighbourShapes(s, n, b);
+        return l.is(s.getBlock()) ? l : s;
     }
 
     /** Devolve false quando faltou material. */
@@ -88,11 +103,11 @@ public final class Canteiro {
             j.displayClientMessage(Component.literal("Você está em cima da obra: saia da frente").withStyle(ChatFormatting.YELLOW), true);
             return true;
         }
-        if (!q.abrir() && o.pagos % Planta.BLOCOS_POR_UNIDADE == 0 && !r.gastar(o.material(), 1)) return false;
-        if (q.abrir()) n.destroyBlock(b, true);
+        if (!q.abrir() && o.pagos % Planta.porUnidade(o) == 0 && !r.gastar(o.material(), 1)) return false;
+        if (q.abrir()) n.destroyBlock(b, n.getBlockState(b).is(BlockTags.LOGS));
         else {
             o.pagos++;
-            BlockState s = GeradorDaIlha.estado(q.bloco());
+            BlockState s = ligado(n, b, GeradorDaIlha.estado(q.bloco()));
             n.setBlock(b, s, 3);
             n.playSound(null, b, s.getSoundType().getPlaceSound(), SoundSource.BLOCKS, 0.8F, 0.9F);
             for (LivingEntity e : naFrente) e.teleportTo(e.getX(), b.getY() + 1, e.getZ());
@@ -110,7 +125,11 @@ public final class Canteiro {
             case MURALHA -> r.muralha = r.muralhaPronta = Math.max(r.muralha, o.nivel + 1);
             case CASA -> r.casas++;
             case HORTA -> r.hortas++;
-            case FABRICA, FAZENDA, MINA, OFICINA, QUARTEL -> r.predios.put(o.projeto.predio, new int[] {o.nivel + 1, o.x, o.y, o.z});
+            case FABRICA, FAZENDA, MINA, OFICINA, QUARTEL -> {
+                int[] v = r.predios.put(o.projeto.predio, new int[] {o.nivel + 1, o.x, o.y, o.z});
+                // Mudou de lugar: a rua até ele é outra.
+                if (v == null || v[1] != o.x || v[3] != o.z) r.vila &= ~Crescimento.rua(o.projeto.predio);
+            }
             default -> { }
         }
         if (dono != null) dono.sendSystemMessage(Component.literal("Obra pronta: " + o.nome()).withStyle(ChatFormatting.GREEN));

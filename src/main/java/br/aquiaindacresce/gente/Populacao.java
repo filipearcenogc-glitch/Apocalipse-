@@ -65,7 +65,7 @@ public final class Populacao {
 
     private static long espera(String v, Entity e) {
         return switch (v.charAt(0)) {
-            case 'r' -> v.endsWith("rei") ? 0 : v.contains("povo") ? DIA : v.contains("loja") || v.endsWith("servo") ? 5 * MINUTO : e instanceof br.aquiaindacresce.guerra.Maquina ? 3 * DIA / 2 : 8 * MINUTO;
+            case 'r' -> v.endsWith("rei") ? 0 : v.contains("povo") || v.contains(":gado:") ? DIA : v.contains("loja") || v.endsWith("servo") ? 5 * MINUTO : e instanceof br.aquiaindacresce.guerra.Maquina ? 3 * DIA / 2 : 8 * MINUTO;
             case 'p' -> 10 * MINUTO;
             case 'l' -> e instanceof Sobrevivente ? 3 * DIA : DIA;
             default -> DIA / 2;
@@ -80,6 +80,15 @@ public final class Populacao {
         if (v.isEmpty()) return;
         // A marca continua no corpo, para ele não ser salvo; só a vaga é que abre.
         ServerLevel n = (ServerLevel) e.getEntity().level();
+        if (v.contains(":gado:") && Sobrevivente.culpado(e.getSource()) instanceof ServerPlayer j) {
+            // Roubar boi de rei tem preço.
+            Mundo m = Estado.de(n.getServer());
+            Reino r = m.reinos.get(v.split(":")[1]);
+            if (r != null && !r.deJogador()) {
+                m.mudarRespeito(j.getStringUUID(), r.id, -4);
+                j.displayClientMessage(net.minecraft.network.chat.Component.literal("O gado de " + r.nome + " tem dono. Eles vão lembrar.").withStyle(net.minecraft.ChatFormatting.RED), true);
+            }
+        }
         Estado.de(n.getServer()).vagas.put(v, n.getGameTime() + espera(v, e.getEntity()));
     }
 
@@ -163,6 +172,12 @@ public final class Populacao {
             }
         }
         return null;
+    }
+
+    /** Quem está nesta vaga agora. Nulo quando ela está aberta. */
+    static Entity vivo(String chave) {
+        Entity e = vivos.get(chave);
+        return e != null && e.isAlive() ? e : null;
     }
 
     /** Falta alguém nesta vaga, e já é hora de outro chegar? */

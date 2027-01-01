@@ -47,6 +47,8 @@ public final class Moradores {
         for (BlockPos q : BlockPos.betweenClosed(r.x - m, r.y - 3, r.z - m, r.x + m, r.y + 5, r.z + m)) {
             if (!n.isLoaded(q)) continue;
             BlockState b = n.getBlockState(q);
+            // Feno de celeiro é dos bichos, não é cama.
+            if (b.is(Blocks.HAY_BLOCK) && r.predios.entrySet().stream().anyMatch(e -> Industria.contem(e.getKey(), e.getValue(), q.getX(), q.getZ(), 0))) continue;
             if (b.is(Blocks.FARMLAND)) p.hortas.add(q.above());
             else if (b.is(BlockTags.CAMPFIRES)) p.fogos.add(q.immutable());
             else if (b.is(Blocks.HAY_BLOCK) || b.is(BlockTags.BEDS)) p.camas.add(q.immutable());
@@ -66,13 +68,37 @@ public final class Moradores {
             Populacao.ocupar(n, m, k, r.x + (int) (Math.cos(a) * d), r.y + (r.novo() ? 0 : 1), r.z + (int) (Math.sin(a) * d), 44, m.vagas.containsKey(k) ? 16 : 0, Gentes.SOBREVIVENTE.get(), s -> s.preparar(Papel.MORADOR, r.id));
         }
         operarios(n, m, r, c);
+        gado(n, m, r, c);
         if (r.novo() && r.deJogador() && r.casas > 0) fogueira(n, m, r, c);
     }
 
-    /** Cada prédio traz quem trabalha nele: um no pequeno, dois nos maiores. */
+    /** Os bichos da fazenda. Quem morre é reposto no dia seguinte; quem foge volta para o cercado. */
+    private static void gado(ServerLevel n, Mundo m, Reino r, String c) {
+        int[] v = r.predios.get(br.aquiaindacresce.poder.Predio.FAZENDA);
+        if (v == null) return;
+        List<Industria.Cria> l = Industria.gado(v[0]);
+        for (int i = 0; i < l.size(); i++) {
+            Industria.Cria q = l.get(i);
+            String k = c + "gado:" + q.bicho() + i;
+            BlockPos b = new BlockPos(v[1] + q.x(), v[2] + 1, v[3] + q.z());
+            if (Populacao.aberta(n, m, k)) {
+                net.minecraft.world.entity.EntityType<? extends net.minecraft.world.entity.animal.Animal> t = switch (q.bicho()) {
+                    case VACA -> net.minecraft.world.entity.EntityType.COW;
+                    case OVELHA -> net.minecraft.world.entity.EntityType.SHEEP;
+                    case PORCO -> net.minecraft.world.entity.EntityType.PIG;
+                    case GALINHA -> net.minecraft.world.entity.EntityType.CHICKEN;
+                };
+                var a = Populacao.ocupar(n, m, k, b.getX(), b.getY(), b.getZ(), 6, m.vagas.containsKey(k) ? 16 : 0, t, x -> x.setPersistenceRequired());
+                if (a != null) a.moveTo(b.getX() + 0.5, b.getY(), b.getZ() + 0.5);
+            } else if (Populacao.vivo(k) instanceof net.minecraft.world.entity.animal.Animal a && !a.isLeashed() && !a.isPassenger() && a.level() == n && n.isPositionEntityTicking(b)
+                    && !Industria.contem(br.aquiaindacresce.poder.Predio.FAZENDA, v, a.getX(), a.getZ(), 1)) a.teleportTo(b.getX() + 0.5, b.getY(), b.getZ() + 0.5);
+        }
+    }
+
+    /** Cada prédio traz quem trabalha nele: dois no pequeno, quatro no maior. */
     private static void operarios(ServerLevel n, Mundo m, Reino r, String c) {
         r.predios.forEach((p, v) -> {
-            for (int i = 0; i < Math.min(2, v[0]); i++) {
+            for (int i = 0; i < 1 + v[0]; i++) {
                 String k = c + "povo:" + p + i;
                 if (!Populacao.aberta(n, m, k)) continue;
                 Populacao.ocupar(n, m, k, v[1], v[2] + 1, v[3] + 1, 44, m.vagas.containsKey(k) ? 16 : 0, Gentes.SOBREVIVENTE.get(), s -> {
@@ -93,7 +119,7 @@ public final class Moradores {
     /** O posto desta pessoa agora, se ela tem emprego e o prédio está de pé. De vinte em vinte segundos ela troca. */
     private static Industria.Posto posto(ServerLevel n, Sobrevivente s, Reino r) {
         if (s.emprego == null || r == null || !r.predios.containsKey(s.emprego)) return null;
-        List<Industria.Posto> l = Industria.postos(s.emprego);
+        List<Industria.Posto> l = Industria.postos(s.emprego, r.predios.get(s.emprego)[0]);
         return l.get((int) Math.floorMod(Math.floorMod(s.jeito(), 997) + n.getGameTime() / 400, (long) l.size()));
     }
 
@@ -117,12 +143,12 @@ public final class Moradores {
                 n.sendParticles(ParticleTypes.ELECTRIC_SPARK, x, y + 0.4, z, 8, 0.2, 0.1, 0.2, 0.15);
             }
             case QUARTEL -> {
-                n.playSound(null, b, SoundEvents.PLAYER_ATTACK_STRONG, SoundSource.NEUTRAL, 0.5F, 1);
+                n.playSound(null, s.blockPosition(), Math.abs(p.ax() - p.x()) > 2 ? SoundEvents.CROSSBOW_SHOOT : SoundEvents.PLAYER_ATTACK_STRONG, SoundSource.NEUTRAL, 0.5F, 1);
                 n.sendParticles(ParticleTypes.CRIT, x, y, z, 5, 0.2, 0.3, 0.2, 0.1);
             }
             case FAZENDA -> {
-                n.playSound(null, b, SoundEvents.HOE_TILL, SoundSource.BLOCKS, 0.5F, 1);
                 BlockState q = n.getBlockState(b);
+                n.playSound(null, b, q.getBlock() instanceof CropBlock ? SoundEvents.HOE_TILL : SoundEvents.GRASS_BREAK, SoundSource.BLOCKS, 0.5F, 1);
                 if (q.getBlock() instanceof CropBlock t && !t.isMaxAge(q)) n.setBlock(b, t.getStateForAge(t.getAge(q) + 1), 2);
                 n.sendParticles(ParticleTypes.COMPOSTER, x, y - 0.3, z, 4, 0.3, 0.1, 0.3, 0);
             }
@@ -163,7 +189,16 @@ public final class Moradores {
         Industria.Posto t = hora(n) == Hora.TRABALHO ? posto(n, s, r) : null;
         if (t != null) {
             int[] v = r.predios.get(s.emprego);
-            return new BlockPos(v[1] + t.x(), v[2] + 1, v[3] + t.z());
+            return new BlockPos(v[1] + t.x(), v[2] + 1 + t.y(), v[3] + t.z());
+        }
+        // Prédio do lado de fora do muro: quem trabalha lá também descansa lá.
+        if (s.emprego != null && r.predios.containsKey(s.emprego) && hora(n) != Hora.TRABALHO) {
+            int[] v = r.predios.get(s.emprego);
+            if (Math.hypot(v[1] - r.x, v[3] - r.z) > r.raio - 6) {
+                List<Industria.Posto> l = Industria.postos(s.emprego, v[0]);
+                Industria.Posto q = l.get(eu % l.size());
+                return new BlockPos(v[1] + q.x(), v[2] + 1 + q.y(), v[3] + q.z());
+            }
         }
         return switch (hora(n)) {
             // De dez em dez segundos, outro pé de trigo.

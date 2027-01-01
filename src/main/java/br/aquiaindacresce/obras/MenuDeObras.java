@@ -104,15 +104,28 @@ public final class MenuDeObras {
         b.add(botao(v == null ? "Construir aqui" : "Mudar para cá", p -> {
             if (r.nivel < Predio.pede(novo)) MenuDeBotoes.respondeu(p, "O reino precisa ser " + Reino.nomeDoNivel(Predio.pede(novo)) + ".");
             else encomendar(p, r, emPe(r, t, novo - 1, p.getBlockX(), p.getBlockY() - 1, p.getBlockZ()));
-        }, "Fica onde você está de pé. Ocupa 9 x 9", r.nivel < Predio.pede(novo) ? "Precisa ser " + Reino.nomeDoNivel(Predio.pede(novo)) : t.rende(novo),
+        }, "Você fica no meio do lote. Ocupa " + (2 * Industria.lx(t) + 1) + " x " + (2 * Industria.lz(t) + 1), r.nivel < Predio.pede(novo) ? "Precisa ser " + Reino.nomeDoNivel(Predio.pede(novo)) : t.rende(novo),
                 "Até " + Planta.custo(emPe(r, t, novo - 1, j.getBlockX(), j.getBlockY() - 1, j.getBlockZ())) + " de " + Material.values()[novo - 1].nome));
+        b.add(botao("Escolham o lugar por mim", p -> {
+            if (r.nivel < Predio.pede(novo)) {
+                MenuDeBotoes.respondeu(p, "O reino precisa ser " + Reino.nomeDoNivel(Predio.pede(novo)) + ".");
+                return;
+            }
+            Obra o = Crescimento.lote(p.serverLevel(), Estado.de(p.server), r, t, novo - 1);
+            if (o == null) MenuDeBotoes.respondeu(p, "Não achamos espaço livre. Abra lugar, ou escolha você onde vai ficar.");
+            else encomendar(p, r, o);
+        }, "O povo acha um espaço vazio perto do trono", "O contorno brilha no chão"));
+        b.add(botao("Ver o tamanho no chão", p -> {
+            Crescimento.mostrar(p.serverLevel(), emPe(r, t, novo - 1, p.getBlockX(), p.getBlockY() - 1, p.getBlockZ()));
+            MenuDeBotoes.fechar(p);
+        }, "Marca por 20 segundos o lote em volta de você", "A entrada fica para o sul"));
         b.add(botao("Voltar", p -> producao(p, r)));
         MenuDeBotoes.abrir(j, t.nome, t.descricao, b);
     }
 
     private static Obra emPe(Reino r, Predio t, int nivel, int x, int y, int z) {
         Obra o = new Obra(r.id, Projeto.de(t), nivel, 0, x, y, z);
-        o.plano = r.plano > 0 && Math.max(Math.abs(x - r.x), Math.abs(z - r.z)) + 6 <= r.plano;
+        o.plano = r.plano > 0 && Math.max(Math.abs(x - r.x) + o.lx(), Math.abs(z - r.z) + o.lz()) <= r.plano;
         return o;
     }
 
@@ -147,12 +160,12 @@ public final class MenuDeObras {
         if (!r.dono.equals(j.getStringUUID())) erro = "Este reino não é mais seu";
         else if (m.obras.stream().filter(x -> x.reino.equals(r.id)).count() >= Canteiro.FILA) erro = "A fila está cheia";
         else if (o.projeto != Projeto.MURALHA && !r.contem(o.x, o.z)) erro = "Fora do seu reino";
-        else if (o.projeto != Projeto.MURALHA && Math.max(Math.abs(o.x - r.x), Math.abs(o.z - r.z)) < 8) erro = "Perto demais do trono";
+        else if (o.projeto != Projeto.MURALHA && (o.projeto.predio == null ? Math.max(Math.abs(o.x - r.x), Math.abs(o.z - r.z)) < 8 : o.encosta(r.x, r.z, 3, 3))) erro = "Perto demais do trono";
         else if (Terreno.pendente(r)) erro = "Espere o terreno ficar pronto";
-        else if (o.projeto != Projeto.MURALHA && Terreno.recusa(r, o.x, o.z, o.y) != null) erro = Terreno.recusa(r, o.x, o.z, o.y);
-        else for (Obra x : m.obras) if (x.reino.equals(r.id) && x.projeto != Projeto.MURALHA && o.projeto != Projeto.MURALHA && Math.max(Math.abs(o.x - x.x), Math.abs(o.z - x.z)) < 13) erro = "Já tem obra marcada aqui";
+        else if (o.projeto != Projeto.MURALHA && Terreno.recusa(r, o.x, o.z, o.y, o.lx(), o.lz()) != null) erro = Terreno.recusa(r, o.x, o.z, o.y, o.lx(), o.lz());
+        else for (Obra x : m.obras) if (x.reino.equals(r.id) && x.projeto != Projeto.MURALHA && o.projeto != Projeto.MURALHA && o.encosta(x.x, x.z, x.lx(), x.lz())) erro = "Já tem obra marcada aqui";
         if (erro == null && o.projeto != Projeto.MURALHA) for (var e : r.predios.entrySet())
-            if (e.getKey() != o.projeto.predio && Math.max(Math.abs(o.x - e.getValue()[1]), Math.abs(o.z - e.getValue()[3])) < 10) erro = "Perto demais de: " + e.getKey().nome;
+            if (e.getKey() != o.projeto.predio && o.encosta(e.getValue()[1], e.getValue()[3], Industria.lx(e.getKey()), Industria.lz(e.getKey()))) erro = "Perto demais de: " + e.getKey().nome;
         if (erro != null) {
             j.displayClientMessage(Component.literal(erro).withStyle(ChatFormatting.RED), true);
             return;

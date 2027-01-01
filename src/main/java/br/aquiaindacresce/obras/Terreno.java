@@ -79,9 +79,14 @@ public final class Terreno {
 
     /** Cabe uma construção de 13 blocos aqui sem ficar metade na rampa? Fora da área limpa vale o terreno da ilha. */
     public static String recusa(Reino r, int x, int z, int chao) {
-        int d = Math.max(Math.abs(x - r.x), Math.abs(z - r.z));
-        if (r.plano > 0 && d + 6 <= r.plano) return chao == r.y - 1 ? null : "Escolha um lugar no chão plano";
-        if (r.plano > 0 && d - 6 <= r.plano + BORDA) return "Aqui é a rampa. Chegue mais perto do trono";
+        return recusa(r, x, z, chao, 6, 6);
+    }
+
+    /** O mesmo, para um lote com estes meios lados. */
+    public static String recusa(Reino r, int x, int z, int chao, int lx, int lz) {
+        int dx = Math.abs(x - r.x), dz = Math.abs(z - r.z);
+        if (r.plano > 0 && Math.max(dx + lx, dz + lz) <= r.plano) return chao == r.y - 1 ? null : "Escolha um lugar no chão plano";
+        if (r.plano > 0 && Math.max(dx - lx, dz - lz) <= r.plano + BORDA) return "Aqui é a rampa. Chegue mais perto do trono";
         return Math.abs(chao - Ilha.altura(x, z)) > 4 ? "Escolha um lugar no chão" : null;
     }
 }

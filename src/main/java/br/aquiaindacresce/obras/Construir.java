@@ -84,6 +84,11 @@ public final class Construir extends Goal {
             return;
         }
         avisado = 0;
+        // Obra grande rende: cada viagem assenta um punhado de blocos do mesmo canto.
+        for (int i = 0; i < 3 && o.projeto.predio != null; i++) {
+            Planta.Peca v = Canteiro.proxima(n, o);
+            if (v == null || Math.hypot(v.x() + 0.5 - s.getX(), v.z() + 0.5 - s.getZ()) > 7 || !Canteiro.assentar(n, m, r, o, v, s)) break;
+        }
         espera = q.abrir() ? 6 : Math.max(9, 22 - s.oficio);
     }
 }

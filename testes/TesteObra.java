@@ -1,4 +1,4 @@
-import br.aquiaindacresce.mundo.*;import br.aquiaindacresce.obras.*;import java.awt.image.BufferedImage;import java.io.File;import java.util.*;import javax.imageio.ImageIO;
+import br.aquiaindacresce.poder.Predio;import br.aquiaindacresce.mundo.*;import br.aquiaindacresce.obras.*;import java.awt.image.BufferedImage;import java.io.File;import java.util.*;import javax.imageio.ImageIO;
 public class TesteObra{static Map<Long,Pedaco> m=new HashMap<>();static Pedaco p(int x,int z){return m.computeIfAbsent(((long)(x>>4)<<32)^((z>>4)&0xffffffffL),k->Gerador.gerar(x>>4,z>>4));}
  static void por(Obra o){Set<String> v=new HashSet<>();int blocos=0;for(var q:Planta.desenhar(o)){Pedaco c=p(q.x(),q.z());if(q.abrir())c.por(q.x(),q.y(),q.z(),Bloco.AR);else{c.por(q.x(),q.y(),q.z(),q.bloco());blocos++;v.add(q.x()+","+q.y()+","+q.z());}}
   int esc=0,sem=0;for(var q:Planta.desenhar(o))if(q.bloco()==Bloco.ESCADA){esc++;if(p(q.x(),q.z()-1).ler(q.x(),q.y(),q.z()-1)==Bloco.AR)sem++;}
@@ -13,10 +13,26 @@ public class TesteObra{static Map<Long,Pedaco> m=new HashMap<>();static Pedaco p
   Obra m=new Obra("R1",Projeto.MURALHA,1,16,1000,70,1000);m.plano=true;int min=99,max=0;for(var p:Planta.desenhar(m))if(!p.abrir())min=Math.min(min,p.y());ok(min==70||min==69,"muralha enterrada: "+min);
   Obra c=new Obra("R1",Projeto.CASA,0,0,1010,69,1010);c.plano=true;for(var p:Planta.desenhar(c))ok(p.abrir()||p.y()>=69,"casa enterrada");ok(Obra.ler(c.salvar().split("\t")).plano,"salvar plano");
   ok(Terreno.recusa(r,1010,1010,69)==null&&Terreno.recusa(r,1020,1000,69)!=null&&Terreno.recusa(r,1010,1010,72)!=null,"lugar da obra");}
- static void industria(){for(Projeto t:Projeto.values())if(t.predio!=null){Set<String> antes=new HashSet<>();for(int n=0;n<3;n++){Obra o=new Obra("R1",t,n,0,1000,70,1000);o.plano=true;Map<String,Bloco> v=new HashMap<>();int alto=0;for(var q:Planta.desenhar(o))if(!q.abrir()){ok(v.put(q.x()+","+q.y()+","+q.z(),q.bloco())==null,t+" repete");ok(Math.abs(q.x()-1000)<=4&&Math.abs(q.z()-1000)<=4&&q.y()>=70,t+" fora");alto=Math.max(alto,q.y()-70);}
-   ok(alto<=Industria.altura(n),t+" alto "+alto);ok(v.keySet().containsAll(antes),t+" "+n+" perde bloco ao crescer");ok(v.size()>antes.size()||n==0,t+" nao cresce");antes=new HashSet<>(v.keySet());
-   for(var p:Industria.postos(t.predio)){Bloco b=v.get((1000+p.x())+",71,"+(1000+p.z())),c=v.get((1000+p.x())+",72,"+(1000+p.z()));ok((b==null||b==Bloco.TRILHO_Z||b==Bloco.TRIGO)&&c==null,t+" "+n+" posto tapado "+p+" "+b+" "+c);}
-   System.out.println(o.nome()+" custo "+Planta.custo(o)+" altura "+alto);}}}
+ static final Set<Bloco> PASSA=EnumSet.of(Bloco.AR,Bloco.TRILHO_X,Bloco.TRILHO_Z,Bloco.TRIGO,Bloco.CENOURA,Bloco.BATATA,Bloco.BETERRABA,Bloco.CAPIM,Bloco.ESCADA,Bloco.ESCADA_N,Bloco.TAPETE,Bloco.PORTAO,Bloco.PORTAO_L);
+ static final Set<Bloco> PRENDE=EnumSet.of(Bloco.CERCA,Bloco.MURETA,Bloco.PORTAO,Bloco.PORTAO_L);
+ /** Anda a pé a partir de um ponto: sobe um bloco, desce até três, cerca e portão fechado param. */
+ static Set<String> andar(Map<String,Bloco> v,int x,int y,int z,int lx,int lz){Set<String> f=new HashSet<>();ArrayDeque<int[]> q=new ArrayDeque<>();q.add(new int[]{x,y,z});f.add(x+","+y+","+z);
+  while(!q.isEmpty()){int[] a=q.poll();for(int[] d:new int[][]{{1,0},{-1,0},{0,1},{0,-1}}){int i=a[0]+d[0],k=a[2]+d[1];if(Math.abs(i)>lx+2||Math.abs(k)>lz+2)continue;
+   for(int h=a[1]+1;h>=a[1]-3;h--)if(livre(v,i,h,k,lx,lz)&&livre(v,i,h+1,k,lx,lz)&&!livre(v,i,h-1,k,lx,lz)&&!PRENDE.contains(em(v,i,h-1,k,lx,lz))&&(h<=a[1]||livre(v,a[0],a[1]+2,a[2],lx,lz))){if(f.add(i+","+h+","+k))q.add(new int[]{i,h,k});break;}}}return f;}
+ static Bloco em(Map<String,Bloco> v,int x,int y,int z,int lx,int lz){Bloco b=v.get(x+","+y+","+z);return b!=null?b:y>0?Bloco.AR:Bloco.PEDRA;}
+ static boolean livre(Map<String,Bloco> v,int x,int y,int z,int lx,int lz){Bloco b=em(v,x,y,z,lx,lz);return PASSA.contains(b)&&!PRENDE.contains(b);}
+ static void industria(){for(Projeto t:Projeto.values())if(t.predio!=null){int antes=0;Predio k=t.predio;int lx=Industria.lx(k),lz=Industria.lz(k);for(int n=0;n<3;n++){Obra o=new Obra("R1",t,n,0,1000,70,1000);o.plano=true;Map<String,Bloco> v=new HashMap<>();int alto=0,cheios=0;
+   for(var q:Planta.desenhar(o)){int x=q.x()-1000,y=q.y()-70,z=q.z()-1000;ok(v.put(x+","+y+","+z,q.abrir()?Bloco.AR:q.bloco())==null,t+" repete "+x+","+y+","+z);ok(Math.abs(x)<=lx&&Math.abs(z)<=lz&&y>=-Industria.FUNDO,t+" fora "+x+","+y+","+z);if(!q.abrir()){cheios++;alto=Math.max(alto,y);}}
+   ok(alto<=Industria.altura(n),t+" alto "+alto);ok(cheios>antes,t+" nao cresce");antes=cheios;StringBuilder erro=new StringBuilder();
+   Set<String> pe=andar(v,0,1,lz+1,lx,lz);for(var p:Industria.postos(k,n+1))if(!pe.contains(p.x()+","+(p.y()+1)+","+p.z()))erro.append("\n posto sem caminho "+p);
+   for(var p:Industria.postos(k,n+1))if(em(v,p.ax(),p.ay(),p.az(),lx,lz)==Bloco.AR)erro.append("\n posto sem o que fazer "+p);
+   if(k==Predio.FAZENDA)for(var c:Industria.gado(n+1)){if(!livre(v,c.x(),1,c.z(),lx,lz)){erro.append("\n bicho na parede "+c);continue;}var l=andar(v,c.x(),1,c.z(),lx,lz);for(String e:l){String[] w=e.split(",");if(Math.abs(Integer.parseInt(w[0]))>lx||Math.abs(Integer.parseInt(w[2]))>lz){erro.append("\n bicho foge "+c);break;}}if(l.size()<8)erro.append("\n cercado apertado "+c);}
+   for(var e:v.entrySet()){String[] w=e.getKey().split(",");int x=Integer.parseInt(w[0]),y=Integer.parseInt(w[1]),z=Integer.parseInt(w[2]);Bloco b=e.getValue(),c=em(v,x,y+1,z,lx,lz),d=em(v,x,y-1,z,lx,lz);
+    if(b==Bloco.LAMPIAO&&c==Bloco.AR||(b==Bloco.TOCHA||b==Bloco.TRILHO_X||b==Bloco.TRILHO_Z||b==Bloco.PARA_RAIOS||b==Bloco.CAPIM)&&PASSA.contains(d))erro.append("\n solto "+b+" "+e.getKey());
+    if((b==Bloco.TRIGO||b==Bloco.CENOURA||b==Bloco.BATATA||b==Bloco.BETERRABA)&&d!=Bloco.TERRA_ARADA)erro.append("\n sem terra "+e.getKey());
+    if(b==Bloco.TERRA_ARADA){boolean agua=false;for(int i=-4;i<=4;i++)for(int j=-4;j<=4;j++)agua|=v.get((x+i)+","+y+","+(z+j))==Bloco.AGUA;if(!agua)erro.append("\n seca "+e.getKey());}
+    if(b==Bloco.AGUA)for(int[] q:new int[][]{{1,0,0},{-1,0,0},{0,0,1},{0,0,-1},{0,-1,0}})if(PASSA.contains(em(v,x+q[0],y+q[1],z+q[2],lx,lz)))erro.append("\n vaza "+e.getKey());}
+   System.out.println(o.nome()+" custo "+Planta.custo(o)+" blocos "+cheios+" altura "+alto+" a pe "+pe.size()+erro);if(System.getenv("SOLTO")==null)ok(erro.isEmpty(),t+" "+n+erro);}}}
  public static void main(String[] a)throws Exception{industria();terreno();int cx=1200,cz=700,y=Ilha.altura(cx,cz)+1;
   for(int n=0;n<3;n++)for(int t:new int[]{16,26,38}){Obra o=new Obra("R1",Projeto.MURALHA,n,t,cx,y,cz);int c=Planta.custo(o);System.out.println(o.nome()+" "+t+" custo "+c);}
   por(new Obra("R1",Projeto.MURALHA,1,26,cx,y,cz));Projeto[] ps={Projeto.TORRE,Projeto.CASA,Projeto.HORTA,Projeto.PRISAO,Projeto.CAMPO,Projeto.CASA};int[][] l={{-14,-14},{0,-15},{14,-13},{-14,12},{14,12},{0,14}};

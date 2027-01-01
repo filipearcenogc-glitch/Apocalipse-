@@ -19,6 +19,11 @@ public final class Planta {
     /** Quantos blocos uma unidade de material paga. */
     public static final int BLOCOS_POR_UNIDADE = 4;
 
+    /** Prédio grande usa material misto, com entulho no meio: cada unidade rende mais. */
+    public static int porUnidade(Obra o) {
+        return o.projeto.predio == null ? BLOCOS_POR_UNIDADE : 14;
+    }
+
     public static List<Peca> desenhar(Obra o) {
         List<Peca> p = new ArrayList<>();
         switch (o.projeto) {
@@ -28,13 +33,13 @@ public final class Planta {
             case HORTA -> horta(o, p);
             case PRISAO -> prisao(o, p);
             case CAMPO -> campo(o, p);
-            case FABRICA, FAZENDA, MINA, OFICINA, QUARTEL -> Industria.desenhar(o, o.projeto.predio, p);
+            case FABRICA, FAZENDA, MINA, OFICINA, QUARTEL -> Industria.desenhar(o, o.projeto.predio, null, p);
         }
         return p;
     }
 
     public static int custo(Obra o) {
-        return (int) Math.ceil(desenhar(o).stream().filter(q -> !q.abrir).count() / (double) BLOCOS_POR_UNIDADE);
+        return (int) Math.ceil(desenhar(o).stream().filter(q -> !q.abrir).count() / (double) porUnidade(o));
     }
 
     static Bloco parede(Obra o, int x, int y, int z) {

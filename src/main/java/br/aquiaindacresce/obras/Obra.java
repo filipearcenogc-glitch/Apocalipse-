@@ -23,6 +23,20 @@ public final class Obra {
         this.z = z;
     }
 
+    /** Meia largura e meia profundidade do lote. Nas construções comuns, com a folga de sempre. */
+    public int lx() {
+        return projeto.predio == null ? 6 : Industria.lx(projeto.predio);
+    }
+
+    public int lz() {
+        return projeto.predio == null ? 6 : Industria.lz(projeto.predio);
+    }
+
+    /** O lote encosta neste outro, de centro e meios lados dados? */
+    public boolean encosta(int ox, int oz, int olx, int olz) {
+        return Math.abs(x - ox) < lx() + olx + 1 && Math.abs(z - oz) < lz() + olz + 1;
+    }
+
     public Material material() {
         return projeto == Projeto.HORTA ? Material.MADEIRA : projeto == Projeto.PRISAO ? Material.METAL : Material.values()[nivel];
     }

@@ -245,9 +245,6 @@ O reino que você fundou muda de cara a cada nível: barracas e fogo (1), lampi�
 
 | Quando | O que aparece |
 |---|---|
-| Era da Pólvora | Paiol com barris e campo de treino |
-| Era do Aço | Forno alto soltando fumaça |
-| Era das Máquinas | Guindaste montando um carro de guerra |
 | Era do Terror | Torre negra, vista por cima do muro |
 | Nível 4 | Estátua do rei e mais uma banca |
 | Nível 5 | Bandeiras, fogo grande na praça e outra banca |
@@ -260,7 +257,33 @@ Nada que um jogador construiu sai do lugar: eles só usam chão vazio. Em mundo 
 - **Escolher um lado:** derrube 2 ou mais do outro. Se o seu lado vencer: fichas, 20 de respeito e fama. Se perder, 10 de respeito.
 - Bater nos dois lados não agrada ninguém.
 - Quem perde foge, e os mortos fazem falta ao reino. Se sobrar pouca gente, ele perde o trono.
+- Cada lado tem reservas que entram em levas. Dura alguns minutos.
 - Se ninguém aparecer, o resultado sai no rádio no fim da tarde.
+
+## Muralha: quebrar e consertar
+Vale para todo mundo, não só para você.
+- **Um rei contra outro:** quem vence a batalha vai até o muro com cargas. A brecha fica lá, aberta, e dá para entrar por ela. Eles consertam em 2 dias.
+- **Contra você:** no meio do ataque, um soldado brilhando corre até o seu muro com a carga. Derrube-o antes do estouro. Eles trazem três cargas. Cada reino só abre a muralha que sabe abrir: Vila a de madeira, Fortaleza a de sucata, Cidade a de metal.
+- **Consertar:** trono, **Obras**, **Consertar a muralha**. Gasta o material do depósito. Ou faça você mesmo: material na mão (tronco ou tábua, sucata ou retalho, ferro ou chapa) e botão direito na beira do buraco. Agachado, o bloco é posto do jeito comum.
+- Debaixo de ataque ninguém conserta pelo menu, mas a sua mão conserta.
+- No muro cai só o que é do muro. Baú ou parede que você encostou nele fica.
+
+## Produção
+Trono, **Obras**, **Produção**. Cada prédio ocupa 9 x 9, tem três tamanhos e traz gente que trabalha nele de dia.
+
+| Prédio | Por dia, no tamanho 1, 2 e 3 |
+|---|---|
+| Fábrica de sucata | 12, 24, 36 de sucata |
+| Fazenda | 20, 40, 60 de comida |
+| Mina | 5, 10, 15 de metal |
+| Oficina | até 1, 2, 3 armaduras ou armas; no 3, às vezes um carro |
+| Quartel | aliados treinam até 4, 7, 10; guarda +1, +2, +3; recrutas já treinados |
+
+- Tamanho 1 pede reino **Vila**, tamanho 2 **Fortaleza**, tamanho 3 **Cidade**.
+- A oficina gasta 4 de metal por armadura, 12 de sucata por arma e 60 de metal por carro.
+- **Aumentar** fica no mesmo lugar e só gasta o que falta. Dá para mudar de lugar e refazer o que quebrou.
+- Sem comida, ninguém produz.
+- Os reis da ilha têm os mesmos prédios, e eles crescem com o nível e a era: isso deixa o exército deles mais forte também.
 
 ## A coroa da ilha
 

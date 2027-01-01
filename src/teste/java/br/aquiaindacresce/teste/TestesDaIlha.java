@@ -2798,16 +2798,19 @@ public final class TestesDaIlha {
         StringBuilder falta = new StringBuilder();
         for (String id : List.of("A", "B", "C", "D", "N")) {
             Reino r = m.reinos.get(id);
-            Cenario.carregar(n, r.x, r.z, 5);
+            Cenario.carregar(n, r.x, r.z, 8);
             for (var k : marcos) ok(!k.merece(r), id + " começa sem nada novo: " + k);
             r.nivel = 5;
             r.era = br.aquiaindacresce.poder.Ramo.ULTIMA;
             java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> antes = new java.util.HashMap<>();
             for (BlockPos b : BlockPos.betweenClosed(r.x - 60, r.y + 1, r.z - 60, r.x + 60, r.y + 12, r.z + 60)) {
                 var e = n.getBlockState(b);
-                if (!e.isAir() && !e.canBeReplaced() && !e.getCollisionShape(n, b).isEmpty()) antes.put(b.immutable(), e);
+                if (!e.isAir() && !e.canBeReplaced() && !e.getCollisionShape(n, b).isEmpty() && (Math.hypot(b.getX() - r.x, b.getZ() - r.z) < r.raio || !br.aquiaindacresce.obras.Canteiro.natural(e) && !e.is(net.minecraft.tags.BlockTags.LOGS) && !e.is(net.minecraft.tags.BlockTags.LEAVES))) antes.put(b.immutable(), e);
             }
+            long relogio = System.nanoTime();
             for (var k : br.aquiaindacresce.poder.Predio.values()) for (int t = 1; t <= 3; t++) if (!br.aquiaindacresce.obras.Crescimento.erguer(n, r, k)) falta.append(id).append(' ').append(k).append(t).append("; ");
+            r.predios.forEach((k, v) -> System.out.println("[obra] " + id + " " + k + " em " + (v[1] - r.x) + ", " + (v[3] - r.z) + " altura " + (v[2] - r.y) + (Math.hypot(v[1] - r.x, v[3] - r.z) > r.raio ? " fora do muro" : "")));
+            System.out.println("[obra] " + id + " em " + (System.nanoTime() - relogio) / 1000000 + " ms");
             for (var k : marcos) if (!br.aquiaindacresce.obras.Crescimento.erguer(n, r, k)) falta.append(id).append(' ').append(k).append("; ");
             antes.forEach((b, e) -> ok(n.getBlockState(b).is(e.getBlock()), id + " perdeu " + e + " em " + b));
             for (int[] p : br.aquiaindacresce.gente.Populacao.postos(r)) ok(n.getBlockState(new BlockPos(r.x + p[0], r.y + 1, r.z + p[1])).getCollisionShape(n, BlockPos.ZERO).isEmpty(), id + " posto tapado");
@@ -2975,7 +2978,7 @@ public final class TestesDaIlha {
     public static void reinoProduzComGenteTrabalhando(GameTestHelper h) {
         ServerLevel n = h.getLevel();
         Mundo m = comecar(h);
-        BlockPos p = palco(n, 44);
+        BlockPos p = palco(n, 50);
         Boneco j = jogador(n, "Patrao", p.offset(2, 0, 2));
         j.setInvulnerable(true);
         Reino r = m.fundar(j.getStringUUID(), p.getX(), p.getY(), p.getZ());
@@ -2984,17 +2987,15 @@ public final class TestesDaIlha {
         r.nivel = 2;
         r.madeira = r.sucata = r.metal = 2000;
         Sobrevivente pedreiro = gente(n, Papel.ANDARILHO, "", p.getX() + 30, p.getY(), p.getZ() + 30);
-        int[][] onde = {{-16, -16}, {16, -16}, {-16, 16}, {16, 16}, {0, -20}};
         var todos = br.aquiaindacresce.poder.Predio.values();
-        for (int i = 0; i < todos.length; i++) {
-            var t = todos[i];
-            j.ir(p.getX() + onde[i][0] + 0.5, p.getY(), p.getZ() + onde[i][1] + 0.5);
+        for (var t : todos) {
             br.aquiaindacresce.obras.MenuDeObras.abrir(j, r);
             j.clicar("Produção");
             j.clicar(t.nome);
-            j.clicar("Construir aqui");
+            j.clicar("Escolham o lugar");
             ok(m.obraDe(r.id) != null, t.nome + " encomendada: " + j.lido);
-            j.ir(p.getX() + 2.5, p.getY(), p.getZ() + 2.5);
+            var o = m.obraDe(r.id);
+            System.out.println("[obra] " + o.nome() + " em " + (o.x - r.x) + ", " + (o.z - r.z));
             erguerObra(n, m, r, j, pedreiro);
             igual(r.tamanho(t), 1, t.nome);
         }
@@ -3015,13 +3016,14 @@ public final class TestesDaIlha {
                 int[] v = r.predios.get(t);
                 var o = new br.aquiaindacresce.obras.Obra(r.id, br.aquiaindacresce.obras.Projeto.de(t), nivel, 0, v[1], v[2], v[3]);
                 o.plano = true;
+                StringBuilder quais = new StringBuilder();
                 int errados = 0, blocos = 0;
                 for (var q : br.aquiaindacresce.obras.Planta.desenhar(o)) if (!q.abrir()) {
                     blocos++;
-                    if (!n.getBlockState(new BlockPos(q.x(), q.y(), q.z())).is(br.aquiaindacresce.geracao.GeradorDaIlha.estado(q.bloco()).getBlock())) errados++;
+                    if (!n.getBlockState(new BlockPos(q.x(), q.y(), q.z())).is(br.aquiaindacresce.geracao.GeradorDaIlha.estado(q.bloco()).getBlock()) && errados++ < 5) quais.append(q).append(n.getBlockState(new BlockPos(q.x(), q.y(), q.z())));
                 }
                 System.out.println("[obra] " + o.nome() + ": " + errados + " de " + blocos + " diferentes");
-                igual(errados, 0, t.nome + " torta: " + errados);
+                igual(errados + "" + quais, "0", t.nome + " torta: " + errados);
             }
         }
         r.comida = 500;
@@ -3030,9 +3032,11 @@ public final class TestesDaIlha {
         h.startSequence().thenWaitUntil(() -> {
             for (Sobrevivente s : n.getEntitiesOfClass(Sobrevivente.class, new AABB(p).inflate(50), s -> s.emprego != null)) {
                 int[] v = r.predios.get(s.emprego);
-                if (br.aquiaindacresce.obras.Industria.postos(s.emprego).stream().anyMatch(q -> s.distanceToSqr(v[1] + q.x() + 0.5, v[2] + 1, v[3] + q.z() + 0.5) < 6) && s.swinging) vistos.add(s.emprego);
+                if (br.aquiaindacresce.obras.Industria.postos(s.emprego, 3).stream().anyMatch(q -> s.distanceToSqr(v[1] + q.x() + 0.5, v[2] + 1 + q.y(), v[3] + q.z() + 0.5) < 6) && s.swinging) vistos.add(s.emprego);
             }
             igual(vistos.size(), 5, "todo prédio tem gente trabalhando: " + vistos);
+            var bichos = n.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class, new AABB(p).inflate(50));
+            igual(bichos.size(), br.aquiaindacresce.obras.Industria.gado(3).size(), "gado na fazenda");
         }).thenExecute(() -> {
             int a = r.armaduras + r.armas;
             for (int d = 0; d < 20 && n.getEntitiesOfClass(Sobrevivente.class, new AABB(p).inflate(50), s -> s.papel == Papel.ALIADO).isEmpty(); d++) {
@@ -3042,6 +3046,9 @@ public final class TestesDaIlha {
             Sobrevivente novo = n.getEntitiesOfClass(Sobrevivente.class, new AABB(p).inflate(50), s -> s.papel == Papel.ALIADO).stream().findFirst().orElse(null);
             ok(novo != null && novo.treino >= 6 && j.getUUID().equals(novo.senhor) && j.leu("se alistou"), "recruta já treinado");
             ok(r.armaduras + r.armas > a, "a oficina arma o reino");
+            int[] v = r.predios.get(br.aquiaindacresce.poder.Predio.FAZENDA);
+            for (var b : n.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class, new AABB(p).inflate(60)))
+                ok(br.aquiaindacresce.obras.Industria.contem(br.aquiaindacresce.poder.Predio.FAZENDA, v, b.getX(), b.getZ(), 0), "bicho fugiu: " + b);
             Cenario.povoar = false;
         }).thenSucceed();
     }

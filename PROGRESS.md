@@ -1,12 +1,14 @@
 # Progresso
 
 ## Estado: 0.15.0 "guerra"
-Passou em 60 testes dentro do jogo, nos testes de regras, no cliente com fotos e num servidor NeoForge 21.1.268 limpo só com o `.jar`.
+Passou em 63 testes dentro do jogo, nos testes de regras, no cliente com fotos e num servidor NeoForge 21.1.268 limpo só com o `.jar`.
 Mundos da 0.7.0 até a 0.14.0 continuam valendo.
 
 ## O que entrou na 0.15.0 (pedido do Filipe: guerra dos reis e reinos deles à vista)
 - **Batalhas**: regras em `poder/Encontro` e `Mundo` (`batalha`, `campo`, `resolver`, `encerrar`), exércitos em `gente/Frente`. Um reino só tem uma batalha marcada por vez. Sem ninguém a 90 blocos, decide na conta às 12500 do dia.
 - **Reinos dos reis**: desenhos em `obras/Marco` (tema por reino), colocação em `Crescimento.dosReis`. Usa `Reino.vila` do bit 16 em diante.
+- **Muralhas**: `guerra/Brechas` vale para os cinco e para reino fundado (acha o muro comparando com a planta). `Mundo.estouros` guarda a brecha que ninguém viu abrir. Sapador em `Defesa.sapar`.
+- **Produção**: `poder/Predio` (regras), `obras/Industria` (plantas e postos), `Reino.predios`, `Mundo.produzir`, operários em `Moradores`, menu em `MenuDeObras.producao`.
 - Comandos de teste: `/reino batalha <de> <contra>` onde você está, `/reino crescer <reino>`.
 
 ## O que entrou na 0.14.0 (ideias 2, 3, 4 e 5 aprovadas pelo Filipe)
