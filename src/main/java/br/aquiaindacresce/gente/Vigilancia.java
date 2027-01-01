@@ -199,7 +199,12 @@ public final class Vigilancia {
         boolean esta = fechado(n, r, p);
         if (esta && quer && guerra) ariete(n, m, r, p, i);
         if (esta == quer) return;
-        if (quer && !n.getEntitiesOfClass(LivingEntity.class, vao(r, p)).isEmpty()) return;
+        if (quer) {
+            List<LivingEntity> nele = n.getEntitiesOfClass(LivingEntity.class, vao(r, p));
+            // O portão não esmaga ninguém: quem é da casa e está no vão entra logo.
+            for (LivingEntity e : nele) if (e instanceof Sobrevivente q && q.reino.equals(r.id) && !q.isPassenger()) q.getNavigation().moveTo(p[0] - p[2] * 7 + 0.5, r.y + 1, p[1] - p[3] * 7 + 0.5, 1.1);
+            if (!nele.isEmpty()) return;
+        }
         mover(n, r, p, quer);
         LATARIA.remove(k);
         n.playSound(null, new BlockPos(p[0], r.y + 2, p[1]), quer ? SoundEvents.IRON_DOOR_CLOSE : SoundEvents.IRON_DOOR_OPEN, SoundSource.BLOCKS, 2.5F, 0.5F);

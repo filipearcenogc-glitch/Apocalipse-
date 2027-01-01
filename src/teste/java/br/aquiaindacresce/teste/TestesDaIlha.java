@@ -2077,9 +2077,12 @@ public final class TestesDaIlha {
                 ok(c.size() >= Math.min(portoes, 3) - 1 && c.size() >= 1 && c.stream().allMatch(q -> q.getFirstPassenger() != null), "carros diante de " + r.nome + ": " + c.stream().map(q -> q.blockPosition().toShortString() + " idade " + q.tickCount + " tropa " + q.tropa + " motorista " + q.getFirstPassenger()).toList());
                 igual(portoesFechados(n, r), 0, "de dia o portão de " + r.nome + " fica aberto");
                 n.setDayTime(15000);
+                // Um morador parado bem no vão na hora de fechar: tem de sair sozinho.
+                int[] vao = br.aquiaindacresce.mundo.Reinos.entradas(br.aquiaindacresce.mundo.Reinos.sitio(r.x, r.z)).get(0);
+                n.getEntitiesOfClass(Sobrevivente.class, new AABB(new BlockPos(r.x, r.y, r.z)).inflate(r.raio, 6, r.raio), q -> q.reino.equals(r.id) && !q.vigia && !q.isPassenger()).stream().findFirst().ifPresent(q -> q.teleportTo(vao[0] + 0.5, r.y + 1, vao[1] + 0.5));
                 js.get(0).ir(r.x + 0.5, r.y + 60, r.z + 0.5);
                 js.get(0).setNoGravity(true);
-            }).thenExecuteAfter(45, () -> {
+            }).thenIdle(45).thenWaitUntil(() -> igual(portoesFechados(n, r), br.aquiaindacresce.mundo.Reinos.entradas(br.aquiaindacresce.mundo.Reinos.sitio(r.x, r.z)).size(), "o vão esvazia e o portão de " + r.nome + " fecha")).thenExecute(() -> {
                 Cenario.povoar = false;
                 int todos = br.aquiaindacresce.mundo.Reinos.entradas(br.aquiaindacresce.mundo.Reinos.sitio(r.x, r.z)).size();
                 igual(portoesFechados(n, r), todos, "de noite os portões de " + r.nome + " fecham");
