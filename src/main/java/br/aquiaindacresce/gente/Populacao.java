@@ -97,6 +97,7 @@ public final class Populacao {
             if (!k.isEmpty() && e.isAlive()) v.put(k, e);
         }
         vivos = v;
+        Enviado.segundo(n, m, v);
         Exercito.segundo(n, m);
         for (Reino r : m.reinos.values()) if (perto(js, r.x, r.z, r.raio + 80)) guarnicao(n, m, r);
         for (int i = 0; i < POSTOS.size(); i++) if (perto(js, POSTOS.get(i).x, POSTOS.get(i).z, POSTOS.get(i).raio + 80)) posto(n, m, POSTOS.get(i), i);

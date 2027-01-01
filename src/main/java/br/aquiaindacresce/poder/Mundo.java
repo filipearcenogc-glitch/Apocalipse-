@@ -16,7 +16,7 @@ import java.util.Set;
  * Jogadores entram nas relações com a chave "@uuid".
  */
 public final class Mundo {
-    public enum Tipo { GUERRA, JOELHO, TRAICAO, GOLPE, CONQUISTA, ATAQUE, MURALHA, FOME, NOVO, NIVEL, ERA }
+    public enum Tipo { GUERRA, JOELHO, TRAICAO, GOLPE, CONQUISTA, ATAQUE, MURALHA, FOME, NOVO, NIVEL, ERA, ENVIADO }
 
     public record Noticia(Tipo tipo, String reino, String outro, String texto) {}
 
@@ -73,6 +73,12 @@ public final class Mundo {
     /** Reino → pedaços arrancados da muralha, "x|y|z|bloco". */
     public final Map<String, List<String>> brechas = new LinkedHashMap<>();
     private int contador;
+    /** Reino da ilha → {reino de jogador onde o enviado espera, dias que ele ainda espera}. */
+    private final Map<String, String[]> enviados = new LinkedHashMap<>();
+    /** reino da ilha|reino de jogador → dias sem mandar ninguém, depois de um não. */
+    private final Map<String, Integer> magoas = new LinkedHashMap<>();
+    /** Vassalos que vieram por medo, e não por derrota ou respeito. Vão embora quando o medo passa. */
+    private final Set<String> comMedo = new HashSet<>();
 
     // ---------------------------------------------------------------- chegar à ilha
 
@@ -162,6 +168,108 @@ public final class Mundo {
         if (de.nivel < alvo.nivel) return "Eu, de joelhos para um reino menor que o meu? Volte quando for " + alvo.nomeDoNivel() + ".";
         if (de.forca < alvo.forca * 2) return "Vocês têm " + de.forca + " soldados e eu, " + alvo.forca + ". Só me ajoelho diante do dobro.";
         return null;
+    }
+
+    // ---------------------------------------------------------------- medo
+
+    public static final int FAMA_DO_MEDO = 50, FAMA_DO_PAVOR = 75, NIVEL_DO_MEDO = 3, ESPERA = 3;
+
+    /** O peso de um reino numa guerra, com metade do que pesam os que servem a ele. */
+    public double peso(Reino r) {
+        double p = soDele(r);
+        for (Reino v : vassalosDe(r.id)) p += soDele(v) / 2;
+        return p;
+    }
+
+    private static double soDele(Reino r) {
+        return r.forca * r.equipado() * r.doutrina() * (1 + 0.07 * r.carros);
+    }
+
+    /** O que falta para os reis da ilha terem medo deste reino. Nulo quando não falta nada. */
+    public String faltaMedo(Reino r) {
+        if (senhorDe(r.id) != null) return "Quem serve a outro não mete medo em ninguém";
+        if (r.nivel < NIVEL_DO_MEDO) return "Ainda não metem medo: o reino precisa ser " + Reino.nomeDoNivel(NIVEL_DO_MEDO);
+        if (fama(r.dono).forca < FAMA_DO_MEDO) return "Ainda não metem medo: a sua fama precisa chegar a " + FAMA_DO_MEDO;
+        return null;
+    }
+
+    /** Este rei da ilha já perde o sono por causa daquele reino? */
+    public boolean teme(Reino o, Reino r) {
+        return !o.deJogador() && r.deJogador() && faltaMedo(r) == null && senhorDe(o.id) == null && relacao(o.id, r.id) == -1
+                && !seTrairam(o.id, r.id) && !seTrairam(o.id, chave(r.dono)) && r.nivel >= o.nivel - 1 && peso(r) >= 1.3 * peso(o);
+    }
+
+    /** O reino cujo enviado espera neste trono. */
+    public Reino enviadoEm(String reino) {
+        for (var e : enviados.entrySet()) if (e.getValue()[0].equals(reino)) {
+            Reino o = reinos.get(e.getKey());
+            if (o != null && relacao(o.id, reino) == -1) return o;
+        }
+        return null;
+    }
+
+    public int diasDoEnviado(String de) {
+        return enviados.containsKey(de) ? Integer.parseInt(enviados.get(de)[1]) : 0;
+    }
+
+    /** O que o enviado traz nas mãos. {fichas, sucata} */
+    public int[] presente(Reino o) {
+        return new int[] {Math.min(o.fichas, 15 * o.nivel), Math.min(o.sucata, 15 * o.nivel)};
+    }
+
+    public boolean aceitaDobro(Reino o, Reino r) {
+        return fama(r.dono).forca >= FAMA_DO_PAVOR || peso(r) >= 2 * peso(o);
+    }
+
+    /** O reino se ajoelha com todos os que já serviam a ele. Falso se a oferta já não vale. */
+    public boolean aceitarEnviado(Reino o, Reino r, boolean dobro) {
+        if (enviadoEm(r.id) != o || dobro && !aceitaDobro(o, r)) return false;
+        List<Reino> junto = vassalosDe(o.id);
+        int[] p = presente(o);
+        if (!ajoelhar(o.id, r.id)) return false;
+        int f = Math.min(o.fichas, dobro ? p[0] * 2 : p[0]), s = Math.min(o.sucata, dobro ? p[1] * 2 : p[1]);
+        o.fichas -= f;
+        o.sucata -= s;
+        r.fichas += f;
+        r.sucata += s;
+        enviados.remove(o.id);
+        comMedo.add(o.id);
+        for (Reino v : junto) if (!v.deJogador()) comMedo.add(v.id);
+        fama(r.dono).mudar(5, dobro ? 4 : 0);
+        return true;
+    }
+
+    /** @param dias quanto tempo passam sem mandar outro */
+    public void dispensarEnviado(Reino o, Reino r, int dias) {
+        enviados.remove(o.id);
+        magoas.put(o.id + "|" + r.id, dias);
+    }
+
+    /** Mataram quem veio de mãos vazias. A ilha inteira fica sabendo. */
+    public List<Noticia> enviadoMorto(Reino o, Reino r) {
+        List<Noticia> n = new ArrayList<>();
+        dispensarEnviado(o, r, 20);
+        fama(r.dono).mudar(0, 20);
+        n.add(new Noticia(Tipo.ENVIADO, o.id, "", "Mataram o enviado de " + o.nome + " dentro de " + r.nome));
+        if (!ataques.containsKey(r.id)) marcarAtaque(o, r, n);
+        return n;
+    }
+
+    private void esperaDosEnviados(List<Noticia> n) {
+        magoas.replaceAll((k, d) -> d - 1);
+        magoas.values().removeIf(d -> d <= 0);
+        for (String de : List.copyOf(enviados.keySet())) {
+            String[] e = enviados.get(de);
+            Reino o = reinos.get(de), r = reinos.get(e[0]);
+            if (o == null || r == null || !r.deJogador() || o.deJogador() || senhorDe(de) != null || relacao(de, r.id) == 1) enviados.remove(de);
+            else if (!ausentes.contains(r.dono)) {
+                int d = Integer.parseInt(e[1]) - 1;
+                e[1] = "" + d;
+                if (d > 0) continue;
+                dispensarEnviado(o, r, 6);
+                n.add(new Noticia(Tipo.ENVIADO, de, "", "O enviado de " + o.nome + " cansou de esperar em " + r.nome + " e foi embora"));
+            }
+        }
     }
 
     /** Quebra o juramento, se houver. Devolve true se foi traição, e traição não tem volta. */
@@ -940,6 +1048,8 @@ public final class Mundo {
     public List<Noticia> dia(Random a, Set<String> protegidos) {
         List<Noticia> n = new ArrayList<>();
         for (Reino r : reinos.values()) economia(r, a, n);
+        esperaDosEnviados(n);
+        comMedo.retainAll(vassalos.keySet());
         vassalos.forEach((v, s) -> {
             Reino p = reinos.get(v), q = reinos.get(s);
             if (p == null || q == null) return;
@@ -1082,6 +1192,14 @@ public final class Mundo {
         if (relacao(p.id, q.id) == 1) {
             // Vassalo que cresceu mais que o senhor não fica de joelhos para sempre.
             Reino v = senhorDe(q.id) == p ? q : senhorDe(p.id) == q ? p : null, s = v == p ? q : p;
+            if (v != null && s.deJogador() && comMedo.contains(v.id) && !ausentes.contains(s.dono) && (fama(s.dono).forca < 30 || soDele(s) < soDele(v))) {
+                // Medo não é lealdade. Mas também não houve traição: ele pode voltar a ter medo.
+                if (a.nextDouble() >= 0.12) return;
+                vassalos.remove(v.id);
+                comMedo.remove(v.id);
+                n.add(new Noticia(Tipo.ENVIADO, v.id, s.id, v.nome + " perdeu o medo de " + s.nome + " e voltou para a guerra"));
+                return;
+            }
             if (v == null || v.deJogador() || a.nextDouble() >= (v.forca > s.forca * 1.3 ? 0.06 : 0.006)) return;
             trair(v.id, s.id);
             n.add(new Noticia(Tipo.TRAICAO, v.id, s.id, v.nome + " cuspiu no juramento e se levantou contra " + s.nome));
@@ -1089,6 +1207,16 @@ public final class Mundo {
         }
         if (p.deJogador() || q.deJogador()) {
             Reino meu = p.deJogador() ? p : q, outro = meu == p ? q : p;
+            if (enviados.containsKey(outro.id) && enviados.get(outro.id)[0].equals(meu.id)) return;
+            Fama fm = fama(meu.dono);
+            var marcha = ataqueContra(meu.id);
+            if (!ausentes.contains(meu.dono) && !enviados.containsKey(outro.id) && !magoas.containsKey(outro.id + "|" + meu.id) && enviadoEm(meu.id) == null && (marcha == null || marcha.getKey() != outro)
+                    && teme(outro, meu) && a.nextDouble() < 0.03 + (fm.forca - FAMA_DO_MEDO) * 0.002 + (fm.crueldade >= 60 ? 0.05 : 0)) {
+                enviados.put(outro.id, new String[] {meu.id, "" + ESPERA});
+                List<Reino> junto = vassalosDe(outro.id);
+                n.add(new Noticia(Tipo.ENVIADO, outro.id, meu.id, outro.nome + " mandou um enviado a " + meu.nome + (junto.isEmpty() ? "" : ", em nome de quem serve a eles também") + ". Dizem que " + outro.rei + " não dorme"));
+                return;
+            }
             if (meu.forca == 0 || outro.forca < 8 || ataques.containsKey(meu.id) || ausentes.contains(meu.dono)) return;
             double chance = 0.05 * meu.ideologia.saque * (meu.nivel == 1 ? 0.5 : 1);
             // Quem é temido apanha menos, mas ninguém é temido o bastante para ter paz.
@@ -1170,6 +1298,9 @@ public final class Mundo {
         relacoes.forEach((k, v) -> l.add("rel\t" + k + "\t" + v));
         traidos.forEach(k -> l.add("traido\t" + k));
         vassalos.forEach((v, q) -> l.add("vassalo\t" + v + "\t" + q));
+        enviados.forEach((v, e) -> l.add("enviado\t" + v + "\t" + e[0] + "\t" + e[1]));
+        magoas.forEach((k, d) -> l.add("magoa\t" + k + "\t" + d));
+        comMedo.forEach(k -> l.add("medo\t" + k));
         ataques.forEach((v, q) -> l.add("marcha\t" + v + "\t" + q));
         bercos.forEach((u, p) -> l.add("berco\t" + u + "\t" + p[0] + "\t" + p[1]));
         respeito.forEach((k, v) -> l.add("resp\t" + k + "\t" + v));
@@ -1249,6 +1380,9 @@ public final class Mundo {
                 // Mundo antigo ainda tinha alianças: aqui só fica o que é inimizade com jogador.
                 case "rel" -> { if (c[1].contains("@") && c[2].equals("-1")) m.relacoes.put(c[1], -1); }
                 case "vassalo" -> m.vassalos.put(c[1], c[2]);
+                case "enviado" -> m.enviados.put(c[1], new String[] {c[2], c[3]});
+                case "magoa" -> m.magoas.put(c[1], Integer.parseInt(c[2]));
+                case "medo" -> m.comMedo.add(c[1]);
                 case "marcha" -> m.ataques.put(c[1], c[2]);
                 case "berco" -> m.bercos.put(c[1], new int[] {Integer.parseInt(c[2]), Integer.parseInt(c[3])});
                 case "traido" -> m.traidos.add(c[1]);

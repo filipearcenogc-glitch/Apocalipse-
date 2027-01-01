@@ -42,7 +42,10 @@ public final class Dialogos {
             case REI -> rei(j, s);
             case COMERCIANTE -> loja(j, s);
             case COBRADOR -> cobrador(j, s);
-            case ANDARILHO -> andarilho(j, s);
+            case ANDARILHO -> {
+                if (Enviado.de(s) != null) Enviado.abrir(j, s);
+                else andarilho(j, s);
+            }
             case ALIADO -> {
                 if (j.getUUID().equals(s.senhor)) aliado(j, s);
                 else if (j.getUUID().equals(s.emprestado)) MenuDeBotoes.abrir(j, s, s.nomeCurto(), "O chefe mandou obedecer você.", List.of(
@@ -439,7 +442,9 @@ public final class Dialogos {
         List<Botao> b = new ArrayList<>();
         Fama f = m.fama(id);
         b.add(botao(r.nome, null, "Nível " + r.nivel + ": " + r.nomeDoNivel(), r.nomeDaEra() + (r.ramo == null ? "" : ". " + r.ramo.nome), "Soldados: " + r.forca + " de " + r.teto(), "Comida: " + r.comida, "Sucata: " + r.sucata, "Fichas: " + r.fichas,
-                "Clima: " + (r.tensao > 60 ? "pesado demais" : r.tensao > 35 ? "tenso" : "calmo"), "Fama: " + f.titulo() + " (força " + f.forca + ", crueldade " + f.crueldade + ")"));
+                "Clima: " + (r.tensao > 60 ? "pesado demais" : r.tensao > 35 ? "tenso" : "calmo"), "Fama: " + f.titulo() + " (força " + f.forca + ", crueldade " + f.crueldade + ")", Enviado.medo(m, r)));
+        Reino manda = m.enviadoEm(r.id);
+        if (manda != null) b.add(botao("Receber o enviado de " + manda.nome, p -> Enviado.receber(p, null, manda, r), "Veio se ajoelhar", "Espera por mais " + m.diasDoEnviado(manda.id) + (m.diasDoEnviado(manda.id) == 1 ? " dia" : " dias")));
         if (r.proximoNivel() != null) b.add(botao("Subir para " + r.proximoNivel(), p -> {
             if (m.faltaParaSubir(r).isEmpty() && r.subir()) {
                 Poder.anunciar(p.server, r.nome + " cresceu. Agora é " + r.nomeDoNivel());

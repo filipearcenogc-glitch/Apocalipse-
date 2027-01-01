@@ -2288,6 +2288,70 @@ public final class TestesDaIlha {
         }).thenSucceed();
     }
 
+    /** Reino temido recebe enviados: aceitar traz o bloco inteiro; matar traz guerra. */
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "enviado", timeoutTicks = 900)
+    public static void enviadoComMedo(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        BlockPos p = palco(n, 12);
+        Boneco j = jogador(n, "Temido", p.east(5));
+        j.setInvulnerable(true);
+        String id = j.getStringUUID();
+        Reino r = m.fundar(id, p.getX(), p.getY(), p.getZ()), b = m.reinos.get("B"), d = m.reinos.get("D");
+        m.ajoelhar("D", "B");
+        r.nivel = 4;
+        r.comida = 900;
+        b.fichas = b.sucata = 100;
+        for (String k : List.of("A", "C", "N")) m.trair(k, r.id);
+        Runnable chamar = () -> {
+            for (int i = 0; i < 300 && m.enviadoEm(r.id) == null; i++) {
+                r.forca = r.armaduras = r.armas = 48;
+                m.fama(id).forca = 100;
+                // Parelhos, o vassalo se levantaria.
+                b.forca = 26;
+                d.forca = 8;
+                if (m.senhorDe("D") != b) m.ajoelhar("D", "B");
+                m.dia(new java.util.Random(i), java.util.Set.of(r.id));
+            }
+            igual(m.enviadoEm(r.id), b, "a Toca fala por ela e pelo Covil");
+        };
+        java.util.function.Supplier<Sobrevivente> enviado = () -> n.getEntitiesOfClass(Sobrevivente.class, j.getBoundingBox().inflate(14), s -> s.getName().getString().startsWith("Enviado de")).stream().findFirst().orElse(null);
+        h.startSequence().thenExecuteAfter(5, () -> {
+            chamar.run();
+            Cenario.povoar = true;
+        }).thenWaitUntil(() -> ok(enviado.get() != null, "esperando o enviado")).thenExecute(() -> {
+            Sobrevivente s = enviado.get();
+            ok(s.getMainHandItem().isEmpty() && !s.inimigo(j), "vem de mãos vazias");
+            j.falarCom(s);
+            ok(!j.temBotao("recrut"), "enviado não se recruta");
+            j.clicar("Aceitar os joelhos");
+            ok(m.senhorDe("B") == r && m.senhorDe("D") == r && !m.hostil("D", id), "o bloco veio inteiro: " + m.senhorDe("B") + " " + m.senhorDe("D") + " " + m.hostil("D", id) + " " + j.lido);
+        }).thenWaitUntil(() -> ok(enviado.get() == null, "recado dado, ele vai embora")).thenExecute(() -> {
+            m.vassalosDe(r.id).forEach(v -> m.reinos.get(v.id).forca = 20);
+            br.aquiaindacresce.gente.Dialogos.trono(j, r);
+            ok(!j.temBotao("Receber o enviado"), "ninguém mais espera");
+            // Outra vez, e agora o rei mata quem veio em paz.
+            m.reinos.remove("D");
+            m.reinos.remove("B");
+            Reino v = new Reino("V7", "Bando", "Torto", br.aquiaindacresce.poder.Ideologia.TIRANIA, p.getX() + 900, p.getY(), p.getZ(), 30, 12, 50);
+            m.reinos.put(v.id, v);
+            for (int i = 0; i < 300 && m.enviadoEm(r.id) == null; i++) {
+                r.forca = r.armaduras = r.armas = 48;
+                v.forca = 12;
+                m.fama(id).forca = 100;
+                m.dia(new java.util.Random(i), java.util.Set.of(r.id));
+            }
+            igual(m.enviadoEm(r.id), v, "bando também tem medo");
+            br.aquiaindacresce.gente.Dialogos.trono(j, r);
+            ok(j.temBotao("Receber o enviado de " + v.nome), v.nome + ": dá para receber pelo trono");
+        }).thenWaitUntil(() -> ok(enviado.get() != null, "esperando o segundo")).thenExecute(() -> {
+            int cruel = m.fama(id).crueldade;
+            enviado.get().hurt(j.damageSources().playerAttack(j), 500);
+            ok(m.enviadoEm(r.id) == null && m.fama(id).crueldade >= cruel + 20 && m.ataqueContra(r.id) != null, "sangue de enviado traz guerra");
+            Cenario.povoar = false;
+        }).thenSucceed();
+    }
+
     /** Soldado de guarda acompanha a era do reino; o ramo aparece no tiro; o dono pesquisa pelo trono. */
     @GameTest(templateNamespace = "aac_teste", template = V, batch = "eras", timeoutTicks = 600)
     public static void reinosMudamDeEra(GameTestHelper h) {

@@ -104,6 +104,7 @@ public final class Poder {
         for (Mundo.Noticia x : m.dia(new Random(n.getRandom().nextLong()), protegidos)) {
             anunciar(s, x.texto());
             Reino alvo = m.reinos.get(x.outro());
+            if (x.tipo() == Mundo.Tipo.ENVIADO && alvo != null) Enviado.avisar(s, m, alvo);
             if (x.tipo() == Mundo.Tipo.ERA) Pesquisa.chegou(s, m.reinos.get(x.reino()));
             if (x.tipo() == Mundo.Tipo.ATAQUE && alvo != null) cerco(n, m.reinos.get(x.reino()), alvo);
             if (x.tipo() == Mundo.Tipo.GOLPE && x.outro().equals("@")) golpe(n, m.reinos.get(x.reino()));
@@ -205,6 +206,7 @@ public final class Poder {
             Reino dele = m.reinoDe(s.senhor.toString());
             if (dele != null) dele.forca = Math.max(0, dele.forca - 1);
         } else if (r != null && (s.papel == Papel.SOLDADO || s.papel == Papel.COBRADOR)) r.forca = Math.max(r.deJogador() ? 0 : 2, r.forca - 1);
+        if (Enviado.de(s) != null) Enviado.morreu(s, culpado, m);
         if (culpado == null) {
             String herdeiro = s.papel == Papel.REI && r != null && !r.deJogador() ? m.herdeiro(r.id) : null;
             if (herdeiro != null) anunciar(sv, m.herdar(r, herdeiro).texto());

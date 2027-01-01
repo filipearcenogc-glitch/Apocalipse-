@@ -1,8 +1,11 @@
 # Progresso
 
-## Estado: 0.12.0 "eras"
-Passou em 52 testes dentro do jogo, nos testes de regras, no cliente com fotos e num servidor NeoForge 21.1.268 limpo só com o `.jar`.
-Mundos da 0.7.0 até a 0.11.2 continuam valendo.
+## Estado: 0.13.0 "medo"
+Passou em 53 testes dentro do jogo, nos testes de regras, no cliente com fotos e num servidor NeoForge 21.1.268 limpo só com o `.jar`.
+Mundos da 0.7.0 até a 0.12.0 continuam valendo.
+
+## O que entrou na 0.13.0 (pedido do Filipe: reinos que já têm aliados vêm por medo da fama)
+- **Enviados**: regras em `Mundo` (seção "medo": `teme`, `peso`, `aceitarEnviado`, `enviadoMorto`), gente e menu em `gente/Enviado`. A vaga `e:de:para` marca quem é enviado.
 
 ## O que entrou na 0.12.0 (pedido do Filipe: "Fazer as eras")
 - **Eras e caminhos**: `poder/Ramo` (nomes, custo), `Reino.era/pesquisa/ramo/atraso`, `Mundo.pesquisar`. Menu do trono em `gente/Pesquisa`.

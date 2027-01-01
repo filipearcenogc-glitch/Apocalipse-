@@ -1,4 +1,4 @@
-# Aqui Ainda Cresce 0.12.0 (Minecraft 1.21.1, NeoForge 21.1.268)
+# Aqui Ainda Cresce 0.13.0 (Minecraft 1.21.1, NeoForge 21.1.268)
 
 ## Como testar
 1. **Extraia o ZIP** (botão direito, "Extrair tudo"). Abrir de dentro do ZIP não funciona.
@@ -7,7 +7,7 @@
    Se a pasta tiver espaço no nome, tudo roda numa cópia em `C:\aquiaindacresce`, e o .jar sai lá.
 3. Crie um mundo novo com o tipo "Padrão". Enquanto o mod estiver instalado, todo mundo novo do tipo Padrão é a ilha. A seed não muda nada.
 
-**Mundos da 0.7.0 até a 0.11.2 continuam valendo na 0.12.0.** Quem já tinha reino fica com ele, e quem servia um rei fica com o cargo. Para aplainar um reino antigo: trono, **Obras**, **Aplainar o terreno**. Mundo da 0.6.0 fica com pedaços velhos e novos misturados.
+**Mundos da 0.7.0 até a 0.12.0 continuam valendo na 0.13.0.** Quem já tinha reino fica com ele, e quem servia um rei fica com o cargo. Para aplainar um reino antigo: trono, **Obras**, **Aplainar o terreno**. Mundo da 0.6.0 fica com pedaços velhos e novos misturados.
 
 ## Coordenadas úteis (modo criativo)
 | Lugar | Comando |
@@ -206,6 +206,17 @@ No reino que é seu, subir também cobra o que **você** já fez na ilha:
 O nível também limita carros (0, 1, 3, 5, 7) e canhões (1, 2, 4, 5, 6).
 
 Cada nível rende 12% a mais de comida, fichas e sucata, e a guarda atira melhor. Reino fundado leva 5, 8, 11 e 14 soldados ao ataque, da Vila ao Império. Os cinco reinos da ilha começam no nível 3; se você tomar um, os níveis 4 e 5 pedem 1 e 2 casas (e 1 horta no 5).
+
+## Quando a ilha tem medo de você
+
+Rei temido não precisa exigir joelhos: eles mandam um **enviado** ao seu trono.
+
+- **Quando vem**: o seu reino é Fortaleza ou maior, a sua fama é 50 ou mais, você não serve a ninguém e a sua força de guerra (soldados, armas, era, carros e metade da dos vassalos) passa a deles em 30%. Quanto mais fama, mais gente vem. Crueldade alta também apressa.
+- **Vem o bloco inteiro**: quem já servia àquele rei se ajoelha junto.
+- Ele espera 3 dias diante do trono, sem arma. Também dá para receber pelo menu do trono, que mostra quantos reis têm medo de você.
+- **Aceitar**: presente na hora e tributo todo dia. **Exigir o dobro**: só com fama 75 ou o dobro da força; senão ele vai embora. **Mandar embora**: passam 6 dias sem tentar de novo.
+- **Matar o enviado** mancha o seu nome e traz um ataque deles.
+- **Medo não é lealdade**: se a sua fama cair abaixo de 30, ou o seu exército ficar menor que o deles, eles podem voltar para a guerra. Quem traiu você nunca manda enviado.
 
 ## As eras
 
