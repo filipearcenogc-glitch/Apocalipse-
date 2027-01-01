@@ -17,7 +17,7 @@ import java.util.Set;
  * Jogadores entram nas relações com a chave "@uuid".
  */
 public final class Mundo {
-    public enum Tipo { GUERRA, JOELHO, TRAICAO, GOLPE, CONQUISTA, ATAQUE, MURALHA, FOME, NOVO, NIVEL, ERA, ENVIADO, COROA, BATALHA, RECRUTA }
+    public enum Tipo { GUERRA, JOELHO, TRAICAO, GOLPE, CONQUISTA, ATAQUE, MURALHA, FOME, NOVO, NIVEL, ERA, ENVIADO, COROA, BATALHA, RECRUTA, CARAVANA, COLOSSO }
 
     public record Noticia(Tipo tipo, String reino, String outro, String texto) {}
 
@@ -80,12 +80,19 @@ public final class Mundo {
     private final Map<String, Integer> magoas = new LinkedHashMap<>();
     /** Vassalos que vieram por medo, e não por derrota ou respeito. Vão embora quando o medo passa. */
     private final Set<String> comMedo = new HashSet<>();
-    /** jogador → quem o caça. */
     /** Muralha estourada por outro reino enquanto ninguém olhava: reino, e "quem|dia". O buraco se abre quando alguém chega perto. */
     public final Map<String, String> estouros = new LinkedHashMap<>();
     /** Batalhas marcadas entre reis da ilha. */
     public final List<Encontro> encontros = new ArrayList<>();
+    /** jogador → quem o caça. */
     public final Map<String, Rival> rivais = new LinkedHashMap<>();
+    /** Carroças na estrada agora. */
+    public final List<Caravana> caravanas = new ArrayList<>();
+    /** O Colosso que anda pela ilha. Nulo enquanto nenhum saiu da cratera. */
+    public Colosso colosso;
+    /** Dia em que o próximo sai da cratera, e quantos já caíram. -1 enquanto nenhum foi marcado. */
+    public long voltaDoColosso = -1;
+    public int colossosMortos;
     /** Dia da próxima noite de terror. -1 enquanto ninguém marcou. */
     public long noiteDeTerror = -1;
     /** Jogador que domina a ilha. Vazio quando não há. */
@@ -1235,7 +1242,246 @@ public final class Mundo {
         }
         surgir(a, n);
         coroa(a, n);
+        // Sorte à parte: o que anda na estrada não muda o que os reis decidem.
+        Random b = new Random(ultimoDia * 7919 + reinos.values().stream().mapToInt(r -> r.fichas * 31 + r.comida * 17 + r.forca).sum());
+        comercio(b);
+        despertar(b, n);
         return n;
+    }
+
+    // ---------------------------------------------------------------- caravanas
+
+    private int numeroDaCaravana;
+
+    /** Vilas onde há feira: as que nenhum bando tomou. */
+    public List<String> feiras() {
+        List<String> l = new ArrayList<>();
+        for (Ilha.Sitio s : Ilha.SITIOS)
+            if (s.tipo() == Ilha.Tipo.VILA && reinos.values().stream().noneMatch(r -> Math.hypot(r.x - s.x(), r.z - s.z()) < r.raio + 60)) l.add(s.nome());
+        return l;
+    }
+
+    public List<Caravana> caravanasDe(String reino) {
+        return caravanas.stream().filter(c -> c.de.equals(reino)).toList();
+    }
+
+    /** Quantas carroças um reino põe na estrada ao mesmo tempo. */
+    public static int maximoDeCaravanas(Reino r) {
+        return r.deJogador() ? 1 + r.nivel / 2 : 1;
+    }
+
+    /** Tamanho do caminho até a vila, só de ida. -1 quando não se chega por terra. */
+    public double caminho(Reino r, String vila) {
+        var t = Caravana.rota(r, vila);
+        return t == null ? -1 : t.tamanho();
+    }
+
+    /** Nulo quando a carroça pode sair. */
+    public String recusaCaravana(Reino r, String vila, Caravana.Carga leva, int q, Caravana.Carga quer, int guardas) {
+        if (leva == quer) return "Não faz sentido buscar o que já está levando";
+        if (q <= 0 || q > Caravana.CABE) return "A carroça leva até " + Caravana.CABE;
+        if (caravanasDe(r.id).size() >= maximoDeCaravanas(r)) return maximoDeCaravanas(r) == 1 ? "A carroça ainda não voltou" : "As " + maximoDeCaravanas(r) + " carroças estão na estrada";
+        if (leva.tem(r) < q) return "O depósito não tem " + q + " de " + leva.nome;
+        int custo = r.deJogador() ? guardas * Caravana.PRECO_DO_GUARDA : 0;
+        if (r.fichas - (leva == Caravana.Carga.FICHAS ? q : 0) < custo) return "Os guardas custam " + custo + " fichas";
+        if (!feiras().contains(vila)) return "Não há mais feira em " + vila;
+        return caminho(r, vila) < 0 ? "Não há caminho por terra até a estrada" : null;
+    }
+
+    /** Põe a carroça na estrada. Nulo quando algo impede. */
+    public Caravana enviar(Reino r, String vila, Caravana.Carga leva, int q, Caravana.Carga quer, int guardas, Random a) {
+        guardas = Math.max(0, Math.min(Caravana.MAX_GUARDAS, guardas));
+        if (recusaCaravana(r, vila, leva, q, quer, guardas) != null) return null;
+        leva.por(r, -q);
+        if (r.deJogador()) r.fichas -= guardas * Caravana.PRECO_DO_GUARDA;
+        Caravana c = new Caravana(++numeroDaCaravana, r.id, vila, leva, q, quer, guardas);
+        double longe = c.rota(this).tamanho();
+        // Quanto mais longe, mais gente sabe que ela vem. Guarda à vista espanta uma parte.
+        if (a.nextDouble() < Math.min(0.75, 0.25 + longe / 9000) - guardas * 0.02) {
+            c.emboscada = longe * 2 * (0.15 + a.nextDouble() * 0.7);
+            c.bando = 3 + a.nextInt(3) + (r.deJogador() ? r.nivel / 3 : 0);
+            List<Reino> contra = reinos.values().stream().filter(o -> o != livres() && !o.deJogador() && o.forca >= 10 && relacao(o.id, r.id) == -1).toList();
+            if (!contra.isEmpty() && a.nextInt(3) == 0) c.mandante = contra.get(a.nextInt(contra.size())).id;
+        }
+        caravanas.add(c);
+        return c;
+    }
+
+    /** Rei da ilha também precisa do que não tem: manda o que sobra e busca o que falta. */
+    private void comercio(Random a) {
+        caravanas.removeIf(c -> !reinos.containsKey(c.de) || c.rota(this) == null);
+        List<String> vilas = feiras();
+        for (Reino r : new ArrayList<>(reinos.values())) {
+            if (vilas.isEmpty() || r.deJogador() || r == livres() || r.forca < 8 || a.nextInt(5) >= 2 || !caravanasDe(r.id).isEmpty()) continue;
+            Caravana.Carga sobra = null, falta = null;
+            for (Caravana.Carga k : Caravana.Carga.values()) {
+                if (k.tem(r) >= 50 && (sobra == null || k.tem(r) * k.valor > sobra.tem(r) * sobra.valor)) sobra = k;
+                if (k != Caravana.Carga.FICHAS && (falta == null || k.tem(r) * k.valor < falta.tem(r) * falta.valor)) falta = k;
+            }
+            if (sobra == null || falta == null || sobra == falta) continue;
+            // Cada um tem as vilas que costuma visitar: as mais próximas.
+            List<String> perto = vilas.stream().filter(v -> caminho(r, v) >= 0).sorted(java.util.Comparator.comparingDouble(v -> caminho(r, v))).limit(3).toList();
+            if (!perto.isEmpty()) enviar(r, perto.get(a.nextInt(perto.size())), sobra, Math.min(Caravana.CABE, sobra.tem(r) / 3), falta, Math.min(5, 2 + r.nivel / 2), a);
+        }
+    }
+
+    /** Na feira: entrega o que levou e carrega o que foi buscar. */
+    public void trocar(Caravana c) {
+        if (c.trocou) return;
+        c.trocou = true;
+        c.quanto = Caravana.rende(c.carga, c.quanto, c.quer, c.rota(this).tamanho());
+        c.carga = c.quer;
+    }
+
+    /** De volta em casa. */
+    public Noticia entregar(Caravana c) {
+        caravanas.remove(c);
+        Reino r = reinos.get(c.de);
+        if (r == null) return null;
+        c.carga.por(r, c.quanto);
+        return new Noticia(Tipo.CARAVANA, r.id, "", "A caravana de " + r.nome + " voltou de " + c.vila + " com " + c.quanto + " de " + c.carga.nome);
+    }
+
+    /** A carga se foi. Quem é o reino que a levou, ou vazio. */
+    public Noticia perder(Caravana c, String quem, String nome) {
+        caravanas.remove(c);
+        Reino r = reinos.get(c.de), o = reinos.get(quem);
+        if (o != null) c.carga.por(o, c.quanto);
+        return r == null ? null : new Noticia(Tipo.CARAVANA, r.id, quem, nome + " tomaram a caravana de " + r.nome + " na estrada de " + c.vila + ": " + c.quanto + " de " + c.carga.nome);
+    }
+
+    public String nomeDoBando(Caravana c) {
+        Reino o = reinos.get(c.mandante);
+        return o == null ? "Bandidos" : "Homens de " + o.nome;
+    }
+
+    /** Anda sem ninguém por perto: a feira, a emboscada e a chegada se resolvem na conta. */
+    public List<Noticia> andar(Caravana c, double blocos, Random a) {
+        List<Noticia> n = new ArrayList<>();
+        Reino r = reinos.get(c.de);
+        if (r == null || c.rota(this) == null) {
+            caravanas.remove(c);
+            return n;
+        }
+        double longe = c.rota(this).tamanho();
+        c.feito += blocos;
+        if (c.emboscada >= 0 && c.feito >= c.emboscada) {
+            c.emboscada = -1;
+            double defesa = c.guardas * (1 + 0.12 * r.era);
+            if (a.nextDouble() * (defesa + c.bando * 0.7) >= defesa) {
+                if (!r.deJogador()) r.forca = Math.max(2, r.forca - c.guardas / 2);
+                n.add(perder(c, c.mandante, nomeDoBando(c)));
+                return n;
+            }
+            int caem = a.nextInt(1 + Math.min(c.guardas, 1 + c.bando / 3));
+            c.guardas -= caem;
+            if (!r.deJogador()) r.forca = Math.max(2, r.forca - caem);
+            else n.add(new Noticia(Tipo.CARAVANA, r.id, c.mandante, nomeDoBando(c) + " atacaram a caravana de " + r.nome + ", mas a carga passou" + (caem == 0 ? "" : caem == 1 ? ". Um guarda caiu" : ". " + caem + " guardas caíram")));
+        }
+        if (c.feito >= longe) trocar(c);
+        if (c.feito >= 2 * longe) {
+            Noticia x = entregar(c);
+            if (x != null && r.deJogador()) n.add(x);
+        }
+        return n;
+    }
+
+    // ---------------------------------------------------------------- Colosso
+
+    public static final int DIA_DO_COLOSSO = 12, FOLEGO_DO_COLOSSO = 10;
+
+    private void despertar(Random a, List<Noticia> n) {
+        if (colosso != null) return;
+        // O primeiro só sai quando alguém na ilha já aguenta ouvir falar dele.
+        if (voltaDoColosso < 0) {
+            if (ultimoDia < DIA_DO_COLOSSO || famas.values().stream().noneMatch(f -> f.forca >= 30)) return;
+            voltaDoColosso = ultimoDia + 1 + a.nextInt(4);
+            n.add(new Noticia(Tipo.COLOSSO, "", "", "Os poços da ilha estão tremendo. Alguma coisa grande se mexe no fundo da cratera"));
+            return;
+        }
+        if (ultimoDia >= voltaDoColosso) n.add(soltarColosso(a));
+    }
+
+    public Noticia soltarColosso(Random a) {
+        colosso = new Colosso(colossosMortos, Ilha.CRATERA_X, Ilha.CRATERA_Z);
+        Reino r = proximoAlvo(a);
+        colosso.rumar(r == null ? "" : r.id, colosso.x, colosso.z);
+        return new Noticia(Tipo.COLOSSO, "", r == null ? "" : r.id, "O COLOSSO SAIU DA CRATERA" + (r == null ? "" : ". Está indo para " + r.nome) + ". Bala não fura aquilo. Juntem explosivo, carro e armadilha, ou saiam da frente");
+    }
+
+    /** O próximo reino a ser pisado. Rei ausente e reino de barraca ficam de fora. */
+    private Reino proximoAlvo(Random a) {
+        List<Reino> l = new ArrayList<>();
+        for (Reino r : visiveis()) {
+            if (r.id.equals(colosso.alvo) || r.deJogador() && ausentes.contains(r.dono) || r.novo() && r.nivel < 3) continue;
+            l.add(r);
+            if (r.deJogador()) l.add(r);
+        }
+        return l.isEmpty() ? null : l.get(a.nextInt(l.size()));
+    }
+
+    /** Terminou com um reino: escolhe outro, ou volta para o buraco se já andou demais. */
+    public Noticia seguirAdiante(Random a) {
+        colosso.cercos++;
+        Reino r = colosso.cercos >= Colosso.CERCOS ? null : proximoAlvo(a);
+        colosso.rumar(r == null ? "" : r.id, colosso.x, colosso.z);
+        colosso.descanso = 120;
+        return new Noticia(Tipo.COLOSSO, "", r == null ? "" : r.id, r == null ? "O Colosso virou as costas. Está voltando para a cratera" : "O Colosso mudou de rumo. Agora vai para " + r.nome);
+    }
+
+    /** Anda um segundo sem ninguém por perto. */
+    public List<Noticia> andarColosso(Random a) {
+        List<Noticia> n = new ArrayList<>();
+        Colosso c = colosso;
+        if (c == null) return n;
+        if (c.descanso > 0) {
+            c.descanso--;
+            return n;
+        }
+        if (!c.alvo.isEmpty() && !reinos.containsKey(c.alvo)) c.rumar("", c.x, c.z);
+        if (c.rota(this) == null) c.rumar("", Ilha.CRATERA_X, Ilha.CRATERA_Z);
+        c.feito += Colosso.PASSO;
+        double[] p = c.rota(this).em(c.feito);
+        c.x = p[0];
+        c.z = p[1];
+        if (c.falta(this) > 0) return n;
+        Reino r = reinos.get(c.alvo);
+        if (r == null) {
+            n.add(dormir());
+            return n;
+        }
+        n.add(pisar(r, a));
+        n.add(seguirAdiante(a));
+        return n;
+    }
+
+    /** Voltou para o buraco sem que ninguém o derrubasse. */
+    private Noticia dormir() {
+        colosso = null;
+        voltaDoColosso = ultimoDia + FOLEGO_DO_COLOSSO;
+        return new Noticia(Tipo.COLOSSO, "", "", "O Colosso desceu de volta para a cratera. Ele vai sair de novo");
+    }
+
+    /** Passou por cima de um reino enquanto ninguém olhava. Nenhum rei o derruba: isso é coisa para quem quer ser lembrado. */
+    public Noticia pisar(Reino r, Random a) {
+        int canhoes = r.defesas, mortos = Math.min(r.forca, 2 + r.forca * (14 + a.nextInt(10)) / 100);
+        colosso.vida = Math.max(colosso.cheio * 0.3F, colosso.vida - 15 * canhoes - r.forca);
+        r.forca = Math.max(r.deJogador() ? 0 : 3, r.forca - mortos);
+        r.comida -= r.comida / 4;
+        r.sucata -= r.sucata / 5;
+        r.tensao = Math.min(100, r.tensao + 15);
+        if (r.grau() >= 0) {
+            estouros.putIfAbsent(r.id, "COLOSSO|" + ultimoDia);
+            r.brecha = true;
+        }
+        return new Noticia(Tipo.COLOSSO, "", r.id, "O Colosso passou por cima de " + r.nome + ". " + mortos + " mortos" + (r.grau() >= 0 ? " e a muralha no chão" : ""));
+    }
+
+    /** Caiu. */
+    public void colossoMorreu() {
+        colosso = null;
+        colossosMortos++;
+        voltaDoColosso = ultimoDia + FOLEGO_DO_COLOSSO + 4;
     }
 
     /** Um bando que cresceu demais toma uma vila abandonada e se declara reino. */
@@ -1592,6 +1838,9 @@ public final class Mundo {
         encontros.forEach(e -> l.add(e.salvar()));
         estouros.forEach((k, v) -> l.add("estouro\t" + k + "\t" + v));
         l.add("fim\t" + noiteDeTerror + "\t" + diasDaCoalizao + "\t" + folegoDaCoalizao + "\t" + senhorDaIlha + "\t" + coalizao + "\t.");
+        l.add("estrada\t" + numeroDaCaravana + "\t" + voltaDoColosso + "\t" + colossosMortos);
+        caravanas.forEach(c -> l.add(c.salvar()));
+        if (colosso != null) l.add(colosso.salvar());
         ataques.forEach((v, q) -> l.add("marcha\t" + v + "\t" + q));
         bercos.forEach((u, p) -> l.add("berco\t" + u + "\t" + p[0] + "\t" + p[1]));
         respeito.forEach((k, v) -> l.add("resp\t" + k + "\t" + v));
@@ -1684,6 +1933,13 @@ public final class Mundo {
                     if (m.reinos.containsKey(c[1])) m.reinos.get(c[1]).brecha = true;
                 }
                 case "encontro" -> m.encontros.add(Encontro.ler(c));
+                case "estrada" -> {
+                    m.numeroDaCaravana = Integer.parseInt(c[1]);
+                    m.voltaDoColosso = Long.parseLong(c[2]);
+                    m.colossosMortos = Integer.parseInt(c[3]);
+                }
+                case "caravana" -> m.caravanas.add(Caravana.ler(c));
+                case "colosso" -> m.colosso = Colosso.ler(c);
                 case "rival" -> m.rivais.put(c[1], Rival.ler(c));
                 case "fim" -> {
                     m.noiteDeTerror = Long.parseLong(c[1]);
