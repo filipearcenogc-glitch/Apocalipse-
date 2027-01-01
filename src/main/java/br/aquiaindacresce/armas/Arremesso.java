@@ -40,6 +40,19 @@ public final class Arremesso extends ThrowableItemProjectile {
         n.addFreshEntity(a);
     }
 
+    /** Pedaço de prédio jogado de longe: sobe e cai em cima do ponto marcado. */
+    public static void entulho(ServerLevel n, LivingEntity quem, Vec3 de, Vec3 para, float forca) {
+        Arremesso a = new Arremesso(Gentes.ENTULHO.get(), n);
+        a.setOwner(quem);
+        a.setItem(new ItemStack(br.aquiaindacresce.AquiAindaCresce.CONCRETO.get()));
+        a.forca = forca;
+        a.dura = 160;
+        a.setPos(de);
+        double longe = Math.hypot(para.x - de.x, para.z - de.z), t = Math.max(14, longe / 1.05);
+        a.setDeltaMovement((para.x - de.x) / t * 1.1, (para.y - de.y) / t + 0.5 * 0.03 * t * 1.1, (para.z - de.z) / t * 1.1);
+        n.addFreshEntity(a);
+    }
+
     /** Estouro que não abre buraco nem fere quem está do mesmo lado de quem o causou. */
     public static void estourar(ServerLevel n, Entity bomba, LivingEntity quem, Vec3 onde, float forca) {
         n.explode(bomba, n.damageSources().explosion(bomba, quem), new ExplosionDamageCalculator() {
@@ -58,7 +71,7 @@ public final class Arremesso extends ThrowableItemProjectile {
         super.tick();
         if (forca <= 0 || !(level() instanceof ServerLevel n)) return;
         n.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, getX(), getY(), getZ(), 1, 0, 0, 0, 0.005);
-        n.sendParticles(ParticleTypes.FLAME, getX(), getY(), getZ(), 2, 0.05, 0.05, 0.05, 0.01);
+        if (getType() != Gentes.ENTULHO.get()) n.sendParticles(ParticleTypes.FLAME, getX(), getY(), getZ(), 2, 0.05, 0.05, 0.05, 0.01);
         if (tickCount > dura) onHit(net.minecraft.world.phys.BlockHitResult.miss(position(), net.minecraft.core.Direction.UP, blockPosition()));
     }
 

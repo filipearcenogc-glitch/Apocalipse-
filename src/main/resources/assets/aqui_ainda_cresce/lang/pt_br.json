@@ -153,5 +153,11 @@
   "item.aqui_ainda_cresce.gancho_de_escalada": "Gancho de Escalada",
   "item.aqui_ainda_cresce.kit_de_sabotagem": "Kit de Sabotagem",
   "block.aqui_ainda_cresce.portao_do_reino": "Portão do Reino",
-  "item.aqui_ainda_cresce.coroa_da_ilha": "Coroa da Ilha"
+  "item.aqui_ainda_cresce.coroa_da_ilha": "Coroa da Ilha",
+  "item.aqui_ainda_cresce.coracao_do_colosso": "Coração do Colosso",
+  "item.aqui_ainda_cresce.punho_do_colosso": "Punho do Colosso",
+  "block.aqui_ainda_cresce.armadilha_de_vergalhao": "Armadilha de Vergalhão",
+  "entity.aqui_ainda_cresce.colosso": "Colosso",
+  "entity.aqui_ainda_cresce.carroca": "Carroça",
+  "entity.aqui_ainda_cresce.entulho": "Entulho"
 }

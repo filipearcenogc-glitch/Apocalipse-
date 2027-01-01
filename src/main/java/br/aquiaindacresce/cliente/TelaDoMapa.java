@@ -111,6 +111,21 @@ public final class TelaDoMapa extends Screen {
                     for (int k = -5; k <= 5; k++) for (int l : new int[] {k, -k}) g.fill(x + k - 1, y + l - 1, x + k + 2, y + l + 2, 0xFF14110F);
                     for (int k = -5; k <= 5; k++) for (int l : new int[] {k, -k}) g.fill(x + k, y + l, x + k + 1, y + l + 1, pisca ? 0xFFFFE0A0 : 0xFFE0402E);
                     meio(g, "Batalha", x, y + 8, 0xFFFF8A5A);
+                } else if (p.tipo() == 4) {
+                    // Uma carroça: caixa, lona e duas rodas.
+                    g.fill(x - 5, y - 4, x + 6, y + 3, 0xFF14110F);
+                    g.fill(x - 4, y - 3, x + 5, y, 0xFFE8D6A8);
+                    g.fill(x - 4, y, x + 5, y + 1, 0xFF8A5A30);
+                    g.fill(x - 3, y + 1, x - 1, y + 3, 0xFFFFC83A);
+                    g.fill(x + 2, y + 1, x + 4, y + 3, 0xFFFFC83A);
+                } else if (p.tipo() == 5) {
+                    // A cara dele, com os olhos acesos.
+                    g.fill(x - 7, y - 7, x + 8, y + 8, pisca ? 0xFF9BE03A : 0xFF14110F);
+                    g.fill(x - 6, y - 6, x + 7, y + 7, 0xFF4A3A34);
+                    g.fill(x - 4, y - 3, x - 1, y, 0xFFB8FF4A);
+                    g.fill(x + 2, y - 3, x + 5, y, 0xFFB8FF4A);
+                    g.fill(x - 4, y + 3, x + 5, y + 5, 0xFF14110F);
+                    meio(g, "Colosso", x, y + 10, 0xFFB8FF4A);
                 } else if (pisca || p.tipo() == 0) {
                     g.fill(x - 1, y - 9, x + 2, y - 3, 0xFF14110F);
                     g.fill(x, y - 8, x + 1, y - 4, cor);

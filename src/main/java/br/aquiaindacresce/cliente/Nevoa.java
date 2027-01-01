@@ -38,6 +38,22 @@ public final class Nevoa {
     }
 
     @SubscribeEvent
+    public static void abalo(ViewportEvent.ComputeCameraAngles e) {
+        float q = br.aquiaindacresce.gente.Gigante.tremer;
+        if (q <= 0) return;
+        double perto = 1 - e.getCamera().getPosition().distanceTo(br.aquiaindacresce.gente.Gigante.deOnde) / 85, t = (q - e.getPartialTick()) * 2.1;
+        if (perto <= 0) return;
+        double f = Math.max(0, q - e.getPartialTick()) / 9 * perto * perto * 1.3 * Minecraft.getInstance().options.screenEffectScale().get();
+        e.setPitch(e.getPitch() + (float) (Math.sin(t) * f));
+        e.setRoll(e.getRoll() + (float) (Math.cos(t * 0.8) * f * 0.8));
+    }
+
+    @SubscribeEvent
+    public static void assentar(net.neoforged.neoforge.client.event.ClientTickEvent.Post e) {
+        if (br.aquiaindacresce.gente.Gigante.tremer > 0 && !Minecraft.getInstance().isPaused()) br.aquiaindacresce.gente.Gigante.tremer--;
+    }
+
+    @SubscribeEvent
     public static void distancia(ViewportEvent.RenderFog e) {
         if (grau == 0 || e.getType() != FogType.NONE) return;
         float g = 1 - (1 - grau) * (1 - grau);

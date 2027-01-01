@@ -72,6 +72,8 @@ public final class Vigilancia {
         Frente.zerar();
         Terror.zerar();
         Coroa.zerar();
+        Caravanas.zerar();
+        Rastro.zerar();
         br.aquiaindacresce.obras.Crescimento.zerar();
     }
 

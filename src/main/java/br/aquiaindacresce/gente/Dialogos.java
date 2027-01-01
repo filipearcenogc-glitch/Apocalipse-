@@ -38,6 +38,11 @@ public final class Dialogos {
     }
 
     public static void abrir(ServerPlayer j, Sobrevivente s) {
+        br.aquiaindacresce.poder.Caravana viagem = Caravanas.de(s);
+        if (viagem != null) {
+            Caravanas.abrir(j, s, viagem);
+            return;
+        }
         switch (s.papel) {
             case REI -> rei(j, s);
             case COMERCIANTE -> loja(j, s);
@@ -479,6 +484,7 @@ public final class Dialogos {
         }, "Leva até 8 rações (8 cada) e pães (5 cada)", "Cada soldado come quase 1 por dia"));
         b.add(botao("Meu pessoal", p -> Suditos.abrir(p, r, x -> trono(x, r)), "Quem serve você: missões, confiança, cargo, soldados e permissões", Suditos.esperando(m, r) == 0 ? "Ninguém espera resposta" : "Esperando resposta: " + Suditos.esperando(m, r)));
         b.add(botao("Obras", p -> br.aquiaindacresce.obras.MenuDeObras.abrir(p, r), "Madeira: " + r.madeira + ", sucata: " + r.sucata + ", metal: " + r.metal, "Casas: " + r.casas + ", hortas: " + r.hortas));
+        b.add(botao("Caravanas", p -> Caravanas.menu(p, r, x -> trono(x, r)), "Mandar o que sobra para as feiras e trazer o que falta", "Na estrada: " + m.caravanasDe(r.id).size() + " de " + Mundo.maximoDeCaravanas(r)));
         b.add(botao("Sacar fichas", p -> {
             int n = Math.min(r.fichas, 20);
             r.fichas -= n;
@@ -498,6 +504,17 @@ public final class Dialogos {
             }
             trono(p, r);
         }, "Custa 40 de comida", "Acalma os ânimos"));
+        if (Bolso.contar(j, Armas.CORACAO.get()) > 0) b.add(botao("Mostrar o coração ao povo", p -> {
+            if (Bolso.tirar(p, Armas.CORACAO.get(), 1)) {
+                r.tensao = 0;
+                r.fichas += 150;
+                f.mudar(12, 0);
+                r.somarForca(4);
+                Poder.anunciar(p.server, "O coração do Colosso está exposto em " + r.nome + ". Veio gente da ilha inteira ver");
+                MenuDeBotoes.respondeu(p, "Ninguém cochicha mais. Chegaram 4 voluntários e 150 fichas de oferenda.");
+            }
+            trono(p, r);
+        }, "Gasta o coração. A tensão some, a fama sobe e chega gente"));
         if (Bolso.contar(j, Diversos.SEMENTE.get()) > 0) b.add(botao("Plantar a semente viva", p -> {
             if (Bolso.tirar(p, Diversos.SEMENTE.get(), 1)) {
                 r.comida += 400;

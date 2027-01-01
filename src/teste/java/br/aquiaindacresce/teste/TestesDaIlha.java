@@ -3106,4 +3106,201 @@ public final class TestesDaIlha {
             Cenario.povoar = false;
         }).thenSucceed();
     }
+
+    // ------------------------------------------------------------ estradas e Colosso
+
+    /** Carrega a estrada em volta de um ponto da viagem e devolve onde ele fica. */
+    private static BlockPos naEstrada(ServerLevel n, Mundo m, br.aquiaindacresce.poder.Caravana c, double feito) {
+        double[] p = c.em(m, feito);
+        Cenario.carregar(n, (int) p[0], (int) p[1], 5);
+        int x = (int) Math.floor(p[0]), z = (int) Math.floor(p[1]);
+        return new BlockPos(x, n.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
+    }
+
+    private static br.aquiaindacresce.poder.Caravana saiu(Mundo m, String reino, int guardas) {
+        Reino r = m.reinos.get(reino);
+        r.comida = 200;
+        r.fichas = 300;
+        String vila = m.feiras().stream().filter(v -> m.caminho(r, v) > 700).min(java.util.Comparator.comparingDouble(v -> m.caminho(r, v))).orElseThrow();
+        var c = m.enviar(r, vila, br.aquiaindacresce.poder.Caravana.Carga.COMIDA, 60, br.aquiaindacresce.poder.Caravana.Carga.METAL, guardas, new java.util.Random(4));
+        ok(c != null, "a caravana devia sair");
+        c.emboscada = -1;
+        return c;
+    }
+
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "caravana1", timeoutTicks = 2400)
+    public static void escoltar_uma_caravana_ate_a_feira(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = Cenario.comecar(h);
+        Cenario.povoar = true;
+        var c = saiu(m, "A", 3);
+        c.feito = 300;
+        Boneco j = jogador(n, "Escolta", naEstrada(n, m, c, 303));
+        j.setInvulnerable(true);
+        double[] antes = new double[1];
+        int[] fichas = new int[1];
+        h.startSequence().thenWaitUntil(() -> {
+            var k = br.aquiaindacresce.gente.Caravanas.carroca(c);
+            ok(k != null && br.aquiaindacresce.gente.Caravanas.mercador(c) != null && br.aquiaindacresce.gente.Caravanas.mercador(c).getVehicle() == k, "carroça com condutor");
+            igual(br.aquiaindacresce.gente.Caravanas.guardas(c).size(), 3, "guardas");
+        }).thenExecute(() -> {
+            antes[0] = c.feito;
+            br.aquiaindacresce.gente.Dialogos.abrir(j, br.aquiaindacresce.gente.Caravanas.mercador(c));
+            j.clicar("Oferecer escolta");
+        }).thenIdle(440).thenExecute(() -> {
+            var k = br.aquiaindacresce.gente.Caravanas.carroca(c);
+            System.out.println("[estrada] andou " + (c.feito - antes[0]) + " em 10 s, y " + k.getY() + " chão " + n.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, k.getBlockX(), k.getBlockZ()));
+            ok(c.feito - antes[0] > 15, "a carroça devia andar, andou " + (c.feito - antes[0]));
+            for (Sobrevivente s : br.aquiaindacresce.gente.Caravanas.guardas(c)) ok(s.distanceTo(k) < 18, "guarda ficou para trás: " + s.distanceTo(k));
+            c.emboscada = c.feito + 2;
+            c.bando = 3;
+        }).thenWaitUntil(() -> ok(!br.aquiaindacresce.gente.Caravanas.inimigos(c).isEmpty(), "emboscada")).thenIdle(40).thenExecute(() -> {
+            antes[0] = c.feito;
+            ok(!br.aquiaindacresce.gente.Caravanas.inimigos(c).isEmpty(), "ainda há luta");
+        }).thenIdle(30).thenExecute(() -> {
+            ok(c.feito - antes[0] < 0.5, "parada durante a emboscada");
+            br.aquiaindacresce.gente.Caravanas.inimigos(c).forEach(s -> s.hurt(n.damageSources().playerAttack(j), 500));
+        }).thenWaitUntil(() -> ok(c.feito > antes[0] + 4, "volta a andar")).thenExecute(() -> {
+            fichas[0] = br.aquiaindacresce.armas.Bolso.contar(j, Armas.FICHA.get());
+            // O fim da estrada precisa estar carregado antes, ou a carroça some no salto e a escolta se perde.
+            naEstrada(n, m, c, c.rota(m).tamanho() - 8);
+        }).thenIdle(40).thenExecute(() -> {
+            double fim = c.rota(m).tamanho() - 8;
+            BlockPos p = naEstrada(n, m, c, fim);
+            c.feito = fim;
+            j.teleportTo(n, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, 0, 0);
+        }).thenWaitUntil(() -> {
+            ok(c.trocou, "trocou na feira");
+            igual(c.carga, br.aquiaindacresce.poder.Caravana.Carga.METAL, "volta com metal");
+            ok(j.leu("pagou a escolta") && br.aquiaindacresce.armas.Bolso.contar(j, Armas.FICHA.get()) >= fichas[0] + 12, "escolta paga");
+        }).thenExecute(() -> c.feito = c.rota(m).tamanho() * 2 - 300).thenExecute(() -> {
+            // Longe de todos, ela segue na conta, sem corpo.
+            BlockPos p = naEstrada(n, m, c, 320);
+            j.teleportTo(n, 0.5, 200, 0.5, 0, 0);
+        }).thenWaitUntil(() -> ok(br.aquiaindacresce.gente.Caravanas.carroca(c) == null, "a carroça some quando não há ninguém")).thenExecute(() -> antes[0] = c.feito)
+        .thenIdle(60).thenExecute(() -> {
+            ok(c.feito > antes[0] + 4, "continua viagem sem ninguém olhando");
+            ok(n.getEntitiesOfClass(br.aquiaindacresce.gente.Carroca.class, new AABB(-4000, -64, -4000, 4000, 400, 4000)).isEmpty(), "nenhuma carroça esquecida");
+            Cenario.povoar = false;
+        }).thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "caravana2", timeoutTicks = 900)
+    public static void assaltar_uma_caravana(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = Cenario.comecar(h);
+        Cenario.povoar = true;
+        var c = saiu(m, "B", 0);
+        c.feito = 300;
+        Boneco j = jogador(n, "Assaltante", naEstrada(n, m, c, 303));
+        j.setInvulnerable(true);
+        int respeito = m.respeito(j.getStringUUID(), "B");
+        h.startSequence().thenWaitUntil(() -> ok(br.aquiaindacresce.gente.Caravanas.carroca(c) != null && br.aquiaindacresce.gente.Caravanas.mercador(c) != null, "carroça")).thenExecute(() -> {
+            var k = br.aquiaindacresce.gente.Caravanas.carroca(c);
+            j.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            k.interact(j, net.minecraft.world.InteractionHand.MAIN_HAND);
+            j.clicar("Isto é um assalto");
+            ok(m.caravanas.contains(c), "de mão vazia ninguém entrega");
+            j.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Armas.MARRETA.get()));
+            k.interact(j, net.minecraft.world.InteractionHand.MAIN_HAND);
+            j.clicar("Isto é um assalto");
+            ok(!m.caravanas.contains(c), "carga tomada");
+            igual(br.aquiaindacresce.armas.Bolso.contar(j, Itens.RACAO.get()), 7, "60 de comida valem 7 rações");
+            ok(m.respeito(j.getStringUUID(), "B") < respeito, "o reino não esquece");
+        }).thenWaitUntil(() -> ok(n.getEntitiesOfClass(br.aquiaindacresce.gente.Carroca.class, j.getBoundingBox().inflate(60)).isEmpty(), "a carroça vai embora")).thenExecute(() -> Cenario.povoar = false).thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "caravana3", timeoutTicks = 200)
+    public static void mandar_caravana_do_trono(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = Cenario.comecar(h);
+        BlockPos p = palco(n, 20);
+        Boneco j = jogador(n, "Mercador", p);
+        Reino r = m.fundar(j.getStringUUID(), 1500, 90, 600);
+        r.comida = 200;
+        r.fichas = 50;
+        br.aquiaindacresce.gente.Dialogos.trono(j, r);
+        j.clicar("Caravanas");
+        j.clicar("Para ");
+        j.clicar("Levar 60 de comida");
+        j.clicar("de metal");
+        j.clicar("2 guardas");
+        igual(m.caravanasDe(r.id).size(), 1, "na estrada");
+        igual(r.comida, 140, "saiu do depósito");
+        igual(r.fichas, 50 - 2 * br.aquiaindacresce.poder.Caravana.PRECO_DO_GUARDA, "guardas pagos");
+        h.succeed();
+    }
+
+    private static br.aquiaindacresce.poder.Colosso soltar(Mundo m, String reino, double x, double z) {
+        m.colosso = new br.aquiaindacresce.poder.Colosso(0, x, z);
+        m.colosso.rumar(reino, x, z);
+        return m.colosso;
+    }
+
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "colosso1", timeoutTicks = 2400)
+    public static void derrubar_o_colosso(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = Cenario.comecar(h);
+        BlockPos p = palcoDeObra(n, -260, 260);
+        Boneco j = jogador(n, "Matador", p.offset(0, 0, 30));
+        j.setInvulnerable(true);
+        var c = soltar(m, "A", p.getX(), p.getZ());
+        c.descanso = 10000;
+        int fama = m.fama(j.getStringUUID()).forca;
+        float[] v = new float[1];
+        h.startSequence().thenWaitUntil(() -> ok(br.aquiaindacresce.gente.Rastro.corpo() != null, "o Colosso tem corpo")).thenExecute(() -> {
+            var g = br.aquiaindacresce.gente.Rastro.corpo();
+            g.moveTo(p.getX() + 0.5, p.getY(), p.getZ() + 0.5);
+            v[0] = g.getHealth();
+            g.hurt(n.damageSources().source(Arma.BALA, j), 10);
+            float bala = v[0] - g.getHealth();
+            v[0] = g.getHealth();
+            g.hurt(n.damageSources().explosion(null, j), 10);
+            float bomba = v[0] - g.getHealth();
+            System.out.println("[colosso] bala " + bala + " bomba " + bomba);
+            ok(bala > 0 && bomba > bala * 3, "explosivo machuca muito mais que bala");
+        }).thenWaitUntil(() -> {
+            var g = br.aquiaindacresce.gente.Rastro.corpo();
+            ok(Math.hypot(g.getX() - j.getX(), g.getZ() - j.getZ()) < 12, "vem para cima: " + g.position());
+            ok(Math.abs(g.getY() - p.getY()) < 1, "no chão: " + g.getY());
+        }).thenWaitUntil(() -> igual(br.aquiaindacresce.gente.Rastro.corpo().acao(), br.aquiaindacresce.gente.Gigante.PISAO, "pisão")).thenExecute(() -> {
+            var g = br.aquiaindacresce.gente.Rastro.corpo();
+            n.setBlock(g.blockPosition(), br.aquiaindacresce.maquinas.Blocos.ARMADILHA.get().defaultBlockState(), 3);
+        }).thenWaitUntil(() -> ok(br.aquiaindacresce.gente.Rastro.corpo().preso(), "preso na armadilha")).thenExecute(() -> {
+            var g = br.aquiaindacresce.gente.Rastro.corpo();
+            ok(n.getEntitiesOfClass(br.aquiaindacresce.gente.Gigante.class, g.getBoundingBox()).size() == 1, "um só");
+            v[0] = g.getHealth();
+            n.explode(j, g.getX() + 3, g.getY() + 2, g.getZ(), 3, net.minecraft.world.level.Level.ExplosionInteraction.NONE);
+            System.out.println("[colosso] foguete de verdade, preso: " + (v[0] - g.getHealth()));
+            ok(v[0] - g.getHealth() > 30, "explosão de verdade tira " + (v[0] - g.getHealth()));
+            g.hurt(n.damageSources().explosion(null, j), 5000);
+            ok(m.colosso == null && m.colossosMortos == 1, "caiu");
+            igual(br.aquiaindacresce.armas.Bolso.contar(j, Armas.CORACAO.get()), 1, "coração");
+            ok(m.fama(j.getStringUUID()).forca >= fama + 20, "fama");
+        }).thenWaitUntil(() -> ok(n.getEntitiesOfClass(br.aquiaindacresce.gente.Gigante.class, new AABB(p).inflate(60)).isEmpty(), "o corpo some")).thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "colosso2", timeoutTicks = 5000)
+    public static void colosso_arromba_um_reino(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = Cenario.comecar(h);
+        Reino r = m.reinos.get("A");
+        Cenario.carregar(n, r.x, r.z, 8);
+        Boneco j = jogador(n, "Vizinho", new BlockPos(r.x, 200, r.z));
+        j.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+        j.getAbilities().flying = true;
+        var c = soltar(m, "A", 0, -340);
+        c.feito = c.rota(m).tamanho() - 12;
+        double[] q = c.rota(m).em(c.feito);
+        c.x = q[0];
+        c.z = q[1];
+        r.comida = 100;
+        BlockPos trono = new BlockPos(r.x, r.y, r.z);
+        h.startSequence().thenWaitUntil(() -> ok(br.aquiaindacresce.gente.Rastro.corpo() != null, "corpo")).thenWaitUntil(() -> ok(!m.brechas.isEmpty(), "muralha caiu"))
+        .thenExecute(() -> System.out.println("[colosso] brecha aberta por ele em " + br.aquiaindacresce.gente.Rastro.corpo().position())).thenIdle(300).thenExecute(() -> {
+            var g = br.aquiaindacresce.gente.Rastro.corpo();
+            System.out.println("[colosso] depois de entrar " + g.position() + " trono " + trono);
+            ok(Math.hypot(g.getX() - r.x, g.getZ() - r.z) < r.raio, "entrou pela brecha");
+        }).thenWaitUntil(() -> ok(!c.alvo.equals("A"), "vai embora")).thenExecute(() -> igual(r.comida, 80, "comeu parte da comida")).thenSucceed();
+    }
 }

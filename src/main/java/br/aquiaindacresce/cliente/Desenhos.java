@@ -68,6 +68,9 @@ public final class Desenhos {
     private static final ModelLayerLocation BLINDADO = new ModelLayerLocation(AquiAindaCresce.id("blindado"), "main");
     private static final ModelLayerLocation CANHAO = new ModelLayerLocation(AquiAindaCresce.id("canhao_de_defesa"), "main");
 
+    private static final ModelLayerLocation CARROCA = new ModelLayerLocation(AquiAindaCresce.id("carroca"), "main");
+    private static final ModelLayerLocation COLOSSO = new ModelLayerLocation(AquiAindaCresce.id("colosso"), "main");
+
     private static void modelos(EntityRenderersEvent.RegisterLayerDefinitions e) {
         e.registerLayerDefinition(GENTE, ModeloDeGente::criar);
         e.registerLayerDefinition(CAO, BichoModel::cao);
@@ -75,12 +78,17 @@ public final class Desenhos {
         e.registerLayerDefinition(CARRO, Formas::carro_de_guerra);
         e.registerLayerDefinition(BLINDADO, Formas::blindado);
         e.registerLayerDefinition(CANHAO, Formas::canhao_de_defesa);
+        e.registerLayerDefinition(CARROCA, Formas::carroca);
+        e.registerLayerDefinition(COLOSSO, Formas::colosso);
     }
 
     private static void desenhistas(EntityRenderersEvent.RegisterRenderers e) {
         e.registerEntityRenderer(Gentes.SOBREVIVENTE.get(), Gente::new);
         e.registerEntityRenderer(Gentes.INFECTADO.get(), Doente::new);
         e.registerEntityRenderer(Gentes.ARREMESSO.get(), net.minecraft.client.renderer.entity.ThrownItemRenderer::new);
+        e.registerEntityRenderer(Gentes.ENTULHO.get(), c -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(c, 5, false));
+        e.registerEntityRenderer(Gentes.CARROCA.get(), Carro::new);
+        e.registerEntityRenderer(Gentes.GIGANTE.get(), Monstro::new);
         e.registerEntityRenderer(Gentes.CAO.get(), c -> new Animal(c, CAO, "cao_radioativo", 0.4F));
         e.registerEntityRenderer(Gentes.JAVALI.get(), c -> new Animal(c, JAVALI, "javali_mutante", 0.8F));
         e.registerEntityRenderer(Guerra.CARRO.get(), c -> new Ferro<>(c, CARRO, "carro_de_guerra", 1.4F));
@@ -228,6 +236,61 @@ public final class Desenhos {
         @Override
         public ResourceLocation getTextureLocation(T m) {
             return pele;
+        }
+    }
+
+    private static final class Carro extends MobRenderer<br.aquiaindacresce.gente.Carroca, CarrocaModel> {
+        private static final ResourceLocation PELE = AquiAindaCresce.id("textures/entity/carroca.png");
+
+        Carro(EntityRendererProvider.Context c) {
+            super(c, new CarrocaModel(c.bakeLayer(CARROCA)), 1.3F);
+        }
+
+        /** Acompanha a ladeira. */
+        @Override
+        protected void setupRotations(br.aquiaindacresce.gente.Carroca k, PoseStack p, float idade, float giro, float parcial, float escala) {
+            super.setupRotations(k, p, idade, giro, parcial, escala);
+            p.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-k.getViewXRot(parcial)));
+        }
+
+        @Override
+        public ResourceLocation getTextureLocation(br.aquiaindacresce.gente.Carroca k) {
+            return PELE;
+        }
+    }
+
+    private static final class Monstro extends MobRenderer<br.aquiaindacresce.gente.Gigante, ColossoModel> {
+        private static final ResourceLocation PELE = AquiAindaCresce.id("textures/entity/colosso.png");
+        private static final net.minecraft.client.renderer.RenderType BRILHO = net.minecraft.client.renderer.RenderType.eyes(AquiAindaCresce.id("textures/entity/colosso_brilho.png"));
+
+        Monstro(EntityRendererProvider.Context c) {
+            super(c, new ColossoModel(c.bakeLayer(COLOSSO)), 3);
+            addLayer(new net.minecraft.client.renderer.entity.layers.EyesLayer<>(this) {
+                @Override
+                public net.minecraft.client.renderer.RenderType renderType() {
+                    return BRILHO;
+                }
+            });
+        }
+
+        @Override
+        protected void scale(br.aquiaindacresce.gente.Gigante g, PoseStack p, float parcial) {
+            p.scale(2, 2, 2);
+        }
+
+        /** Cai de cara, com o peso todo. */
+        @Override
+        protected void setupRotations(br.aquiaindacresce.gente.Gigante g, PoseStack p, float idade, float giro, float parcial, float escala) {
+            super.setupRotations(g, p, idade, giro, parcial, escala);
+            if (g.queda == 0) return;
+            float t = Math.min(1, (g.queda - 1 + parcial) / 42);
+            p.translate(0, 1.3F * t * t, 0);
+            p.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-88 * t * t * t));
+        }
+
+        @Override
+        public ResourceLocation getTextureLocation(br.aquiaindacresce.gente.Gigante g) {
+            return PELE;
         }
     }
 

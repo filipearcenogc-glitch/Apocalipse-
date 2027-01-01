@@ -25,9 +25,19 @@ public final class Gentes {
     public static final DeferredHolder<EntityType<?>, EntityType<br.aquiaindacresce.armas.Arremesso>> ARREMESSO = TIPOS.register("arremesso",
             () -> EntityType.Builder.<br.aquiaindacresce.armas.Arremesso>of(br.aquiaindacresce.armas.Arremesso::new, MobCategory.MISC).sized(0.25F, 0.25F).clientTrackingRange(4).updateInterval(10).build("arremesso"));
 
+    /** O que o Colosso arranca do chão e joga. */
+    public static final DeferredHolder<EntityType<?>, EntityType<br.aquiaindacresce.armas.Arremesso>> ENTULHO = TIPOS.register("entulho",
+            () -> EntityType.Builder.<br.aquiaindacresce.armas.Arremesso>of(br.aquiaindacresce.armas.Arremesso::new, MobCategory.MISC).sized(1.2F, 1.2F).clientTrackingRange(8).updateInterval(5).build("entulho"));
+    public static final DeferredHolder<EntityType<?>, EntityType<Carroca>> CARROCA = TIPOS.register("carroca",
+            () -> EntityType.Builder.<Carroca>of(Carroca::new, MobCategory.MISC).sized(2.1F, 2.5F).eyeHeight(1.8F).clientTrackingRange(10).updateInterval(1).build("carroca"));
+    public static final DeferredHolder<EntityType<?>, EntityType<Gigante>> GIGANTE = TIPOS.register("colosso",
+            () -> EntityType.Builder.<Gigante>of(Gigante::new, MobCategory.MISC).sized(3.6F, 8.8F).eyeHeight(7.4F).fireImmune().clientTrackingRange(16).updateInterval(2).build("colosso"));
+
     public static void atributos(EntityAttributeCreationEvent e) {
         e.put(SOBREVIVENTE.get(), Sobrevivente.atributos().build());
         e.put(INFECTADO.get(), Infectado.atributos().build());
+        e.put(CARROCA.get(), Carroca.atributos().build());
+        e.put(GIGANTE.get(), Gigante.atributos().build());
         e.put(CAO.get(), Bicho.cao().build());
         e.put(JAVALI.get(), Bicho.javali().build());
         br.aquiaindacresce.guerra.Guerra.atributos(e);

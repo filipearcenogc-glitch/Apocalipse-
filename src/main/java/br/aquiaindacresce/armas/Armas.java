@@ -78,6 +78,10 @@ public final class Armas {
                     new AttributeModifier(AquiAindaCresce.id("lanca"), 1.75, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND))));
     public static final DeferredItem<SwordItem> MOTOSSERRA = corte("motosserra", 4, -0.8F, 700);
 
+    /** Só há quando um Colosso cai. */
+    public static final DeferredItem<Item> CORACAO = ITENS.registerSimpleItem("coracao_do_colosso", new Item.Properties().stacksTo(1).fireResistant().rarity(net.minecraft.world.item.Rarity.EPIC));
+    public static final DeferredItem<Punho> PUNHO = ITENS.register("punho_do_colosso", () -> new Punho(Tiers.NETHERITE, new Item.Properties().durability(1400).fireResistant().rarity(net.minecraft.world.item.Rarity.EPIC).attributes(SwordItem.createAttributes(Tiers.NETHERITE, 11, -3.1F))));
+
     public static final DeferredItem<SwordItem> FACA = corte("faca", 2, -1.6F, 180);
     public static final DeferredItem<SwordItem> TACO = corte("taco_com_pregos", 4, -2.8F, 160);
     public static final DeferredItem<SwordItem> FACAO = corte("facao", 5, -2.5F, 320);

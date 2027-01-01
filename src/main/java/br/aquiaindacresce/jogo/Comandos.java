@@ -74,6 +74,31 @@ public final class Comandos {
                     m.encontros.add(new br.aquiaindacresce.poder.Encontro(a, b, (int) p.x, (int) p.z, 0));
                     return 1;
                 }))))
+                .then(Commands.literal("colosso").executes(c -> {
+                    Mundo m = Estado.de(c.getSource().getServer());
+                    var p = c.getSource().getPosition();
+                    if (m.colosso == null) m.soltarColosso(new java.util.Random());
+                    Reino r = m.em(p.x, p.z);
+                    m.colosso.rumar(r == null ? m.colosso.alvo : r.id, p.x + 60, p.z);
+                    return 1;
+                }))
+                .then(Commands.literal("caravana").then(Commands.argument("reino", com.mojang.brigadier.arguments.StringArgumentType.word()).executes(c -> {
+                    Mundo m = Estado.de(c.getSource().getServer());
+                    Reino r = m.reinos.get(com.mojang.brigadier.arguments.StringArgumentType.getString(c, "reino"));
+                    if (r == null) return 0;
+                    r.comida = Math.max(r.comida, 100);
+                    String perto = m.feiras().stream().filter(v -> m.caminho(r, v) >= 0).min(java.util.Comparator.comparingDouble(v -> m.caminho(r, v))).orElse("");
+                    var k = m.enviar(r, perto, br.aquiaindacresce.poder.Caravana.Carga.COMIDA, 60, br.aquiaindacresce.poder.Caravana.Carga.SUCATA, 4, new java.util.Random());
+                    c.getSource().sendSuccess(() -> Component.literal(k == null ? "Não saiu" : "Saiu para " + k.vila), false);
+                    return k == null ? 0 : 1;
+                })))
+                .then(Commands.literal("emboscada").executes(c -> {
+                    Estado.de(c.getSource().getServer()).caravanas.forEach(k -> {
+                        k.emboscada = k.feito;
+                        k.bando = 4;
+                    });
+                    return 1;
+                }))
                 .then(Commands.literal("rival").executes(c -> {
                     ServerPlayer j = c.getSource().getPlayerOrException();
                     Mundo m = Estado.de(j.server);

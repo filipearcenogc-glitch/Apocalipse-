@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "ICI",
+    "PMP",
+    " I "
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_block"
+    },
+    "C": {
+      "item": "aqui_ainda_cresce:coracao_do_colosso"
+    },
+    "P": {
+      "item": "aqui_ainda_cresce:peca_de_arma"
+    },
+    "M": {
+      "item": "aqui_ainda_cresce:marreta"
+    }
+  },
+  "result": {
+    "id": "aqui_ainda_cresce:punho_do_colosso",
+    "count": 1
+  }
+}

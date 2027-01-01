@@ -7,7 +7,8 @@ sys.path.insert(0, os.path.dirname(__file__))
 import tintas
 from tintas import pintar
 
-tintas.MAT.update({"concreto": ((128, 126, 118), 14, 18), "areia": ((142, 122, 84), 12, 20), "verde_velho": ((82, 88, 58), 14, 24), "azulado": ((66, 84, 96), 12, 26), "vinho": ((108, 34, 28), 14, 28)})
+tintas.MAT.update({"concreto": ((128, 126, 118), 14, 18), "areia": ((142, 122, 84), 12, 20), "verde_velho": ((82, 88, 58), 14, 24), "azulado": ((66, 84, 96), 12, 26), "vinho": ((108, 34, 28), 14, 28),
+    "carne": ((126, 92, 82), 20, 16), "carne_viva": ((118, 38, 34), 22, 20), "couro_de_boi": ((92, 62, 42), 16, 14), "caixote": ((134, 98, 60), 14, 30), "lona": ((120, 110, 80), 10, 16)})
 RAIZ = os.path.join(os.path.dirname(__file__), "..", "src/main")
 ASSETS = f"{RAIZ}/resources/assets/aqui_ainda_cresce"
 
@@ -35,7 +36,7 @@ class Maquina:
         s.parte(nome + "_x", x, raio, z, nome, (np.pi / 4, 0, 0)).c(x - larg / 2 + .05, raio - m, z - m, larg, l, l, "borracha", "sulco")
         return s
 
-    def salvar(s, tamanho, escala, giro):
+    def salvar(s, tamanho, escala, giro, item=True, brilho=()):
         ordem = sorted(range(len(s.caixas)), key=lambda i: -(s.caixas[i][5] + s.caixas[i][6]))
         T = [256, 256]; lugar = {}
         while True:
@@ -48,18 +49,24 @@ class Maquina:
                 lugar[i] = (x, y); x += L; alto = max(alto, A)
             if ok: break
             T[T[0] > T[1]] *= 2
-        im = np.zeros((T[1], T[0], 4), np.uint8); uv = {}
+        im = np.zeros((T[1], T[0], 4), np.uint8); luz = im.copy(); uv = {}
         for i, (_, _, _, _, w, h, d, mat, extra) in enumerate(s.caixas):
             u, v = lugar[i]
             f = {"up": (u + d, v, w, d), "down": (u + d + w, v, w, d), "west": (u, v + d, d, h), "north": (u + d, v + d, w, h), "east": (u + d + w, v + d, d, h), "south": (u + 2 * d + w, v + d, w, h)}
             uv[i] = f
             for lado, (a, b, fw, fh) in f.items():
                 p = pintar(fw, fh, mat, s.r, extra)
-                if fw > 9 and fh > 7 and mat not in ("borracha", "pano", "areia", "concreto"): p = gastar(p, s.r)
+                if fw > 9 and fh > 7 and mat not in ("borracha", "pano", "areia", "concreto", "lona", "couro_de_boi", "carne", "carne_viva", "osso", "verde_acido"): p = gastar(p, s.r)
+                if mat.startswith("carne"): p = veias(p, s.r)
                 if lado == "down": p = p * .6
+                if mat in brilho:
+                    p = np.clip(p * 1.15, 0, 255); luz[b:b + fh, a:a + fw, :3], luz[b:b + fh, a:a + fw, 3] = p, 255
                 im[b:b + fh, a:a + fw, :3], im[b:b + fh, a:a + fw, 3] = p, 255
-        Image.fromarray(im).save(f"{ASSETS}/textures/entity/{s.nome}.png"); Image.fromarray(im).save(f"{ASSETS}/textures/item/{s.nome}.png")
-        s.item(uv, T, escala, giro)
+        Image.fromarray(im).save(f"{ASSETS}/textures/entity/{s.nome}.png")
+        if brilho: Image.fromarray(luz).save(f"{ASSETS}/textures/entity/{s.nome}_brilho.png")
+        if item:
+            Image.fromarray(im).save(f"{ASSETS}/textures/item/{s.nome}.png")
+            s.item(uv, T, escala, giro)
         # Java: y cresce para baixo, com o chão em 24.
         J = [f"    static LayerDefinition {s.nome}() {{", "        MeshDefinition m = new MeshDefinition();", "        PartDefinition raiz = m.getRoot();"]
         num = lambda v: f"{round(float(v), 3):g}F" if round(float(v), 3) % 1 else f"{int(round(float(v)))}"
@@ -101,6 +108,19 @@ def gastar(p, r):
         x, y = r.integers(1, w - 3), r.integers(1, h - 2); p[y:y + 2, x:x + r.integers(2, 4)] = np.array((150, 148, 142)) + r.normal(0, 10)
     s = np.linspace(0, .35, max(1, h // 2))[:, None, None]
     p[h - len(s):] = p[h - len(s):] * (1 - s) + np.array((78, 66, 50)) * s
+    return p
+
+
+def veias(p, r):
+    """Pele doente: veia escura que serpenteia, ferida aberta e pus."""
+    h, w, _ = p.shape
+    for _ in range(max(1, w * h // 190)):
+        x, y = r.integers(0, w), r.integers(0, h)
+        for _ in range(r.integers(4, 14)):
+            p[y % h, x % w] = p[y % h, x % w] * .62 + np.array((52, 22, 46)) * .3; x += r.integers(-1, 2); y += r.integers(0, 2)
+    for _ in range(w * h // 420):
+        x, y = r.integers(0, max(1, w - 4)), r.integers(0, max(1, h - 3)); p[y:y + r.integers(1, 4), x:x + r.integers(2, 5)] = np.array((112, 26, 24)) + r.normal(0, 10)
+    for _ in range(w * h // 500): p[r.integers(0, h), r.integers(0, w)] = (176, 172, 92)
     return p
 
 
@@ -153,6 +173,44 @@ a.parte("cano", 0, 27, 0, "torre").c(-6, 24, -6, 12, 7, 15, "aco", "rebite").c(-
 a.dos_dois(2, 26, -32, 3, 3, 26, "escuro", "furos").dos_dois(1, 25, -18, 5, 5, 3, "ferrugem", "rebite").dos_dois(1, 25, -36, 5, 5, 4, "aco", "furos").c(-1, 30, -10, 2, 5, 1, "claro").dos_dois(6, 25, -2, 5, 6, 6, "verde", "rebite").dos_dois(3, 25, 9, 1, 2, 5, "madeira")
 CANHAO = a.salvar(None, .33, 1.05)
 
+# ---------------------------------------------------------------- carroça das caravanas, puxada por um boi
+a = Maquina("carroca")
+a.parte("corpo").c(-12, 12, -6, 24, 3, 38, "madeira_escura").c(-13, 15, -6, 2, 9, 38, "caixote", "ranhura").c(11, 15, -6, 2, 9, 38, "caixote", "ranhura").c(-11, 15, 30, 22, 9, 2, "caixote", "ranhura")
+a.dos_dois(13, 17, 0, 1, 5, 12, "ferrugem", "rebite").dos_dois(13, 16, 16, 1, 6, 10, "amarelo", "faixa").c(-12, 10, 3, 24, 2, 3, "aco").c(-12, 10, 22, 24, 2, 3, "aco")
+a.c(-11, 15, -6, 22, 7, 2, "caixote", "ranhura").c(-10, 20, -11, 20, 2, 7, "couro").c(-10, 14, -12, 20, 2, 6, "madeira_escura").dos_dois(9, 14, -12, 1, 9, 2, "aco")
+a.c(-10, 15, 6, 9, 9, 10, "caixote", "rebite").c(0, 15, 5, 10, 11, 9, "caixote", "rebite").c(-10, 15, 17, 8, 11, 8, "vermelho", "ranhura").c(-1, 15, 16, 11, 8, 12, "lona").c(0, 23, 17, 9, 5, 9, "pano").c(-9, 24, 7, 7, 4, 7, "lona").c(2, 26, 6, 6, 5, 6, "verde", "ranhura")
+# arcos e a lona por cima, rasgada na frente
+for z in (4, 16, 28): a.dos_dois(11, 24, z, 1, 17, 1, "aco").c(-11, 41, z, 22, 1, 1, "aco")
+a.c(-12, 42, 3, 24, 1, 27, "lona").dos_dois(12, 30, 3, 1, 12, 27, "lona").c(-11, 31, 30, 22, 11, 1, "lona").c(-13, 26, 4, 1, 4, 9, "pano").c(12, 25, 15, 1, 5, 8, "pano")
+a.dos_dois(7, 12, -40, 2, 2, 34, "madeira").c(-8, 17, -37, 16, 3, 3, "madeira").c(13, 24, -4, 1, 30, 1, "madeira").c(13, 42, -3, 1, 10, 13, "vermelho", "dentes").c(-14, 27, -7, 2, 2, 2, "aco").c(-15, 21, -8, 4, 6, 4, "lente")
+a.c(-6, 10, -42, 12, 13, 24, "couro_de_boi").c(-5, 21, -40, 10, 3, 9, "couro_de_boi").c(-7, 12, -30, 14, 12, 3, "couro").c(-5, 9, -24, 10, 3, 5, "carne").c(-3, 23, -30, 6, 2, 8, "pano").c(-1, 12, -18, 2, 10, 1, "couro_de_boi")
+a.parte("cabeca", 0, 19, -42).c(-4, 14, -52, 8, 9, 10, "couro_de_boi").c(-3, 13, -56, 6, 6, 4, "carne").dos_dois(4, 21, -48, 5, 2, 2, "osso").dos_dois(8, 23, -48, 2, 5, 2, "osso").dos_dois(4, 18, -45, 3, 2, 1, "couro_de_boi").c(-5, 15, -53, 10, 1, 1, "aco").dos_dois(2, 19, -53, 1, 2, 1, "furo")
+for n, x, z in (("fe", 2, -40), ("fd", -6, -40), ("te", 2, -22), ("td", -6, -22)): a.parte("pata_" + n, x + 2, 11, z + 2).c(x, 2, z, 4, 9, 4, "couro_de_boi").c(x, 0, z, 4, 2, 4, "furo")
+a.roda("roda_fe", 15, 4, 8, 3, 1).roda("roda_fd", -15, 4, 8, 3, -1).roda("roda_te", 15, 23, 10, 4, 1).roda("roda_td", -15, 23, 10, 4, -1)
+CARROCA = a.salvar(None, 1, 1, item=False)
+
+# ---------------------------------------------------------------- Colosso: desenhado na metade do tamanho, porque o jogo o mostra dobrado
+a = Maquina("colosso")
+a.parte("bacia", 0, 30, 0).c(-11, 26, -7, 22, 9, 14, "carne").c(-12, 28, -8, 24, 4, 16, "couro", "rebite").c(-5, 19, -9, 10, 11, 2, "ferrugem", "rebite").dos_dois(8, 20, -7, 5, 9, 2, "amarelo", "faixa").c(-7, 20, 7, 14, 10, 1, "pano")
+a.parte("tronco", 0, 33, 0, "bacia", (.22, 0, 0)).c(-13, 33, -8, 26, 14, 16, "carne").c(-17, 45, -10, 34, 17, 20, "carne").c(-9, 36, -10, 18, 9, 2, "carne_viva", "ranhura").c(-12, 48, -12, 11, 9, 2, "carne").c(1, 48, -12, 11, 9, 2, "carne")
+a.dos_dois(4, 46, -13, 8, 2, 2, "osso").dos_dois(5, 42, -12, 7, 2, 2, "osso").c(-14, 60, -7, 28, 5, 15, "carne").c(-4, 46, 10, 8, 16, 3, "osso", "ranhura")
+# o que grudou nele pelo caminho: porta de carro, placa, vergalhão, um poste
+a.c(-18, 47, -12, 9, 13, 3, "vinho", "rebite").c(-16, 54, -13, 6, 5, 1, "lente").c(9, 38, -10, 8, 9, 2, "amarelo", "faixa").c(13, 50, 8, 2, 26, 2, "aco").c(9, 74, 8, 10, 2, 2, "aco").c(18, 72, 7, 4, 2, 4, "lente").c(-15, 58, 6, 2, 16, 2, "ferrugem").c(-10, 60, 7, 2, 12, 2, "ferrugem").c(-18, 36, 2, 5, 9, 9, "concreto")
+# os tumores acesos das costas: é aqui que dói
+a.c(-9, 48, 9, 9, 9, 6, "verde_acido").c(2, 52, 9, 10, 10, 7, "verde_acido").c(-5, 38, 7, 8, 8, 5, "verde_acido").c(-12, 60, 4, 7, 7, 7, "verde_acido").c(5, 62, 2, 6, 5, 6, "verde_acido")
+a.parte("cabeca", 0, 58, -10, "tronco").c(-6, 54, -19, 12, 12, 11, "carne").c(-7, 62, -20, 14, 4, 6, "osso").dos_dois(2, 59, -20, 3, 2, 1, "verde_acido").c(-1, 57, -20, 2, 2, 1, "furo").c(-6, 66, -17, 5, 3, 6, "carne_viva").c(1, 65, -15, 5, 4, 5, "ferrugem", "rebite")
+a.parte("queixo", 0, 55, -11, "cabeca").c(-6, 50, -20, 12, 5, 10, "carne").c(-4, 55, -20, 1, 2, 1, "osso").c(-1, 55, -20, 1, 2, 1, "osso").c(2, 55, -20, 1, 2, 1, "osso").c(-6, 48, -21, 12, 3, 3, "ferrugem", "rebite")
+# braço direito: virou uma maça de concreto e ferro
+a.parte("braco_d", -19, 58, 0, "tronco").c(-29, 44, -7, 12, 19, 14, "carne").c(-31, 58, -8, 14, 7, 16, "ferrugem", "rebite").c(-30, 60, -2, 2, 9, 2, "aco").c(-25, 62, 2, 2, 8, 2, "aco")
+a.parte("mao_d", -23, 45, 0, "braco_d", (-.3, 0, 0)).c(-28, 27, -6, 10, 19, 12, "carne_viva").c(-32, 10, -10, 18, 19, 20, "concreto").c(-33, 14, -11, 20, 4, 22, "ferrugem", "rebite").c(-35, 20, -3, 4, 3, 3, "aco").c(-15, 12, 2, 5, 2, 2, "aco").c(-27, 5, -4, 2, 6, 2, "aco").c(-21, 4, 3, 2, 7, 2, "aco").c(-30, 16, -13, 8, 7, 3, "amarelo", "faixa").c(-24, 15, 9, 2, 3, 6, "aco")
+a.parte("braco_e", 19, 58, 0, "tronco").c(17, 45, -5, 9, 17, 11, "carne").c(16, 58, -6, 11, 5, 13, "couro", "rebite").c(20, 46, 5, 5, 5, 4, "verde_acido")
+a.parte("mao_e", 21, 46, 0, "braco_e", (-.4, 0, 0)).c(17, 28, -4, 8, 18, 9, "carne").c(18, 32, 4, 5, 9, 2, "osso").c(16, 22, -5, 10, 7, 10, "carne_viva").c(16, 14, -6, 3, 9, 3, "osso").c(20, 13, -6, 3, 10, 3, "osso").c(24, 15, -5, 2, 8, 3, "osso").c(15, 17, 2, 3, 6, 3, "osso")
+a.parte("perna_d", -7, 29, 0).c(-14, 14, -6, 11, 15, 12, "carne").c(-15, 17, -8, 9, 6, 2, "ferrugem", "rebite")
+a.parte("pe_d", -8, 14, 0, "perna_d").c(-13, 3, -5, 10, 12, 10, "carne").c(-15, 0, -10, 13, 4, 16, "concreto").c(-14, 6, -6, 12, 3, 12, "aco", "rebite")
+a.parte("perna_e", 7, 29, 0).c(3, 14, -6, 11, 15, 12, "carne").c(8, 18, 5, 5, 6, 3, "verde_acido")
+a.parte("pe_e", 8, 14, 0, "perna_e").c(4, 3, -5, 9, 12, 10, "carne_viva").c(3, 0, -9, 11, 4, 14, "carne").c(4, 0, -12, 3, 3, 3, "osso").c(8, 0, -12, 3, 3, 3, "osso")
+COLOSSO = a.salvar(None, 1, 1, item=False, brilho=("verde_acido",))
+
 open(f"{RAIZ}/java/br/aquiaindacresce/cliente/Formas.java", "w").write("""package br.aquiaindacresce.cliente;
 
 import net.minecraft.client.model.geom.PartPose;
@@ -165,7 +223,7 @@ import net.minecraft.client.model.geom.builders.PartDefinition;
 final class Formas {
     private Formas() {}
 
-""" + "\n\n".join((CARRO, BLINDADO, CANHAO)) + "\n}\n")
+""" + "\n\n".join((CARRO, BLINDADO, CANHAO, CARROCA, COLOSSO)) + "\n}\n")
 
 
 # ---------------------------------------------------------------- estandarte de cerco
@@ -218,3 +276,21 @@ for nome, des in DESENHOS.items():
     q[13, 1:15, :3] = (30, 54, 88); q[1:15, 14, :3] = (30, 54, 88); q[1:3, 13:15, 3] = 0; q[2, 12, :3] = (200, 190, 160); q[14, 1:3, 3] = 0; q[10:12, 3:5, :3] = q[10:12, 3:5, :3] * .8 + np.array((90, 60, 30)) * .2
     Image.fromarray(q).save(f"{ASSETS}/textures/item/{nome}.png")
     json.dump({"parent": "minecraft:item/generated", "textures": {"layer0": f"aqui_ainda_cresce:item/{nome}"}}, open(f"{ASSETS}/models/item/{nome}.json", "w"))
+
+
+# ---------------------------------------------------------------- armadilha de vergalhão
+r = np.random.default_rng(21); im = np.zeros((32, 32, 4), np.uint8)
+def tinta(x, y, w, h, mat, extra=""): im[y:y + h, x:x + w, :3], im[y:y + h, x:x + w, 3] = pintar(w, h, mat, r, extra), 255
+tinta(0, 0, 16, 16, "ferrugem", "rebite"); tinta(16, 0, 8, 16, "aco"); tinta(24, 0, 8, 16, "claro"); tinta(0, 16, 16, 8, "amarelo", "faixa"); tinta(16, 16, 16, 16, "escuro", "ranhura")
+Image.fromarray(im).save(f"{ASSETS}/textures/block/armadilha_de_vergalhao.png")
+def peca(de, ate, u, giro=None):
+    q = {"from": de, "to": ate, "faces": {f: {"uv": [v / 2 for v in u], "texture": "#t"} for f in ("north", "south", "east", "west", "up", "down")}}
+    if giro: q["rotation"] = {"angle": giro[0], "axis": giro[1], "origin": [(a + b) / 2 if i != 1 else a for i, (a, b) in enumerate(zip(de, ate))]}
+    return q
+partes = [peca([0, 0, 0], [16, 1, 16], (0, 0, 16, 16)), peca([0, 1, 0], [16, 2, 1.5], (0, 16, 16, 24)), peca([0, 1, 14.5], [16, 2, 16], (0, 16, 16, 24)), peca([0, 1, 7], [16, 2.4, 9], (16, 16, 32, 32))]
+for i, (x, z) in enumerate(((3, 3.5), (8, 2.6), (13, 4), (4.5, 8), (11, 8.2), (2.6, 12.6), (8, 13), (13.4, 12))):
+    h = (9, 12, 8, 13, 11, 8, 12, 10)[i]; g = ((22.5, "x"), (-22.5, "x"), (22.5, "z"), (-22.5, "z"))[i % 4]
+    partes += [peca([x - .7, 1, z - .7], [x + .7, h, z + .7], (16, 0, 24, 16), g)]
+json.dump({"parent": "minecraft:block/block", "ambientocclusion": False, "textures": {"t": "aqui_ainda_cresce:block/armadilha_de_vergalhao", "particle": "aqui_ainda_cresce:block/armadilha_de_vergalhao"}, "elements": partes}, open(f"{ASSETS}/models/block/armadilha_de_vergalhao.json", "w"), separators=(",", ":"))
+json.dump({"variants": {"": {"model": "aqui_ainda_cresce:block/armadilha_de_vergalhao"}}}, open(f"{ASSETS}/blockstates/armadilha_de_vergalhao.json", "w"))
+json.dump({"parent": "aqui_ainda_cresce:block/armadilha_de_vergalhao"}, open(f"{ASSETS}/models/item/armadilha_de_vergalhao.json", "w"))

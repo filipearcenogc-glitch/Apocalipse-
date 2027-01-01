@@ -87,6 +87,8 @@ public final class Poder {
         Frente.segundo(n, m);
         Terror.segundo(n, m);
         Coroa.segundo(n, m);
+        Caravanas.segundo(n, m);
+        Rastro.segundo(n, m);
         br.aquiaindacresce.obras.Crescimento.segundo(n, m);
     }
 

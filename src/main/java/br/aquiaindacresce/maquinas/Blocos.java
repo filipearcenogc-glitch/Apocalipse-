@@ -29,6 +29,7 @@ public final class Blocos {
     public static final DeferredBlock<Block> CABO = bloco("cabo", Block::new, metal(1));
     public static final DeferredBlock<Block> BONECO = bloco("boneco_de_treino", Block::new, BlockBehaviour.Properties.of().strength(1.5F).sound(SoundType.WOOL));
     public static final DeferredBlock<BarricadaBlock> BARRICADA = bloco("barricada", BarricadaBlock::new, metal(4).noOcclusion());
+    public static final DeferredBlock<ArmadilhaBlock> ARMADILHA = bloco("armadilha_de_vergalhao", ArmadilhaBlock::new, metal(4).noOcclusion());
     public static final DeferredBlock<TronoBlock> TRONO = bloco("trono", TronoBlock::new, BlockBehaviour.Properties.of().strength(6, 1200).sound(SoundType.METAL).noOcclusion());
     public static final DeferredBlock<br.aquiaindacresce.guerra.EstandarteBlock> ESTANDARTE = bloco("estandarte_de_cerco", br.aquiaindacresce.guerra.EstandarteBlock::new, BlockBehaviour.Properties.of().strength(2, 1200).sound(SoundType.WOOD).noOcclusion());
     /** O portão dos reinos: fecha à noite e quando há guerra. Só explosivo, aríete ou kit de sabotagem passam por ele. */

@@ -4,7 +4,8 @@ import json, os, sys
 import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(__file__))
-from tintas import pintar
+from tintas import pintar, MAT
+MAT.update({"concreto": ((128, 126, 118), 14, 18), "carne_viva": ((118, 38, 34), 22, 20)})
 
 BASE = os.path.join(os.path.dirname(__file__), "..", "src/main/resources/assets/aqui_ainda_cresce")
 D = 3  # pixels por unidade
@@ -262,6 +263,16 @@ a = Arma("carga_perfurante")
 a.c(3, 5, 12, 11, 6, "aco", "rebite").c(12, 6, 14, 10, 4, "latao").c(14, 7, 15.4, 9, 2, "latao").c(1.8, 5.6, 3, 10.4, 5, "escuro").c(4.4, 4.7, 5.8, 11.3, 6.6, "fita").c(9.4, 4.7, 10.8, 11.3, 6.6, "fita").c(6.2, 11, 9, 12.4, 3, "escuro", "rebite").c(6.8, 12.4, 7.4, 13.2, .6, "vermelho").c(6.3, 6.4, 8.9, 9.6, 6.3, "amarelo", "faixa")
 a.salvar(tela_de_fogo(.55, [0, 2, 0], .55, [1.5, 4, -1], .95, [0, 0, 0]))
 # Térmica: dois cilindros de gasolina presos a um prato que derrete aço.
+a = Arma("coracao_do_colosso")
+a.c(4.4, 3, 11.6, 11.6, 3, "carne_viva").c(3.4, 5, 12.6, 10, 2.4, "carne_viva").c(5.4, 1.4, 10, 3, 2, "carne_viva").c(5.6, 4.4, 9, 8, 3.5, "verde_acido").c(9.2, 7.4, 11, 9.6, 3.3, "verde_acido").c(4, 8.4, 5.6, 10, 3.1, "verde_acido")
+a.c(4.6, 11.4, 6.8, 14.4, 1.1, "vermelho").c(8.4, 11.4, 11, 15.2, 1.3, "vermelho").c(11, 12.4, 13.4, 14, .8, "vermelho").c(2.6, 6.4, 13.4, 7.2, 3.2, "aco", "", 22.5).c(7.4, -.4, 8.4, 6, .5, "aco")
+a.salvar(tela_de_fogo(.5, [0, 2.5, 0], .5, [1.5, 4, -1], .95, [0, 0, 0]))
+a = Arma("punho_do_colosso")
+a.c(7.1, -6, 8.9, 12, .9, "aco").c(6.9, -5, 9.1, 1, 1.1, "couro").c(6.9, 4, 9.1, 7, 1.1, "fita").c(7.2, -7.4, 8.8, -6, 1.3, "ferrugem")
+a.c(2.4, 11, 13.6, 20.6, 4.2, "concreto").c(1.8, 13, 14.2, 15, 4.5, "ferrugem", "rebite").c(1.2, 12, 2.4, 19.6, 3.4, "aco", "sangue").c(5.6, 20.6, 10.4, 21.8, 2.6, "carne_viva").c(4.6, 15.6, 9.4, 19.4, 4.7, "carne_viva").c(5.8, 16.4, 8.4, 18.6, 5, "verde_acido")
+for x, y in ((3.2, 20.4), (11.4, 20.4), (13.4, 17)): a.c(x, y, x + .8, y + 3, .4, "aco", "", 22.5)
+a.c(.2, 16, 1.4, 16.8, .4, "aco").c(.4, 13.6, 1.4, 14.4, .4, "aco", z0=-2)
+a.salvar(tela_de_corte(.95, .55, .66, [-1, -2, 0]))
 a = Arma("carga_termica")
 a.c(2.6, 3, 13.4, 13, 1.6, "escuro", "rebite", z0=-3).c(3.6, 4, 12.4, 12, .8, "laranja", "ranhura", z0=-3.8)
 for x in (3.4, 8.6): a.c(x, 3.6, x + 4, 12.4, 3.6, "vermelho", "ranhura", z0=.6).c(x + .8, 12.4, x + 3.2, 13.4, 2, "latao", z0=.6)

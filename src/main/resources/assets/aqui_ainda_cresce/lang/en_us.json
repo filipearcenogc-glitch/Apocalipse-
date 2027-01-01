@@ -153,5 +153,11 @@
   "item.aqui_ainda_cresce.gancho_de_escalada": "Grappling Hook",
   "item.aqui_ainda_cresce.kit_de_sabotagem": "Sabotage Kit",
   "block.aqui_ainda_cresce.portao_do_reino": "Kingdom Gate",
-  "item.aqui_ainda_cresce.coroa_da_ilha": "Crown of the Island"
+  "item.aqui_ainda_cresce.coroa_da_ilha": "Crown of the Island",
+  "item.aqui_ainda_cresce.coracao_do_colosso": "Colossus Heart",
+  "item.aqui_ainda_cresce.punho_do_colosso": "Colossus Fist",
+  "block.aqui_ainda_cresce.armadilha_de_vergalhao": "Rebar Trap",
+  "entity.aqui_ainda_cresce.colosso": "Colossus",
+  "entity.aqui_ainda_cresce.carroca": "Wagon",
+  "entity.aqui_ainda_cresce.entulho": "Rubble"
 }

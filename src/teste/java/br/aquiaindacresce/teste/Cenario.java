@@ -88,6 +88,10 @@ final class Cenario {
         m.brechas.clear();
         m.noiteDeTerror = -1;
         m.senhorDaIlha = "";
+        m.caravanas.clear();
+        m.colosso = null;
+        m.voltaDoColosso = -1;
+        m.colossosMortos = 0;
         m.fimDaCoalizao(0);
         return m;
     }

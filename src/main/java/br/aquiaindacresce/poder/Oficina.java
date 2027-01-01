@@ -14,7 +14,7 @@ public final class Oficina {
 
     static {
         por(1, "municao_leve", "submetralhadora", "granada", "gancho_de_escalada", "kit_de_sabotagem");
-        por(2, "cartucho", "espingarda", "carga_de_demolicao", "carro_de_guerra");
+        por(2, "cartucho", "espingarda", "carga_de_demolicao", "armadilha_de_vergalhao", "carro_de_guerra");
         por(3, "municao_pesada", "carabina", "fuzil", "carga_perfurante", "canhao_de_defesa");
         por(4, "foguete", "rifle_de_precisao", "metralhadora_pesada", "lanca_foguetes", "carga_termica", "blindado");
         for (String p : new String[] {"capacete_", "peitoral_", "perneiras_", "botas_"}) {
