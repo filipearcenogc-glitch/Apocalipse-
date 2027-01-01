@@ -26,6 +26,8 @@ public final class Muralhas {
             double longe = Math.hypot(dx, dz);
             if (longe < r.raio * 0.7 || longe > r.raio * 1.2 + 3) continue;
             int x = r.x + dx, z = r.z + dz;
+            // Prédio de produção tem os materiais dele.
+            if (r.predios.entrySet().stream().anyMatch(e -> br.aquiaindacresce.obras.Industria.contem(e.getKey(), e.getValue(), x, z, 0))) continue;
             if (!n.hasChunk(x >> 4, z >> 4)) break;
             feitas++;
             for (int y = r.y - 2; y <= r.y + 22; y++) {

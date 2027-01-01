@@ -268,22 +268,25 @@ Vale para todo mundo, não só para você.
 - Debaixo de ataque ninguém conserta pelo menu, mas a sua mão conserta.
 - No muro cai só o que é do muro. Baú ou parede que você encostou nele fica.
 
-## Produção
-Trono, **Obras**, **Produção**. Cada prédio ocupa 9 x 9, tem três tamanhos e traz gente que trabalha nele de dia.
+## Produção: a sua cidade
+Trono, **Obras**, **Produção**. Cinco prédios grandes, cada um com três tamanhos e gente trabalhando de dia (2, 3 e 4 pessoas).
 
-| Prédio | Por dia, no tamanho 1, 2 e 3 |
-|---|---|
-| Fábrica de sucata | 12, 24, 36 de sucata |
-| Fazenda | 20, 40, 60 de comida |
-| Mina | 5, 10, 15 de metal |
-| Oficina | até 1, 2, 3 armaduras ou armas; no 3, às vezes um carro |
-| Quartel | aliados treinam até 4, 7, 10; guarda +1, +2, +3; recrutas já treinados |
+| Prédio | Lote | O que tem | Por dia, no tamanho 1, 2 e 3 |
+|---|---|---|---|
+| Fazenda | 27 x 21 | Celeiro, pasto, chiqueiro, galinheiro, lavoura irrigada, silo; depois catavento e estufa | 20, 40, 60 de comida |
+| Fábrica de sucata | 21 x 17 | Galpão com fornos, moedor, esteira e pátio de carros; depois prensa, ímã e mais chaminés | 12, 24, 36 de sucata |
+| Mina | 17 x 17 | Cava em degraus, túnel, guincho e trilho; depois galerias, baias e britador | 5, 10, 15 de metal |
+| Oficina | 19 x 15 | Forja, carro em montagem, bancada de armas; depois tanque, blindado e painéis | até 1, 2, 3 armaduras ou armas; no 3, às vezes um carro |
+| Quartel | 21 x 17 | Alojamento com camas, bonecos, linha de tiro, pista; depois torres e mirante | aliados treinam até 4, 7, 10; guarda +1, +2, +3; recrutas já treinados |
 
+- **Gado de verdade:** vacas, ovelhas, porcos e galinhas, mais a cada tamanho. Dá para ordenhar, tosar e abater. O que morre é reposto no dia seguinte.
+- **Onde construir:** "Escolham o lugar por mim" acha o espaço livre mais perto do trono. "Construir aqui" põe o prédio em volta de você, com a entrada para o sul. "Ver o tamanho no chão" só marca o lote. Durante a obra, o contorno brilha.
+- Cabem os cinco na área aplainada de 81 x 81. Se não couber, o povo procura um campo por perto.
+- Cada prédio pronto ganha rua com lampiões até o trono.
 - Tamanho 1 pede reino **Vila**, tamanho 2 **Fortaleza**, tamanho 3 **Cidade**.
-- A oficina gasta 4 de metal por armadura, 12 de sucata por arma e 60 de metal por carro.
-- **Aumentar** fica no mesmo lugar e só gasta o que falta. Dá para mudar de lugar e refazer o que quebrou.
-- Sem comida, ninguém produz.
-- Os reis da ilha têm os mesmos prédios, e eles crescem com o nível e a era: isso deixa o exército deles mais forte também.
+- A oficina gasta 4 de metal por armadura, 12 de sucata por arma e 60 de metal por carro. Sem comida, ninguém produz.
+- **Aumentar** fica no mesmo lugar: troca o que era do tamanho antigo e não mexe no que você pôs. Baú com coisa dentro fica.
+- **Os reis também têm os cinco**, com os materiais da terra de cada um: a fazenda e a mina ficam fora dos muros. Crescem com o nível e a era, e o exército deles cresce junto. Matar o gado deles custa 4 de respeito por bicho.
 
 ## A coroa da ilha
 

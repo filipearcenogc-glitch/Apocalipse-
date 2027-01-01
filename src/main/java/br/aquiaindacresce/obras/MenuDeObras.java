@@ -159,8 +159,8 @@ public final class MenuDeObras {
         String erro = null;
         if (!r.dono.equals(j.getStringUUID())) erro = "Este reino não é mais seu";
         else if (m.obras.stream().filter(x -> x.reino.equals(r.id)).count() >= Canteiro.FILA) erro = "A fila está cheia";
-        else if (o.projeto != Projeto.MURALHA && !r.contem(o.x, o.z)) erro = "Fora do seu reino";
-        else if (o.projeto != Projeto.MURALHA && (o.projeto.predio == null ? Math.max(Math.abs(o.x - r.x), Math.abs(o.z - r.z)) < 8 : o.encosta(r.x, r.z, 3, 3))) erro = "Perto demais do trono";
+        else if (o.projeto != Projeto.MURALHA && !r.contem(o.x, o.z) && (o.projeto.predio == null || Math.max(Math.abs(o.x - r.x), Math.abs(o.z - r.z)) > r.raio + Industria.ALEM)) erro = "Fora do seu reino";
+        else if (o.projeto != Projeto.MURALHA && (o.projeto.predio == null ? Math.max(Math.abs(o.x - r.x), Math.abs(o.z - r.z)) < 8 : o.encosta(r.x, r.z, 2, 2))) erro = "Perto demais do trono";
         else if (Terreno.pendente(r)) erro = "Espere o terreno ficar pronto";
         else if (o.projeto != Projeto.MURALHA && Terreno.recusa(r, o.x, o.z, o.y, o.lx(), o.lz()) != null) erro = Terreno.recusa(r, o.x, o.z, o.y, o.lx(), o.lz());
         else for (Obra x : m.obras) if (x.reino.equals(r.id) && x.projeto != Projeto.MURALHA && o.projeto != Projeto.MURALHA && o.encosta(x.x, x.z, x.lx(), x.lz())) erro = "Já tem obra marcada aqui";

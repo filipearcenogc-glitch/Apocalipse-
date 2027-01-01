@@ -13,10 +13,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** O desenho de cada prédio que produz, nos três tamanhos, onde a gente trabalha e onde ficam os bichos. A frente olha para o sul. */
+/** O desenho de cada prédio que produz, nos três tamanhos. Nada aqui vale metal: prédio barato não pode virar ferro na picareta. Também diz onde a gente trabalha e onde ficam os bichos. A frente olha para o sul. */
 public final class Industria {
     private Industria() {}
 
+    /** Quanto além da divisa do reino um prédio ainda pode ficar. */
+    public static final int ALEM = 28;
     /** Até onde a cava da mina desce. */
     public static final int FUNDO = 5;
 
@@ -369,7 +371,7 @@ public final class Industria {
             int m = Math.max(Math.abs(x), Math.abs(z));
             if (Math.abs(x) + Math.abs(z) == 4) continue;
             f.b(4 + x, 0, -7 + z, CONCRETO);
-            for (int y = 1; y <= alto; y++) f.b(4 + x, y, -7 + z, m < 2 && Math.abs(x) + Math.abs(z) < 2 ? AR : y % 4 == 0 ? FERRO_BLOCO : COBRE_VELHO);
+            for (int y = 1; y <= alto; y++) f.b(4 + x, y, -7 + z, m < 2 && Math.abs(x) + Math.abs(z) < 2 ? AR : y % 4 == 0 ? BRANCO : COBRE_VELHO);
             f.b(4 + x, alto + 1, -7 + z, m == 2 ? LAJE : COBRE_VERDE);
             if (m < 2) f.b(4 + x, alto + 2, -7 + z, x == 0 && z == 0 ? COBRE_VERDE : LAJE);
         }
@@ -399,7 +401,7 @@ public final class Industria {
         // Pás.
         for (int x = -3; x <= 3; x++) for (int y = -3; y <= 3; y++) {
             boolean reta = x == 0 || y == 0, quina = Math.abs(x) == Math.abs(y) && Math.abs(x) <= 2;
-            if (reta || quina) f.b(4 + x, 12 + y, -1, x == 0 && y == 0 ? FERRO_BLOCO : quina && !reta ? LA_CINZA : LA_BRANCA);
+            if (reta || quina) f.b(4 + x, 12 + y, -1, x == 0 && y == 0 ? BRANCO : quina && !reta ? LA_CINZA : LA_BRANCA);
         }
     }
 
@@ -410,10 +412,10 @@ public final class Industria {
             boolean arco = Math.floorMod(z + 1, 11) == 0 || z == 2 || z == 7;
             for (int i = 0; i < 12; i++) {
                 int x = 2 + i;
-                f.b(x, h[i], z, arco ? FERRO_BLOCO : VIDRO_CLARO);
+                f.b(x, h[i], z, arco ? BRANCO : VIDRO_CLARO);
                 if (i == 0 || i == 11) {
-                    f.b(x, 1, z, arco ? FERRO_BLOCO : f.det(TIJOLO_PEDRA));
-                    f.cx(x, 2, z, x, 3, z, arco ? FERRO_BLOCO : VIDRO_CLARO);
+                    f.b(x, 1, z, arco ? BRANCO : f.det(TIJOLO_PEDRA));
+                    f.cx(x, 2, z, x, 3, z, arco ? BRANCO : VIDRO_CLARO);
                 } else if (z == -1 || z == 10) {
                     f.b(x, 1, z, f.det(TIJOLO_PEDRA));
                     f.cx(x, 2, z, x, h[i] - 1, z, VIDRO_CLARO);
@@ -461,7 +463,7 @@ public final class Industria {
         f.b(-5, 6, -6, LAMPIAO);
         // Esteira do pátio até o moedor.
         f.cx(-2, 1, -5, -2, 1, 7, LAJE_PRETA);
-        f.cx(-3, 1, -7, -1, 2, -6, FERRO_BLOCO);
+        f.cx(-3, 1, -7, -1, 2, -6, BRANCO);
         f.b(-2, 2, -6, MAGMA);
         f.cx(-3, 3, -7, -1, 3, -6, FUNIL);
         // Chapas prontas.
@@ -472,7 +474,7 @@ public final class Industria {
         f.b(-9, 1, -2, BARRIL);
         if (f.t >= 2) {
             // Prensa.
-            for (int x : new int[] {-9, -7}) f.cx(x, 1, -6, x, 4, -6, FERRO_BLOCO);
+            for (int x : new int[] {-9, -7}) f.cx(x, 1, -6, x, 4, -6, BRANCO);
             f.cx(-9, 5, -6, -7, 5, -6, CHAPA);
             f.b(-8, 4, -6, CHAPA);
             f.b(-8, 3, -6, PISTAO);
@@ -492,7 +494,7 @@ public final class Industria {
         f.poste(0, 8);
         if (f.t >= 2) {
             // Ponte do ímã.
-            for (int x : new int[] {-10, -5}) f.cx(x, 1, 6, x, 8, 6, FERRO_BLOCO);
+            for (int x : new int[] {-10, -5}) f.cx(x, 1, 6, x, 8, 6, BRANCO);
             f.cx(-10, 9, 6, -4, 9, 6, CHAPA);
             f.cx(-8, 7, 6, -8, 8, 6, CORRENTE);
             f.cx(-9, 6, 5, -7, 6, 7, CONCRETO_PRETO);
@@ -537,7 +539,7 @@ public final class Industria {
 
     private static Bloco rocha(int x, int y, int z) {
         double a = Ruido.acaso(x, y, z, 72);
-        return y > -2 ? a < 0.5 ? TERRA_SECA : PEDREGULHO : a < 0.05 ? FERRO : a < 0.13 ? CARVAO : a < 0.18 ? COBRE : a < 0.4 ? PEDREGULHO : PEDRA;
+        return y > -2 ? a < 0.5 ? TERRA_SECA : PEDREGULHO : a < 0.08 ? CARVAO : a < 0.18 ? COBRE : a < 0.4 ? PEDREGULHO : PEDRA;
     }
 
     private static void mina(Folha f) {
@@ -554,7 +556,7 @@ public final class Industria {
         for (int x : new int[] {-2, 2}) f.cx(x, -4, -5, x, -2, -5, TRONCO);
         f.cx(-2, -1, -5, 2, -1, -5, TRONCO_X);
         f.b(-2, -3, -5, CARVAO);
-        f.b(2, -3, -5, FERRO);
+        f.b(2, -3, -5, COBRE);
         f.b(1, -3, -8, COBRE);
         f.cx(0, -4, -7, 0, -4, -3, TRILHO_Z);
         f.b(-1, -2, -6, LAMPIAO);
@@ -573,7 +575,7 @@ public final class Industria {
         f.cx(-8, 1, 5, 8, 1, 5, TRILHO_X);
         f.cx(-8, 1, 7, -5, 1, 8, PEDREGULHO);
         f.cx(-7, 2, 8, -6, 2, 8, CARVAO);
-        f.b(-6, 1, 7, FERRO);
+        f.b(-6, 1, 7, COBRE);
         f.b(-7, 1, 7, COBRE);
         f.poste(-3, 6);
         f.poste(3, 8);
@@ -604,14 +606,14 @@ public final class Industria {
         f.cx(meio, -1, -7, meio, -1, -6, TRONCO_Z);
         f.b(meio, -2, -7, LAMPIAO);
         f.b(ponta, -4, -7, BARRIL);
-        f.b(ponta + Integer.signum(ponta), -3, -6, FERRO);
+        f.b(ponta + Integer.signum(ponta), -3, -6, COBRE);
         f.b(ponta + Integer.signum(ponta), -2, -6, CARVAO);
     }
 
     /** O guincho: quatro pernas, a roda lá em cima e o balde pendurado na cava. */
     private static void torre(Folha f) {
         int h = f.t == 1 ? 8 : 11;
-        for (int x : new int[] {-3, 3}) for (int z : new int[] {-7, -5}) f.cx(x, 1, z, x, h, z, f.t == 3 ? f.det(FERRO_BLOCO) : TRONCO);
+        for (int x : new int[] {-3, 3}) for (int z : new int[] {-7, -5}) f.cx(x, 1, z, x, h, z, f.t == 3 ? f.det(BRANCO) : TRONCO);
         for (int y = 4; y < h; y += 4) {
             for (int z : new int[] {-7, -5}) f.cx(-2, y, z, 2, y, z, TRONCO_X);
             for (int x : new int[] {-3, 3}) f.b(x, y, -6, TRONCO_Z);
@@ -624,7 +626,7 @@ public final class Industria {
         for (int y = -2; y <= 2; y++) for (int z = -2; z <= 2; z++) {
             double d = Math.hypot(y, z);
             if (d > 1.9 && d < 2.5) f.b(0, h + 3 + y, -4 + z, CHAPA);
-            else if (d < 1.9 && (y == 0 || z == 0)) f.b(0, h + 3 + y, -4 + z, d == 0 ? FERRO_BLOCO : CERCA);
+            else if (d < 1.9 && (y == 0 || z == 0)) f.b(0, h + 3 + y, -4 + z, d == 0 ? BRANCO : CERCA);
         }
         f.cx(0, -2, -2, 0, h + 1, -2, CORRENTE);
         f.b(0, -3, -2, CALDEIRAO);
@@ -658,7 +660,7 @@ public final class Industria {
         for (int x : new int[] {-8, -6, -4}) f.cx(x, 1, -7, x, 2, -6, f.par(SUCATA));
         f.cx(-7, 1, -7, -7, 2, -7, CARVAO);
         f.b(-7, 1, -6, CARVAO);
-        f.cx(-5, 1, -7, -5, 2, -7, FERRO);
+        f.cx(-5, 1, -7, -5, 2, -7, COBRE);
         f.b(-5, 1, -6, COBRE);
         for (int x : new int[] {-8, -4}) f.cx(x, 3, -8, x, 3, -6, TRONCO);
         f.cx(-8, 4, -8, -4, 4, -6, LAJE);
@@ -682,7 +684,7 @@ public final class Industria {
     // ---------------------------------------------------------------- oficina
 
     private static void oficina(Folha f) {
-        Bloco p = f.par(f.t == 3 ? CHAPA : SUCATA), viga = f.det(f.t == 1 ? TRONCO : FERRO_BLOCO);
+        Bloco p = f.par(f.t == 3 ? CHAPA : SUCATA), viga = f.det(f.t == 1 ? TRONCO : BRANCO);
         int[] h = {5, 6, 7, 7, 7, 7, 6, 5};
         for (int x = -9; x <= 9; x++) for (int z = -7; z <= 7; z++) f.b(x, 0, z, z <= 0 ? CONCRETO : Math.abs(x) == 3 && z % 2 == 0 ? AMARELO : ASFALTO);
         f.cx(-8, 1, -6, 8, 6, -1, AR);
@@ -719,7 +721,7 @@ public final class Industria {
         f.b(-4, 1, -6, BARRIL);
         f.b(-4, 2, -6, BARRIL);
         // O carro em montagem avança junto com a oficina.
-        for (int x : new int[] {-2, 2}) f.cx(x, 1, -4, x, 3, -4, FERRO_BLOCO);
+        for (int x : new int[] {-2, 2}) f.cx(x, 1, -4, x, 3, -4, BRANCO);
         for (int x = -1; x <= 1; x++) for (int z = -5; z <= -1; z++) {
             f.b(x, 1, z, x != 0 && (z == -4 || z == -2) ? CONCRETO_PRETO : f.t == 1 && x != 0 ? AR : f.t == 3 ? f.det(CHAPA) : CARRO_AZUL);
             if (f.t >= 2 && z > -5 && z < -1) f.b(x, 2, z, z == -2 ? VIDRO : f.t == 3 ? f.det(CHAPA) : CARRO_AZUL);
@@ -749,7 +751,7 @@ public final class Industria {
         else {
             // Tanque de combustível e bomba.
             for (int x = 5; x <= 9; x++) for (int y = 2; y <= 4; y++) for (int z = 4; z <= 6; z++) if (y == 3 || z == 5) f.b(x, y, z, x == 7 ? BRANCO : VERMELHO);
-            for (int x : new int[] {5, 9}) f.b(x, 1, 5, FERRO_BLOCO);
+            for (int x : new int[] {5, 9}) f.b(x, 1, 5, BRANCO);
             f.b(4, 1, 5, VERMELHO);
             f.b(4, 2, 5, BRANCO);
         }
@@ -758,7 +760,7 @@ public final class Industria {
             f.carro(0, 1, 4, f.par(CHAPA), 0);
             f.cx(-1, 2, 6, 1, 2, 6, ARAME);
             f.b(0, 3, 4, TORRETA);
-            for (int x = -7; x <= 7; x++) if (Math.floorMod(x, 6) != 3) f.cx(x, 8, -4, x, 8, -3, PAINEL);
+            for (int x = -7; x <= 7; x++) if (Math.floorMod(x, 6) != 3) f.cx(x, 8, -4, x, 8, -3, PAINEL_VELHO);
             f.cx(8, 7, -4, 8, 11, -4, CERCA);
             f.b(8, 12, -4, PARA_RAIOS);
         }
@@ -767,7 +769,7 @@ public final class Industria {
     // ---------------------------------------------------------------- quartel
 
     private static void quartel(Folha f) {
-        Bloco p = f.par(f.t == 1 ? TRONCO : f.t == 2 ? SUCATA : CHAPA), viga = f.det(f.t == 3 ? FERRO_BLOCO : TRONCO);
+        Bloco p = f.par(f.t == 1 ? TRONCO : f.t == 2 ? SUCATA : CHAPA), viga = f.det(f.t == 3 ? BRANCO : TRONCO);
         for (int x = -10; x <= 10; x++) for (int z = -8; z <= 8; z++) f.b(x, 0, z, Math.abs(x) <= 1 && z > -3 ? CASCALHO : Ruido.acaso(x, z, 79) < 0.2 ? CASCALHO : TERRA_SECA);
         f.oco(-10, 1, -8, 10, 4, 8, p);
         for (int x = -10; x <= 10; x += 2) f.b(x, 5, 8, p);
@@ -852,7 +854,7 @@ public final class Industria {
         }
         f.b(-1, 1, -7, ESTANTE);
         f.b(0, 1, -7, MESA);
-        f.b(0, 2, -7, RADIO);
+        f.b(0, 2, -7, REBOLO);
         f.b(1, 1, -7, ESTANTE);
         f.b(1, 2, -7, TOCHA);
         f.cx(8, 1, -7, 9, f.t, -7, BARRIL);

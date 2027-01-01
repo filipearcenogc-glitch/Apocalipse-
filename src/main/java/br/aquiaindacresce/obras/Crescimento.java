@@ -329,11 +329,14 @@ public final class Crescimento {
     public static Obra lote(ServerLevel n, Mundo m, Reino r, Predio k, int nivel) {
         int lx = Industria.lx(k), lz = Industria.lz(k), muro = br.aquiaindacresce.guerra.Brechas.tamanho(n, r);
         BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
-        for (int d = 5 + Math.min(lx, lz); d <= r.plano - Math.min(lx, lz); d++) for (int i = 0; i < 8 * d; i++) {
-            int[] q = anel(d, i);
+        // Encostado nos eixos primeiro: os lotes ficam juntos e sobra lugar para os próximos.
+        List<int[]> pontos = new ArrayList<>();
+        for (int x = lx - r.plano; x <= r.plano - lx; x++) for (int z = lz - r.plano; z <= r.plano - lz; z++) pontos.add(new int[] {x, z});
+        pontos.sort(java.util.Comparator.comparingInt(q -> Math.abs(q[0]) + Math.abs(q[1])));
+        for (int[] q : pontos) {
             int dx = Math.abs(q[0]), dz = Math.abs(q[1]);
             // Longe das duas ruas do trono, sem atravessar a muralha nem encostar na borda.
-            if (dx <= lx + 2 || dz <= lz + 2 || dx + lx >= r.plano || dz + lz >= r.plano) continue;
+            if (dx <= lx + 2 || dz <= lz + 2) continue;
             if (muro > 0 && Math.max(dx + lx, dz + lz) > muro - 3 && Math.max(dx - lx, dz - lz) < muro + 3) continue;
             Obra o = new Obra(r.id, Projeto.de(k), nivel, 0, r.x + q[0], r.y - 1, r.z + q[1]);
             o.plano = true;
@@ -342,7 +345,7 @@ public final class Crescimento {
         }
         // Não coube na área plana: um campo por perto, do lado de fora.
         Map<Long, Pedaco> gerados = new HashMap<>();
-        for (int d = r.plano + (r.plano > 0 ? Terreno.BORDA : 8) + Math.min(lx, lz) + 1; d <= r.raio; d += 2) for (int i = 0; i < 8 * d; i += 3) {
+        for (int d = r.plano + (r.plano > 0 ? Terreno.BORDA : 8) + Math.min(lx, lz) + 1; d <= r.raio + Industria.ALEM; d += 2) for (int i = 0; i < 8 * d; i += 3) {
             int[] q = anel(d, i);
             int x = r.x + q[0], z = r.z + q[1];
             if (Terreno.recusa(r, x, z, br.aquiaindacresce.mundo.Ilha.altura(x, z), lx, lz) != null || Math.abs(q[0]) <= lx + 4 && Math.abs(q[1]) <= lz + 4) continue;
@@ -401,7 +404,7 @@ public final class Crescimento {
         BlockPos b = new BlockPos(x, r.y - 1, z);
         BlockState s = n.getBlockState(b), cima = n.getBlockState(b.above());
         if (!s.is(BlockTags.DIRT) || !cima.isAir() && !mato(cima) || !n.canSeeSky(b.above())) return;
-        n.setBlock(b, (br.aquiaindacresce.mundo.Ruido.acaso(x, z, 81) < 0.35 ? Blocks.GRAVEL : Blocks.DIRT_PATH).defaultBlockState(), 3);
+        n.setBlock(b, (br.aquiaindacresce.mundo.Ruido.acaso(x, z, 81) < 0.1 ? Blocks.GRAVEL : Blocks.DIRT_PATH).defaultBlockState(), 3);
         if (!cima.isAir()) n.removeBlock(b.above(), false);
     }
 

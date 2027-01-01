@@ -8,7 +8,7 @@ Mundos da 0.7.0 até a 0.14.0 continuam valendo.
 - **Batalhas**: regras em `poder/Encontro` e `Mundo` (`batalha`, `campo`, `resolver`, `encerrar`), exércitos em `gente/Frente`. Um reino só tem uma batalha marcada por vez. Sem ninguém a 90 blocos, decide na conta às 12500 do dia.
 - **Reinos dos reis**: desenhos em `obras/Marco` (tema por reino), colocação em `Crescimento.dosReis`. Usa `Reino.vila` do bit 16 em diante.
 - **Muralhas**: `guerra/Brechas` vale para os cinco e para reino fundado (acha o muro comparando com a planta). `Mundo.estouros` guarda a brecha que ninguém viu abrir. Sapador em `Defesa.sapar`.
-- **Produção**: `poder/Predio` (regras), `obras/Industria` (plantas e postos), `Reino.predios`, `Mundo.produzir`, operários em `Moradores`, menu em `MenuDeObras.producao`.
+- **Produção**: `poder/Predio` (regras), `obras/Industria` (plantas, postos e gado; `TesteObra.industria` confere caminho a pé, cercado fechado, água e lavoura), `Reino.predios`, `Mundo.produzir`, operários em `Moradores`, gado em `Moradores.gado`, menu em `MenuDeObras.producao`. Reis: `Crescimento.erguer/campo/virgem` (fora do muro só em chão idêntico ao da ilha original). Jogador: `Crescimento.lote`, `ruas` e `contornos`. Nenhum bloco de ferro nas plantas: prédio barato não pode render metal na picareta.
 - Comandos de teste: `/reino batalha <de> <contra>` onde você está, `/reino crescer <reino>`.
 
 ## O que entrou na 0.14.0 (ideias 2, 3, 4 e 5 aprovadas pelo Filipe)

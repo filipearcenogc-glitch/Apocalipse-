@@ -152,7 +152,8 @@ public enum Bloco {
     REBOLO("minecraft:grindstone[face=floor]", 0x8A8A8A),
     SERRA("minecraft:stonecutter", 0x7A7570),
     FUNIL("minecraft:hopper", 0x444444),
-    ALVO("minecraft:target", 0xE2AA9E);
+    ALVO("minecraft:target", 0xE2AA9E),
+    PAINEL_VELHO("minecraft:daylight_detector", 0x3A4A6E);
 
     public final String id;
     public final int cor;

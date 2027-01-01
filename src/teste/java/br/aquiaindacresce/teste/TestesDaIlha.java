@@ -2310,11 +2310,18 @@ public final class TestesDaIlha {
                 // Parelhos, o vassalo se levantaria.
                 b.forca = 26;
                 d.forca = 8;
-                if (m.senhorDe("D") != b) m.ajoelhar("D", "B");
+                if (m.senhorDe("D") != b) {
+                    // O sorteio do dia pode fazer o Covil trair; aqui ele é perdoado.
+                    m.traidos.removeIf(x -> x.contains("B") && x.contains("D"));
+                    m.ajoelhar("D", "B");
+                }
                 m.dia(new java.util.Random(i), java.util.Set.of(r.id));
             }
             // No dia em que o enviado saiu, o Covil pode ter se levantado.
-            if (m.senhorDe("D") != b) m.ajoelhar("D", "B");
+            if (m.senhorDe("D") != b) {
+                m.traidos.removeIf(x -> x.contains("B") && x.contains("D"));
+                m.ajoelhar("D", "B");
+            }
             igual(m.senhorDe("D"), b, "o Covil ainda serve a Toca");
             igual(m.enviadoEm(r.id), b, "a Toca fala por ela e pelo Covil");
         };

@@ -41,7 +41,7 @@ public final class Mundo {
     /** Reis jogadores que não estão no mundo. Ninguém começa nem termina uma marcha contra quem não pode se defender. */
     public final Set<String> ausentes = new HashSet<>();
     /** Quem já se traiu nunca mais serve ao outro. */
-    private final Set<String> traidos = new HashSet<>();
+    public final Set<String> traidos = new HashSet<>();
     private final Map<String, Integer> respeito = new LinkedHashMap<>();
     public final Map<String, Fama> famas = new LinkedHashMap<>();
     /** Jogador → reino ao qual jurou servir. */
