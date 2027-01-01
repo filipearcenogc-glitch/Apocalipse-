@@ -1,4 +1,4 @@
-# Aqui Ainda Cresce 0.14.0 (Minecraft 1.21.1, NeoForge 21.1.268)
+# Aqui Ainda Cresce 0.15.0 (Minecraft 1.21.1, NeoForge 21.1.268)
 
 ## Como testar
 1. **Extraia o ZIP** (botão direito, "Extrair tudo"). Abrir de dentro do ZIP não funciona.
@@ -7,7 +7,7 @@
    Se a pasta tiver espaço no nome, tudo roda numa cópia em `C:\aquiaindacresce`, e o .jar sai lá.
 3. Crie um mundo novo com o tipo "Padrão". Enquanto o mod estiver instalado, todo mundo novo do tipo Padrão é a ilha. A seed não muda nada.
 
-**Mundos da 0.7.0 até a 0.13.0 continuam valendo na 0.14.0.** Quem já tinha reino fica com ele, e quem servia um rei fica com o cargo. Para aplainar um reino antigo: trono, **Obras**, **Aplainar o terreno**. Mundo da 0.6.0 fica com pedaços velhos e novos misturados.
+**Mundos da 0.7.0 até a 0.14.0 continuam valendo na 0.15.0.** Quem já tinha reino fica com ele, e quem servia um rei fica com o cargo. Para aplainar um reino antigo: trono, **Obras**, **Aplainar o terreno**. Mundo da 0.6.0 fica com pedaços velhos e novos misturados.
 
 ## Coordenadas úteis (modo criativo)
 | Lugar | Comando |
@@ -239,6 +239,28 @@ A primeira vem entre o 5º e o 10º dia, e depois a cada 7 a 12 dias. O rádio a
 ## O reino cresce à vista
 
 O reino que você fundou muda de cara a cada nível: barracas e fogo (1), lampiões (2), oficina com fumaça e bancas (3), estátua sua (4), bandeiras e praça cheia (5). Só ocupa chão natural vazio. O que você construiu não é tocado, e o que você desmontar não volta. Muito piso ou pouca área plana deixa sem lugar para as coisas surgirem.
+
+## Os reis crescem e lutam de verdade
+**Reinos dos reis.** Cada um ergue coisas novas dentro dos muros, com os materiais da sua terra, e ganha mais moradores:
+
+| Quando | O que aparece |
+|---|---|
+| Era da Pólvora | Paiol com barris e campo de treino |
+| Era do Aço | Forno alto soltando fumaça |
+| Era das Máquinas | Guindaste montando um carro de guerra |
+| Era do Terror | Torre negra, vista por cima do muro |
+| Nível 4 | Estátua do rei e mais uma banca |
+| Nível 5 | Bandeiras, fogo grande na praça e outra banca |
+
+Nada que um jogador construiu sai do lugar: eles só usam chão vazio. Em mundo antigo, aparece quando você chega perto.
+
+**Batalhas.** O rádio avisa um dia antes quem marcha contra quem e onde. O mapa (M) mostra duas lâminas cruzadas. No dia, de manhã até o fim da tarde:
+- Chegue a menos de 90 blocos e a batalha começa, com soldados e carros dos dois lados. De longe você ouve os canhões.
+- **Só olhar:** ninguém mexe com você, a não ser quem já era seu inimigo.
+- **Escolher um lado:** derrube 2 ou mais do outro. Se o seu lado vencer: fichas, 20 de respeito e fama. Se perder, 10 de respeito.
+- Bater nos dois lados não agrada ninguém.
+- Quem perde foge, e os mortos fazem falta ao reino. Se sobrar pouca gente, ele perde o trono.
+- Se ninguém aparecer, o resultado sai no rádio no fim da tarde.
 
 ## A coroa da ilha
 

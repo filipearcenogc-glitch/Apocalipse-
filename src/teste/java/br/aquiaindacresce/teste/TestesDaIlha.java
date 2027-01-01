@@ -2313,6 +2313,9 @@ public final class TestesDaIlha {
                 if (m.senhorDe("D") != b) m.ajoelhar("D", "B");
                 m.dia(new java.util.Random(i), java.util.Set.of(r.id));
             }
+            // No dia em que o enviado saiu, o Covil pode ter se levantado.
+            if (m.senhorDe("D") != b) m.ajoelhar("D", "B");
+            igual(m.senhorDe("D"), b, "o Covil ainda serve a Toca");
             igual(m.enviadoEm(r.id), b, "a Toca fala por ela e pelo Covil");
         };
         java.util.function.Supplier<Sobrevivente> enviado = () -> n.getEntitiesOfClass(Sobrevivente.class, j.getBoundingBox().inflate(14), s -> s.getName().getString().startsWith("Enviado de")).stream().findFirst().orElse(null);
