@@ -91,7 +91,9 @@ public final class Moradores {
                 var a = Populacao.ocupar(n, m, k, b.getX(), b.getY(), b.getZ(), 6, m.vagas.containsKey(k) ? 16 : 0, t, x -> x.setPersistenceRequired());
                 if (a != null) a.moveTo(b.getX() + 0.5, b.getY(), b.getZ() + 0.5);
             } else if (Populacao.vivo(k) instanceof net.minecraft.world.entity.animal.Animal a && !a.isLeashed() && !a.isPassenger() && a.level() == n && n.isPositionEntityTicking(b)
-                    && !Industria.contem(br.aquiaindacresce.poder.Predio.FAZENDA, v, a.getX(), a.getZ(), 1)) a.teleportTo(b.getX() + 0.5, b.getY(), b.getZ() + 0.5);
+                    && !Industria.noCercado(q.bicho(), v, a.getX(), a.getZ())
+                    // Boi roubado de um rei fica com quem levou.
+                    && (r.deJogador() || Industria.contem(br.aquiaindacresce.poder.Predio.FAZENDA, v, a.getX(), a.getZ(), 12))) a.teleportTo(b.getX() + 0.5, b.getY(), b.getZ() + 0.5);
         }
     }
 

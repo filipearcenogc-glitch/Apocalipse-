@@ -1,7 +1,7 @@
 # Progresso
 
 ## Estado: 0.15.0 "guerra"
-Passou em 63 testes dentro do jogo, nos testes de regras, no cliente com fotos e num servidor NeoForge 21.1.268 limpo só com o `.jar`.
+Passou em 64 testes dentro do jogo, nos testes de regras, no cliente com fotos e num servidor NeoForge 21.1.268 limpo só com o `.jar`.
 Mundos da 0.7.0 até a 0.14.0 continuam valendo.
 
 ## O que entrou na 0.15.0 (pedido do Filipe: guerra dos reis e reinos deles à vista)

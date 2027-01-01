@@ -72,6 +72,13 @@ public final class TestesDaIlha {
     private static final int X = 1200, Z = 700;
     private static final String V = "vazio";
 
+    /** Longe do palco comum: o que estes testes constroem fica de pé e atrapalharia os outros. */
+    private static BlockPos palcoDeObra(ServerLevel n, int dx, int dz) {
+        BlockPos p = new BlockPos(X + dx, 90, Z + dz);
+        arena(n, p, 50);
+        return p;
+    }
+
     private static BlockPos palco(ServerLevel n, int r) {
         BlockPos p = new BlockPos(X, 80, Z);
         arena(n, p, r);
@@ -2967,6 +2974,44 @@ public final class TestesDaIlha {
         h.succeed();
     }
 
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "canteiro", timeoutTicks = 9000)
+    public static void aliadosErguemMinaEFabricaSozinhos(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        BlockPos p = palcoDeObra(n, 260, 0);
+        // Chão grosso, para haver o que cavar.
+        for (BlockPos q : BlockPos.betweenClosed(p.offset(-32, -8, -32), p.offset(32, -1, 32))) n.setBlock(q, (q.getY() == p.getY() - 1 ? Blocks.GRASS_BLOCK : Blocks.DIRT).defaultBlockState(), 2);
+        Boneco j = jogador(n, "Mestre", p.offset(3, 0, 3));
+        j.setInvulnerable(true);
+        Reino r = m.fundar(j.getStringUUID(), p.getX(), p.getY(), p.getZ());
+        r.plano = 40;
+        r.limpos = br.aquiaindacresce.obras.Terreno.colunas(r);
+        r.nivel = 2;
+        r.madeira = 400;
+        n.setDayTime(1000);
+        List<Sobrevivente> time = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            Sobrevivente s = gente(n, Papel.ALIADO, "", p.getX() - 2 + i, p.getY(), p.getZ() + 5);
+            s.senhor = j.getUUID();
+            s.construtor = true;
+            s.seguindo = false;
+            time.add(s);
+        }
+        for (String t : List.of("Mina", "Fábrica")) {
+            br.aquiaindacresce.obras.MenuDeObras.abrir(j, r);
+            j.clicar("Produção");
+            j.clicar(t);
+            j.clicar("Escolham o lugar");
+        }
+        igual(m.obras.size(), 2, "duas na fila: " + j.lido);
+        long hora = n.getGameTime();
+        h.startSequence().thenWaitUntil(() -> ok(m.obras.isEmpty(), "obra em " + (m.obras.isEmpty() ? "" : m.obras.get(0).nome() + " " + m.obras.get(0).feito + " de " + br.aquiaindacresce.obras.Canteiro.planta(m.obras.get(0)).size()))).thenExecute(() -> {
+            System.out.println("[obra] mina e fábrica em " + (n.getGameTime() - hora) / 20 + " s com 6, gastou " + (400 - r.madeira) + " de madeira");
+            ok(r.tamanho(br.aquiaindacresce.poder.Predio.MINA) == 1 && r.tamanho(br.aquiaindacresce.poder.Predio.FABRICA) == 1, "os dois de pé");
+            for (Sobrevivente s : time) ok(s.isAlive() && !s.isInWall() && s.getHealth() > s.getMaxHealth() * 0.5, "gente inteira: " + s.position() + " " + s.getHealth());
+        }).thenSucceed();
+    }
+
     /** Ergue na hora a primeira obra da fila, com um construtor só. */
     private static void erguerObra(ServerLevel n, Mundo m, Reino r, Boneco j, Sobrevivente s) {
         var o = m.obraDe(r.id);
@@ -2985,7 +3030,7 @@ public final class TestesDaIlha {
     public static void reinoProduzComGenteTrabalhando(GameTestHelper h) {
         ServerLevel n = h.getLevel();
         Mundo m = comecar(h);
-        BlockPos p = palco(n, 50);
+        BlockPos p = palcoDeObra(n, 260, 260);
         Boneco j = jogador(n, "Patrao", p.offset(2, 0, 2));
         j.setInvulnerable(true);
         Reino r = m.fundar(j.getStringUUID(), p.getX(), p.getY(), p.getZ());
@@ -3053,9 +3098,11 @@ public final class TestesDaIlha {
             Sobrevivente novo = n.getEntitiesOfClass(Sobrevivente.class, new AABB(p).inflate(50), s -> s.papel == Papel.ALIADO).stream().findFirst().orElse(null);
             ok(novo != null && novo.treino >= 6 && j.getUUID().equals(novo.senhor) && j.leu("se alistou"), "recruta já treinado");
             ok(r.armaduras + r.armas > a, "a oficina arma o reino");
+        }).thenWaitUntil(() -> {
             int[] v = r.predios.get(br.aquiaindacresce.poder.Predio.FAZENDA);
             for (var b : n.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class, new AABB(p).inflate(60)))
-                ok(br.aquiaindacresce.obras.Industria.contem(br.aquiaindacresce.poder.Predio.FAZENDA, v, b.getX(), b.getZ(), 0), "bicho fugiu: " + b);
+                ok(java.util.Arrays.stream(br.aquiaindacresce.obras.Industria.Bicho.values()).anyMatch(k -> br.aquiaindacresce.obras.Industria.noCercado(k, v, b.getX(), b.getZ())), "bicho fugiu: " + b);
+        }).thenExecute(() -> {
             Cenario.povoar = false;
         }).thenSucceed();
     }

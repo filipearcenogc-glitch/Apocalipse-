@@ -27,6 +27,16 @@ public final class Industria {
 
     public enum Bicho { VACA, OVELHA, PORCO, GALINHA }
 
+    /** O cercado desta espécie numa fazenda. As vacas entram no celeiro. */
+    public static boolean noCercado(Bicho b, int[] v, double x, double z) {
+        double dx = x - v[1] - 0.5, dz = z - v[3] - 0.5;
+        return switch (b) {
+            case VACA, OVELHA -> dx > -13 && dx < -3 && dz > -4 && dz < 10;
+            case PORCO -> dx > 7 && dx < 13 && dz > -5 && dz < -1;
+            case GALINHA -> dx > 7 && dx < 13 && dz > -10 && dz < -5;
+        };
+    }
+
     /** Um bicho e o meio do cercado dele. */
     public record Cria(Bicho bicho, int x, int z) {}
 
