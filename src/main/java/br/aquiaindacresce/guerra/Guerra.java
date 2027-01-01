@@ -39,6 +39,7 @@ public final class Guerra {
     private Guerra() {}
 
     public static final DeferredRegister<SoundEvent> SONS = DeferredRegister.create(Registries.SOUND_EVENT, AquiAindaCresce.ID);
+    public static final DeferredHolder<SoundEvent, SoundEvent> SIRENE = SONS.register("sirene", () -> SoundEvent.createVariableRangeEvent(AquiAindaCresce.id("sirene")));
     public static final DeferredHolder<SoundEvent, SoundEvent> MOTOR = SONS.register("motor", () -> SoundEvent.createVariableRangeEvent(AquiAindaCresce.id("motor")));
 
     public static final DeferredHolder<EntityType<?>, EntityType<Canhao>> CANHAO = Gentes.TIPOS.register("canhao_de_defesa",

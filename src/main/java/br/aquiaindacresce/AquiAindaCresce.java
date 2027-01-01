@@ -92,7 +92,8 @@ public final class AquiAindaCresce {
     public static java.util.function.Consumer<AbrirConversa> mostrarConversa = c -> {};
 
     private static void rede(RegisterPayloadHandlersEvent e) {
-        e.registrar("4").playToClient(EstadoDoCorpo.TIPO, EstadoDoCorpo.CODEC, (dados, contexto) -> EstadoDoCorpo.atual = dados)
+        e.registrar("5").playToClient(br.aquiaindacresce.rede.Neblina.TIPO, br.aquiaindacresce.rede.Neblina.CODEC, (dados, contexto) -> br.aquiaindacresce.rede.Neblina.atual = dados.densa())
+                .playToClient(EstadoDoCorpo.TIPO, EstadoDoCorpo.CODEC, (dados, contexto) -> EstadoDoCorpo.atual = dados)
                 .playToClient(EstadoDoMapa.TIPO, EstadoDoMapa.CODEC, (dados, contexto) -> EstadoDoMapa.atual = dados)
                 .playToClient(AbrirConversa.TIPO, AbrirConversa.CODEC, (dados, contexto) -> mostrarConversa.accept(dados))
                 .playToServer(Escolha.TIPO, Escolha.CODEC, (dados, contexto) -> MenuDeBotoes.escolheu((net.minecraft.server.level.ServerPlayer) contexto.player(), dados))

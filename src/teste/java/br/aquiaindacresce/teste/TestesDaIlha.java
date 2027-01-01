@@ -2606,4 +2606,182 @@ public final class TestesDaIlha {
             ok(!m.servos.containsKey(outro) && m.hostil(r.id, outro), "matar é");
         }).thenSucceed();
     }
+
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "rival", timeoutTicks = 1600)
+    public static void rivalFogeLembraEMorre(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        Boneco j = jogador(n, "Presa", palco(n, 48));
+        String id = j.getStringUUID();
+        j.setInvulnerable(true);
+        m.fama(id).forca = 60;
+        var r = m.novoRival(id, new java.util.Random(4));
+        r.nivel = 2;
+        Cenario.povoar = true;
+        br.aquiaindacresce.gente.Rivalidade.comecar(j);
+        ok(j.leu("seguindo"), "o aviso vem antes");
+        h.startSequence().thenWaitUntil(() -> ok(br.aquiaindacresce.gente.Rivalidade.emCampo(j) != null, "ele aparece")).thenExecuteAfter(40, () -> {
+            Sobrevivente s = br.aquiaindacresce.gente.Rivalidade.emCampo(j);
+            ok(s.rival && s.inimigo(j) && !s.shouldBeSaved() && s.marcas() == 0, "caça esta pessoa, mesmo com fama alta");
+            s.invulnerableTime = 0;
+            s.hurt(n.damageSources().source(Arma.BALA, j), 5000);
+            ok(s.isRemoved() && !s.isDeadOrDying(), "foge na fumaça em vez de morrer");
+            ok(r.fugas == 1 && r.nivel == 3 && r.tem(br.aquiaindacresce.poder.Rival.Marca.BALA) && r.volta > m.ultimoDia && br.aquiaindacresce.gente.Rivalidade.emCampo(j) == null, "leva a marca da bala");
+            r.fugas = br.aquiaindacresce.poder.Rival.FUGAS;
+            br.aquiaindacresce.gente.Rivalidade.comecar(j);
+        }).thenWaitUntil(() -> ok(br.aquiaindacresce.gente.Rivalidade.emCampo(j) != null, "ele volta")).thenWaitUntil(() -> ok(j.leu("errou por um dedo"), "e lembra")).thenExecute(() -> {
+            Sobrevivente s = br.aquiaindacresce.gente.Rivalidade.emCampo(j);
+            ok((s.marcas() & 4) != 0 && s.getMainHandItem().is(Armas.CARABINA.get()) && !s.getItemBySlot(EquipmentSlot.CHEST).isEmpty(), "mais forte e com a cicatriz");
+            int antes = m.fama(id).forca;
+            s.invulnerableTime = 0;
+            s.hurt(n.damageSources().source(Arma.BALA, j), 5000);
+            ok(s.isDeadOrDying() && m.fama(id).forca >= antes + 15 && m.rivais.get(id).irmao.equals(r.nome), "dessa vez morreu, e tinha um irmão");
+            m.rivais.put(id, r);
+            r.fugas = 0;
+            br.aquiaindacresce.gente.Rivalidade.comecar(j);
+        }).thenWaitUntil(() -> ok(br.aquiaindacresce.gente.Rivalidade.emCampo(j) != null, "de novo")).thenExecute(() -> {
+            j.setInvulnerable(false);
+            j.hurt(n.damageSources().genericKill(), 10000);
+            ok(r.vitorias == 1 && r.ganhouPorUltimo && r.nivel == 4 && br.aquiaindacresce.gente.Rivalidade.emCampo(j) == null, "ele venceu e cresceu: " + r.vitorias + " " + r.nivel);
+            Cenario.povoar = false;
+        }).thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "vila", timeoutTicks = 2400)
+    public static void reinoCresceSemDerrubarNada(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        BlockPos p = palco(n, 30);
+        Boneco j = jogador(n, "Prefeito", p.above(0).east(1));
+        j.setInvulnerable(true);
+        Reino r = m.fundar(j.getStringUUID(), p.getX(), p.getY(), p.getZ());
+        // Casa, piso e horta de alguém, espalhados pela área.
+        java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> meus = new java.util.HashMap<>();
+        for (int x = -28; x <= 28; x += 7) for (int z = -28; z <= 28; z += 14) for (int k = 0; k < 2; k++) {
+            BlockPos b = p.offset(x, k - 1, z + 3);
+            n.setBlockAndUpdate(b, (k == 0 ? Blocks.OAK_PLANKS : x % 2 == 0 ? Blocks.CHEST : Blocks.COBBLESTONE_WALL).defaultBlockState());
+            meus.put(b, n.getBlockState(b));
+        }
+        h.startSequence().thenWaitUntil(() -> ok((r.vila & 7) == 7, "acampamento: " + r.vila)).thenExecuteAfter(120, () -> {
+            igual(r.vila, 7, "no nível 1, só barraca e fogo");
+            r.nivel = 5;
+            br.aquiaindacresce.obras.Crescimento.zerar();
+        }).thenWaitUntil(() -> ok(r.vila == (1 << br.aquiaindacresce.obras.Vila.values().length) - 1, "tudo de pé: " + Integer.toBinaryString(r.vila))).thenExecute(() -> {
+            meus.forEach((b, e) -> ok(n.getBlockState(b).equals(e), "o que é do jogador fica: " + b + " " + n.getBlockState(b)));
+            BlockPos e = BlockPos.of(m.vagas.get("r:" + r.id + ":estatua"));
+            ok(n.getBlockState(e.above(5)).is(Blocks.PLAYER_HEAD), "a estátua tem o rosto do dono");
+            BlockPos corpo = e.above(3);
+            n.setBlockAndUpdate(e.above(4), Blocks.DIAMOND_BLOCK.defaultBlockState());
+            br.aquiaindacresce.obras.Crescimento.dourar(n, m, r);
+            ok(n.getBlockState(corpo).is(Blocks.GOLD_BLOCK) && n.getBlockState(e.above(4)).is(Blocks.DIAMOND_BLOCK), "vira ouro, menos o que mexeram");
+        }).thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "terror", timeoutTicks = 1800)
+    public static void noiteDeTerror(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        BlockPos p = palco(n, 50);
+        Boneco j = jogador(n, "Acordado", p);
+        String id = j.getStringUUID();
+        j.setInvulnerable(true);
+        m.fama(id).forca = 10;
+        Cenario.povoar = true;
+        n.setDayTime(13000);
+        h.startSequence().thenExecuteAfter(30, () -> {
+            ok(!br.aquiaindacresce.gente.Terror.ativo(), "noite comum");
+            m.noiteDeTerror = m.ultimoDia;
+        }).thenExecuteAfter(30, () -> {
+            ok(br.aquiaindacresce.gente.Terror.ativo() && j.leu("neblina chegou"), "a neblina desce");
+            double quieto = br.aquiaindacresce.gente.Terror.chama(j);
+            j.setShiftKeyDown(true);
+            ok(br.aquiaindacresce.gente.Terror.chama(j) < 4 && quieto < 20, "sombra no escuro");
+            n.setBlockAndUpdate(p.east(), Blocks.LANTERN.defaultBlockState());
+        }).thenExecuteAfter(20, () -> {
+            ok(br.aquiaindacresce.gente.Terror.chama(j) > 20, "luz chama");
+            br.aquiaindacresce.gente.Vigilancia.barulho(j);
+            ok(br.aquiaindacresce.gente.Terror.chama(j) > 60, "barulho chama mais");
+        }).thenWaitUntil(() -> ok(br.aquiaindacresce.gente.Terror.horda().stream().anyMatch(i -> i.getTarget() == j), "a horda vem")).thenExecute(() -> {
+            ok(br.aquiaindacresce.gente.Terror.horda().stream().noneMatch(i -> i.shouldBeSaved()), "ninguém vai para o save");
+            n.setDayTime(23100);
+        }).thenExecuteAfter(40, () -> {
+            ok(!br.aquiaindacresce.gente.Terror.ativo() && br.aquiaindacresce.gente.Terror.horda().isEmpty() && n.getEntitiesOfClass(Infectado.class, j.getBoundingBox().inflate(80), i -> i.daHorda).isEmpty(), "o sol leva todos");
+            igual(m.fama(id).forca, 15, "quem ficou de pé ganha nome");
+            Cenario.povoar = false;
+        }).thenSucceed();
+    }
+
+    private static Reino quaseSenhor(ServerLevel n, Mundo m, Boneco j, BlockPos p) {
+        Reino r = m.fundar(j.getStringUUID(), p.getX(), p.getY(), p.getZ());
+        r.nivel = 4;
+        r.forca = r.armaduras = r.armas = 50;
+        r.comida = 900;
+        r.vila = -1;
+        m.fama(j.getStringUUID()).nome = "Ze";
+        for (int k = 0; k < 6 && m.coalizao.isEmpty(); k++) {
+            for (String g : List.of("A", "B", "C", "D")) m.ajoelhar(g, r.id);
+            m.dia(new java.util.Random(k), java.util.Set.of(r.id));
+        }
+        igual(m.coalizao, r.id, "os livres se juntam");
+        m.diasDaCoalizao = 0;
+        return r;
+    }
+
+    private static List<Sobrevivente> livres(ServerLevel n, BlockPos p) {
+        return n.getEntitiesOfClass(Sobrevivente.class, new AABB(p).inflate(90), s -> s.isAlive() && s.reino.equals("VZ"));
+    }
+
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "coroa", timeoutTicks = 3000)
+    public static void ultimaGuerraCoroa(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        BlockPos p = palco(n, 62);
+        Boneco j = jogador(n, "Imperador", p);
+        j.setInvulnerable(true);
+        Reino r = quaseSenhor(n, m, j, p);
+        ok(m.visiveis().stream().noneMatch(x -> x.id.equals("VZ")), "não aparecem no mapa");
+        Cenario.povoar = true;
+        GameTestSequence q = h.startSequence();
+        for (int i = 1; i <= 3; i++) {
+            int k = i;
+            q = q.thenWaitUntil(() -> ok(livres(n, p).size() >= 5, "leva " + k)).thenExecuteAfter(5, () -> {
+                List<Sobrevivente> l = livres(n, p);
+                ok(l.get(0).inimigo(j), "vieram pelo rei");
+                if (k == 1) ok(n.getEntitiesOfClass(Sobrevivente.class, new AABB(p).inflate(40), s -> s.tropa && s.reino.length() == 1 && s.inimigo(l.get(0)) && !s.inimigo(j)).size() >= 4, "quem serve veio ajudar");
+                for (Sobrevivente s : l) s.hurt(n.damageSources().genericKill(), 10000);
+            }).thenWaitUntil(() -> ok(livres(n, p).isEmpty() && (k == 3 || br.aquiaindacresce.gente.Coroa.onda() == k), "segurou " + k));
+        }
+        q.thenWaitUntil(() -> igual(m.senhorDaIlha, j.getStringUUID(), "coroado")).thenExecute(() -> {
+            ok(j.getInventory().contains(new ItemStack(Itens.COROA.get())), "a coroa é dele");
+            ok(m.livres() == null && m.coalizao.isEmpty() && m.fama(j.getStringUUID()).forca == 100, "acabou");
+            ok(n.getEntitiesOfClass(Sobrevivente.class, new AABB(p).inflate(40), s -> s.tropa && s.reino.length() == 1).isEmpty(), "a ajuda voltou para casa");
+            Cenario.povoar = false;
+        }).thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "semcoroa", timeoutTicks = 2400)
+    public static void tronoTomadoPerdeACoroa(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        BlockPos p = palco(n, 62);
+        Boneco j = jogador(n, "Quase", p);
+        j.setInvulnerable(true);
+        Reino r = quaseSenhor(n, m, j, p);
+        int antes = m.vassalosDe(r.id).size();
+        Cenario.povoar = true;
+        h.startSequence().thenWaitUntil(() -> ok(livres(n, p).size() >= 5, "chegaram")).thenExecute(() -> {
+            j.ir(p.getX() + 24.5, p.getY(), p.getZ() + 24.5);
+        }).thenWaitUntil(() -> {
+            List<Sobrevivente> l = livres(n, p);
+            for (int i = 0; i < Math.min(5, l.size()); i++) {
+                l.get(i).setInvulnerable(true);
+                if (l.get(i).distanceToSqr(Vec3.atCenterOf(p)) > 36) l.get(i).teleportTo(p.getX() + i - 2, p.getY(), p.getZ() + 2.5);
+            }
+            ok(m.coalizao.isEmpty(), "ainda lutam");
+        }).thenExecute(() -> {
+            ok(m.senhorDaIlha.isEmpty() && m.reinoDe(j.getStringUUID()) == r, "sem coroa, mas ainda rei");
+            ok(m.vassalosDe(r.id).size() < antes && livres(n, p).isEmpty() && m.livres() == null, "parte dos que serviam foi embora");
+            Cenario.povoar = false;
+        }).thenSucceed();
+    }
 }

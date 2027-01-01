@@ -256,7 +256,7 @@ public final class Corte {
         Mundo m = Estado.de(j.server);
         String id = j.getStringUUID();
         List<Botao> b = new ArrayList<>();
-        for (Reino o : m.reinos.values()) {
+        for (Reino o : m.visiveis()) {
             if (o == r || o.dono.equals(id)) continue;
             int rel = m.relacao(r.id, o.id);
             if (rel == -1) b.add(botao("Exigir que " + o.nome + " se ajoelhe", x -> {

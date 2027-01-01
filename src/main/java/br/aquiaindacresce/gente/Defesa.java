@@ -147,6 +147,10 @@ public final class Defesa {
             if (o.segundos > PACIENCIA) {
                 acabar(r.id, o);
                 r.tensao = Math.max(0, r.tensao - 5);
+                if (de == m.livres()) {
+                    Coroa.ondaVencida(n, m, r, j);
+                    continue;
+                }
                 Poder.anunciar(n.getServer(), de.nome + " cansou diante dos muros de " + r.nome + " e foi embora");
                 continue;
             }
@@ -158,7 +162,7 @@ public final class Defesa {
             boolean guardado = j.isAlive() && j.distanceToSqr(r.x, r.y, r.z) < 144;
             o.noTrono = perto >= 3 && !guardado ? o.noTrono + 1 : 0;
             if (o.noTrono > 0) j.displayClientMessage(Component.literal("Eles estão no seu trono! Volte em " + (SAQUE - o.noTrono) + " s ou levam tudo").withStyle(ChatFormatting.RED), true);
-            if (o.noTrono >= SAQUE) saquear(n, r, de, o, j);
+            if (o.noTrono >= SAQUE) saquear(n, m, r, de, o, j);
         }
     }
 
@@ -192,6 +196,11 @@ public final class Defesa {
 
     private static void vencer(ServerLevel n, Mundo m, Reino r, Reino de, Onda o, ServerPlayer j) {
         acabar(r.id, o);
+        if (de == m.livres()) {
+            n.playSound(null, j.blockPosition(), SoundEvents.RAID_HORN.value(), SoundSource.PLAYERS, 30, 1.3F);
+            Coroa.ondaVencida(n, m, r, j);
+            return;
+        }
         int f = Math.min(de.fichas, 12 + 6 * de.nivel), s = 10 * de.nivel;
         de.fichas -= f;
         r.fichas += f;
@@ -203,7 +212,7 @@ public final class Defesa {
         j.sendSystemMessage(Component.literal("Os que sobraram fugiram. O que deixaram para trás foi para o cofre: " + f + " fichas e " + s + " de sucata.").withStyle(ChatFormatting.GOLD));
     }
 
-    private static void saquear(ServerLevel n, Reino r, Reino de, Onda o, ServerPlayer j) {
+    private static void saquear(ServerLevel n, Mundo m, Reino r, Reino de, Onda o, ServerPlayer j) {
         acabar(r.id, o);
         int c = r.comida / 3, s = r.sucata / 3, f = r.fichas / 3;
         r.comida -= c;
@@ -214,6 +223,7 @@ public final class Defesa {
         de.fichas += f;
         r.tensao = Math.min(100, r.tensao + 20);
         Poder.anunciar(n.getServer(), de.nome + " saqueou " + r.nome);
+        if (de == m.livres()) Coroa.perdeu(n, m, r, j);
         j.sendSystemMessage(Component.literal("Levaram " + c + " de comida, " + s + " de sucata e " + f + " fichas do cofre. O povo viu o rei falhar.").withStyle(ChatFormatting.RED));
     }
 }

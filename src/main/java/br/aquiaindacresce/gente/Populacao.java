@@ -99,7 +99,7 @@ public final class Populacao {
         vivos = v;
         Enviado.segundo(n, m, v);
         Exercito.segundo(n, m);
-        for (Reino r : m.reinos.values()) if (perto(js, r.x, r.z, r.raio + 80)) guarnicao(n, m, r);
+        for (Reino r : m.visiveis()) if (perto(js, r.x, r.z, r.raio + 80)) guarnicao(n, m, r);
         for (int i = 0; i < POSTOS.size(); i++) if (perto(js, POSTOS.get(i).x, POSTOS.get(i).z, POSTOS.get(i).raio + 80)) posto(n, m, POSTOS.get(i), i);
         for (ServerPlayer j : js) {
             Vigilancia.entrada(j, m);
@@ -114,7 +114,7 @@ public final class Populacao {
             for (Lugares.Lugar l : Lugares.aoRedor(j.getX(), j.getZ(), 115)) moradores(n, m, l);
             tocas(n, m, j);
         }
-        if (n.getGameTime() % DIA < 20) m.vagas.entrySet().removeIf(x -> x.getKey().charAt(0) != 'l' && x.getValue() < n.getGameTime());
+        if (n.getGameTime() % DIA < 20) m.vagas.entrySet().removeIf(x -> x.getKey().charAt(0) != 'l' && !x.getKey().endsWith(":fogo") && !x.getKey().endsWith(":estatua") && x.getValue() < n.getGameTime());
     }
 
     private static boolean perto(List<ServerPlayer> js, double x, double z, double d) {

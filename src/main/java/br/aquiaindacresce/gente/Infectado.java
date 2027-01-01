@@ -30,6 +30,9 @@ import net.minecraft.world.level.Level;
 public final class Infectado extends Monster {
     private static final EntityDataAccessor<Integer> TIPO = SynchedEntityData.defineId(Infectado.class, EntityDataSerializers.INT);
 
+    /** Veio com a neblina e vai embora com ela. */
+    public boolean daHorda;
+
     public Infectado(EntityType<? extends Infectado> t, Level n) {
         super(t, n);
     }
@@ -112,7 +115,7 @@ public final class Infectado extends Monster {
 
     @Override
     public boolean shouldBeSaved() {
-        return super.shouldBeSaved() && Populacao.vaga(this).isEmpty();
+        return super.shouldBeSaved() && !daHorda && Populacao.vaga(this).isEmpty();
     }
 
     @Override

@@ -94,7 +94,7 @@ public final class ServoLeal {
 
     /** Mercadores do reino em que a pessoa está e as casas que ela tem. */
     public static void pontos(ServerPlayer j, Mundo m, List<EstadoDoMapa.Ponto> l) {
-        for (Reino r : m.reinos.values()) {
+        for (Reino r : m.visiveis()) {
             BlockPos c = casa(m, j, r);
             if (c != null) l.add(new EstadoDoMapa.Ponto(2, "Sua casa em " + r.nome, c.getX(), c.getY(), c.getZ()));
         }

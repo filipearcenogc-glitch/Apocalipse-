@@ -108,7 +108,7 @@ public final class Dialogos {
                 botao("Como estão as coisas por aqui?", p -> falar(p, s, r.tensao > 55 ? "Baixa a voz. Tem gente querendo a cabeça de " + r.rei + "." : r.comida < 40 ? "Metade da ração. De novo." : "Comida tem. Bala também. É mais do que lá fora."), "Dá uma ideia da força deste reino"),
                 botao("Onde ficam os mercadores?", p -> falar(p, s, ServoLeal.mercado(p, r)), "Eles brilham por um tempo e aparecem no mapa"),
                 botao("Quem são os inimigos de vocês?", p -> {
-                    String l = m.reinos.values().stream().filter(o -> m.relacao(r.id, o.id) == -1).map(o -> o.nome).reduce((x, y) -> x + " e " + y).orElse("");
+                    String l = m.visiveis().stream().filter(o -> m.relacao(r.id, o.id) == -1).map(o -> o.nome).reduce((x, y) -> x + " e " + y).orElse("");
                     falar(p, s, l.isEmpty() ? "Hoje, ninguém. Amanhã a gente vê." : "Estamos em guerra com " + l + ".");
                 }),
                 botao("Seguir caminho", MenuDeBotoes::fechar)));
@@ -322,7 +322,7 @@ public final class Dialogos {
     static String boato(ServerPlayer p, Sobrevivente s) {
         for (Ilha.Fogueira f : Ilha.FOGUEIRAS) if (!Fogueiras.conhece(p, f) && s.getRandom().nextInt(3) == 0)
             return "Tem uma fogueira que nunca apaga em " + f.nome() + ", " + f.zona().nome + ". Perto de " + f.x() + ", " + f.z() + ".";
-        List<Reino> l = new ArrayList<>(s.mundo().reinos.values());
+        List<Reino> l = new ArrayList<>(s.mundo().visiveis());
         Reino r = l.get(s.getRandom().nextInt(l.size()));
         return r.nome + " tem uns " + r.forca + " soldados" + (r.tensao > 45 ? ", e metade quer a cabeça de " + r.rei + "." : r.comida < 30 ? " passando fome." : ".");
     }
@@ -442,7 +442,7 @@ public final class Dialogos {
         List<Botao> b = new ArrayList<>();
         Fama f = m.fama(id);
         b.add(botao(r.nome, null, "Nível " + r.nivel + ": " + r.nomeDoNivel(), r.nomeDaEra() + (r.ramo == null ? "" : ". " + r.ramo.nome), "Soldados: " + r.forca + " de " + r.teto(), "Comida: " + r.comida, "Sucata: " + r.sucata, "Fichas: " + r.fichas,
-                "Clima: " + (r.tensao > 60 ? "pesado demais" : r.tensao > 35 ? "tenso" : "calmo"), "Fama: " + f.titulo() + " (força " + f.forca + ", crueldade " + f.crueldade + ")", Enviado.medo(m, r)));
+                "Clima: " + (r.tensao > 60 ? "pesado demais" : r.tensao > 35 ? "tenso" : "calmo"), "Fama: " + f.titulo() + " (força " + f.forca + ", crueldade " + f.crueldade + ")", Enviado.medo(m, r), m.caminhoDaCoroa(r)));
         Reino manda = m.enviadoEm(r.id);
         if (manda != null) b.add(botao("Receber o enviado de " + manda.nome, p -> Enviado.receber(p, null, manda, r), "Veio se ajoelhar", "Espera por mais " + m.diasDoEnviado(manda.id) + (m.diasDoEnviado(manda.id) == 1 ? " dia" : " dias")));
         if (r.proximoNivel() != null) b.add(botao("Subir para " + r.proximoNivel(), p -> {
@@ -504,7 +504,7 @@ public final class Dialogos {
                 Poder.anunciar(p.server, "Algo verde nasceu em " + r.nome);
             }
         }, "Aqui também vai crescer"));
-        for (Reino o : m.reinos.values()) {
+        for (Reino o : m.visiveis()) {
             if (o == r || o.dono.equals(id)) continue;
             int rel = m.relacao(r.id, o.id);
             Reino senhor = m.senhorDe(r.id);

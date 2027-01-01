@@ -48,7 +48,7 @@ final class Pesquisa {
         }
         // Rádio e boato: a era dos outros todo mundo sabe.
         List<String> l = new ArrayList<>();
-        for (Reino o : m.reinos.values()) if (o != r) l.add(o.nome + ": " + o.nomeDaEra().substring(o.nomeDaEra().lastIndexOf(' ') + 1));
+        for (Reino o : m.visiveis()) if (o != r) l.add(o.nome + ": " + o.nomeDaEra().substring(o.nomeDaEra().lastIndexOf(' ') + 1));
         b.add(botao("Era dos outros", null, l.toArray(new String[0])));
         b.add(botao("Voltar", voltar::accept));
         MenuDeBotoes.abrir(j, "Pesquisa", r.ramo == null ? "Em que o seu reino vai ser bom? Só dá para escolher uma vez." : "Quem para de descobrir morre com a arma do ano passado.", b);

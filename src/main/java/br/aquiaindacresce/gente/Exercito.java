@@ -80,7 +80,7 @@ public final class Exercito {
         List<MenuDeBotoes.Botao> b = new ArrayList<>();
         b.add(botao(de.nome, null, "Soldados: " + de.forca + " de " + de.teto(), "Nível " + de.nivel + ": " + de.nomeDoNivel()));
         String id = j.getStringUUID();
-        for (Reino o : m.reinos.values()) if (o != de && m.relacao(de.id, o.id) == -1) b.add(botao(o.nome, p -> inimigo(p, rei, de, o, m, recusa, voltar),
+        for (Reino o : m.visiveis()) if (o != de && m.relacao(de.id, o.id) == -1) b.add(botao(o.nome, p -> inimigo(p, rei, de, o, m, recusa, voltar),
                 m.sabe(id, o.id) ? o.relatorio() : "Ninguém sabe quantos são. Nível " + o.nivel + ": " + o.nomeDoNivel()));
         boolean paz = b.size() == 1;
         b.add(botao("Voltar", voltar::accept));
@@ -216,7 +216,7 @@ public final class Exercito {
         String id = j.getStringUUID();
         Reino meu = m.reinoDe(id), senhor = m.servindo(id), alvo = null;
         if (meu == null && senhor == null || j.isSpectator() || !j.isAlive()) return;
-        for (Reino r : m.reinos.values()) if (Math.hypot(j.getX() - r.x, j.getZ() - r.z) < r.raio + 40 && !m.sabe(id, r.id) && (meu != null && m.relacao(meu.id, r.id) == -1 || senhor != null && m.relacao(senhor.id, r.id) == -1)) alvo = r;
+        for (Reino r : m.visiveis()) if (Math.hypot(j.getX() - r.x, j.getZ() - r.z) < r.raio + 40 && !m.sabe(id, r.id) && (meu != null && m.relacao(meu.id, r.id) == -1 || senhor != null && m.relacao(senhor.id, r.id) == -1)) alvo = r;
         if (alvo == null) {
             OLHANDO.remove(j.getUUID());
             return;

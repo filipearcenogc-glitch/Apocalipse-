@@ -25,6 +25,9 @@ public final class Moradores {
     /** Horta, fogo e cama achados num reino, e quando foram procurados. */
     private record Pontos(List<BlockPos> hortas, List<BlockPos> fogos, List<BlockPos> camas, long quando) {}
 
+    /** Gente a mais na praça conforme o nível do reino, more onde morar. */
+    private static final int[] PRACA = {0, 1, 2, 4, 6};
+
     private static final Map<String, Pontos> PONTOS = new HashMap<>();
 
     public static void zerar() {
@@ -50,7 +53,7 @@ public final class Moradores {
     /** Duas pessoas por casa erguida. Os cinco reinos já têm povo. */
     static void segundo(ServerLevel n, Mundo m, Reino r, String c) {
         if (br.aquiaindacresce.obras.Terreno.pendente(r)) return;
-        int quantos = r.novo() ? r.deJogador() ? Math.min(10, r.casas * 2) : 0 : 7;
+        int quantos = r.novo() ? r.deJogador() ? Math.min(14, r.casas * 2 + PRACA[Math.max(0, Math.min(5, r.nivel) - 1)]) : 0 : 7;
         for (int i = 0; i < quantos; i++) {
             String k = c + "povo" + i;
             if (!Populacao.aberta(n, m, k)) continue;

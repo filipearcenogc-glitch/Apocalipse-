@@ -68,6 +68,10 @@ public final class Vigilancia {
         for (Map<?, ?> m : List.of(ALARMES, ABERTOS, LATARIA, AVISOS, BARULHO)) m.clear();
         Moradores.zerar();
         Defesa.zerar();
+        Rivalidade.zerar();
+        Terror.zerar();
+        Coroa.zerar();
+        br.aquiaindacresce.obras.Crescimento.zerar();
     }
 
     private static void avisar(ServerPlayer j, String t, ChatFormatting c) {
@@ -304,7 +308,7 @@ public final class Vigilancia {
         if (!armado(j)) m.desarmados.add(id);
         else m.desarmados.remove(id);
         Reino r = null;
-        for (Reino o : m.reinos.values()) if (!o.novo() && Math.hypot(j.getX() - o.x, j.getZ() - o.z) < o.raio + 34) r = o;
+        for (Reino o : m.visiveis()) if (!o.novo() && Math.hypot(j.getX() - o.x, j.getZ() - o.z) < o.raio + 34) r = o;
         Ilha.Sitio s = r == null ? null : Reinos.sitio(r.x, r.z);
         if (s == null || j.isCreative() || j.isSpectator() || !j.isAlive() || m.daCasa(id, r.id) || m.hostil(r.id, id)) {
             AVISOS.remove(j.getUUID());
@@ -335,6 +339,11 @@ public final class Vigilancia {
 
     public static void barulho(LivingEntity quem) {
         if (quem instanceof ServerPlayer j) BARULHO.put(j.getUUID(), j.level().getGameTime() + 100);
+    }
+
+    /** Atirou ou fez estrondo nos últimos segundos? */
+    static boolean fezBarulho(ServerPlayer j) {
+        return BARULHO.getOrDefault(j.getUUID(), 0L) > j.level().getGameTime();
     }
 
     /** De longe que alguém é notado, de 0 (invisível) a 1,3. Escuro, agachado e pelas costas contam a favor. */

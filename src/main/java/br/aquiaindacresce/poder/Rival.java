@@ -32,6 +32,8 @@ public final class Rival {
     /** -1 enquanto ninguém o machucou. */
     public int ultima = -1;
     public int fugas, vitorias;
+    /** O último encontro terminou com a presa no chão. */
+    public boolean ganhouPorUltimo;
     /** Dia em que ele volta a caçar. */
     public long volta;
     /** De quem ele veio se vingar. Vazio para o primeiro. */
@@ -97,7 +99,7 @@ public final class Rival {
     }
 
     String salvar(String uuid) {
-        return String.join("\t", "rival", uuid, nome.replace('\t', ' '), "" + rosto, "" + nivel, "" + marcas, "" + ultima, "" + fugas, "" + vitorias, "" + volta, irmao.replace('\t', ' '));
+        return String.join("\t", "rival", uuid, nome.replace('\t', ' '), "" + rosto, "" + nivel, "" + marcas, "" + ultima, "" + fugas, "" + vitorias, "" + volta, irmao.replace('\t', ' '), ganhouPorUltimo ? "1" : "0");
     }
 
     static Rival ler(String[] c) {
@@ -111,6 +113,7 @@ public final class Rival {
         r.vitorias = Integer.parseInt(c[8]);
         r.volta = Long.parseLong(c[9]);
         r.irmao = c.length > 10 ? c[10] : "";
+        r.ganhouPorUltimo = c.length > 11 && c[11].equals("1");
         return r;
     }
 }

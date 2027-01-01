@@ -39,7 +39,7 @@ final class Enviado {
             vivos.remove(Populacao.vaga(e));
             e.discard();
         }
-        for (Reino r : m.reinos.values()) {
+        for (Reino r : m.visiveis()) {
             Reino o = r.deJogador() ? m.enviadoEm(r.id) : null;
             if (o == null) continue;
             Populacao.ocupar(n, m, "e:" + o.id + ":" + r.id, r.x + (r.novo() ? 2 : 0), r.y + (r.novo() ? 0 : 1), r.z + (r.novo() ? 2 : -3), 3, 0, Gentes.SOBREVIVENTE.get(), s -> {
@@ -71,7 +71,7 @@ final class Enviado {
     static String medo(Mundo m, Reino r) {
         String falta = m.faltaMedo(r);
         if (falta != null) return falta;
-        long q = m.reinos.values().stream().filter(o -> m.teme(o, r)).count();
+        long q = m.visiveis().stream().filter(o -> m.teme(o, r)).count();
         return q == 0 ? "Os outros reis ainda acham que aguentam você" : q == 1 ? "Um rei já perde o sono por sua causa" : q + " reis já perdem o sono por sua causa";
     }
 

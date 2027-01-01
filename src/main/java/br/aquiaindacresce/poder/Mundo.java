@@ -321,10 +321,23 @@ public final class Mundo {
         return reinos.get(LIVRES);
     }
 
+    /** Os reinos que têm terra e nome no mapa. */
+    public List<Reino> visiveis() {
+        List<Reino> l = new ArrayList<>(reinos.values());
+        l.remove(livres());
+        return l;
+    }
+
     private void coroa(Random a, List<Noticia> n) {
         if (!senhorDaIlha.isEmpty() && reinoDe(senhorDaIlha) == null) {
             n.add(new Noticia(Tipo.COROA, "", "", fama(senhorDaIlha).nome + " caiu. A ilha não tem mais senhor"));
             senhorDaIlha = "";
+        }
+        // A ilha inteira paga ao dono dela.
+        else if (!senhorDaIlha.isEmpty()) {
+            Reino r = reinoDe(senhorDaIlha);
+            r.fichas += 8 * vassalosDe(r.id).size();
+            r.comida += 15 * vassalosDe(r.id).size();
         }
         if (folegoDaCoalizao > 0) folegoDaCoalizao--;
         Reino alvo = reinos.get(coalizao);
@@ -830,6 +843,7 @@ public final class Mundo {
     public boolean hostil(String reino, String uuid) {
         Reino r = reinos.get(reino);
         if (r == null || r.dono.equals(uuid) || reino.equals(servos.get(uuid))) return false;
+        if (reino.equals(LIVRES)) return reinos.containsKey(coalizao) && reinos.get(coalizao).dono.equals(uuid);
         if (relacao(reino, chave(uuid)) == -1 || reino.equals(intrusos.get(uuid))) return true;
         Reino farda = servindo(uuid), meu = reinoDe(uuid);
         if (farda != null && relacao(reino, farda.id) == 1 || meu != null && relacao(reino, meu.id) == 1) return false;

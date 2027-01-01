@@ -148,5 +148,16 @@ def ultimo_abrigo():
 
 
 TODAS = dict(cinzas=cinzas, estrada_morta=estrada_morta, noite=noite, cacada=cacada, tronos=tronos, ultimo_abrigo=ultimo_abrigo)
+def sirene():
+    """Sirene de manivela ao longe, para a noite de terror."""
+    f = Faixa(24, 77); t = np.arange(f.n) / T
+    giro = np.interp(t, [0, 4, 6.5, 10, 13.5, 16, 24], [.15, 1, 1, .55, 1, 1, .1]); fase = 2 * np.pi * np.cumsum(140 + 330 * giro) / T
+    o = sum(np.sin(fase * k) / k ** 1.3 for k in range(1, 9)) + .5 * sum(np.sin(fase * 1.2 * k) / k ** 1.4 for k in range(1, 7))
+    o = f.filtro(o * giro ** 1.5 * np.minimum(1, t / 2), 150, 1300) * (.85 + .15 * np.sin(2 * np.pi * .7 * t)); f.poe(o, 0, .5, 0, .75); f.vento(.03)
+    f.salvar("../sirene", .6)
+
+
+TODAS["sirene"] = sirene
+
 if __name__ == "__main__":
     for q in sys.argv[1:] or TODAS: TODAS[q]()

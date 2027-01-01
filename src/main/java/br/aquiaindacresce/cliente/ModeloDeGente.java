@@ -109,6 +109,17 @@ final class ModeloDeGente extends PlayerModel<Sobrevivente> {
             um(perna, "joelheira_d", "joelheira_d joelheira_e", "saiote_d saiote_e", "");
             if (f == Fisico.BRUTAMONTES) por("pneu_d", "manopla_d");
         }
+        // O rival anda sempre com a mesma cara, mais o que você fez nela.
+        int q = s.marcas();
+        if (q >= 0) {
+            for (String n : NA_CABECA) pecas.get(n).visible = false;
+            por("capa", "ombreira_d");
+            if ((q & 1) != 0) por("capuz");
+            if ((q & 4) != 0) por("oculos");
+            if ((q & 8) != 0) por("mandibula");
+            if ((q & 32) != 0) por("colar");
+            if (q == 0 || q == 2) por("moicano");
+        }
         // Crista só nasce em cabeça livre.
         if (careca && pele != 4 && pele != 6) pecas.get("moicano").visible = false;
         boolean semBraco = f == Fisico.SEM_BRACO, bracoDeMetal = f == Fisico.BRACO_DE_METAL, pernaDeMetal = f == Fisico.PERNA_DE_METAL;

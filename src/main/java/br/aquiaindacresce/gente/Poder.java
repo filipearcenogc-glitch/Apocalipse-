@@ -83,6 +83,10 @@ public final class Poder {
         }
         Populacao.segundo(n, m);
         Defesa.segundo(n, m);
+        Rivalidade.segundo(n, m);
+        Terror.segundo(n, m);
+        Coroa.segundo(n, m);
+        br.aquiaindacresce.obras.Crescimento.segundo(n, m);
     }
 
     public static void passarDia(MinecraftServer s, Mundo m) {
@@ -109,6 +113,7 @@ public final class Poder {
             if (x.tipo() == Mundo.Tipo.ATAQUE && alvo != null) cerco(n, m.reinos.get(x.reino()), alvo);
             if (x.tipo() == Mundo.Tipo.GOLPE && x.outro().equals("@")) golpe(n, m.reinos.get(x.reino()));
         }
+        Terror.dia(s, m);
         // Casa vazia chama gente: às vezes alguém aparece no portão pedindo lugar.
         for (Reino r : m.reinos.values()) {
             ServerPlayer j = dono(s, r);
@@ -119,6 +124,7 @@ public final class Poder {
         for (ServerPlayer j : s.getPlayerList().getPlayers()) {
             m.fama(j.getStringUUID()).mudar(-1, -1);
             Corte.pagar(j, m);
+            Rivalidade.dia(j, m);
         }
     }
 
@@ -248,6 +254,8 @@ public final class Poder {
         ServerPlayer mao = Sobrevivente.culpado(e.getSource());
         String novoRei = e.getSource().getEntity() instanceof Sobrevivente s ? s.nomeCurto() : null;
         boolean eraRei = m.reinoDe(id) != null;
+        Rivalidade.presaMorreu(j, m);
+        Terror.caiu(j);
         for (Mundo.Noticia x : m.reiJogadorMorreu(id, mao == null || mao == j ? null : mao.getStringUUID(), novoRei, new Random())) anunciar(j.server, x.texto());
         if (mao != null && mao != j && !eraRei) m.fama(mao.getStringUUID()).mudar(6, 2);
         Exercito.recuar(j, m, "O comandante caiu. A tropa recuou.");

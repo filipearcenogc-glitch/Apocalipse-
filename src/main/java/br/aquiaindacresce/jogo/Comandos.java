@@ -5,6 +5,7 @@ import br.aquiaindacresce.corpo.Corpo;
 import br.aquiaindacresce.corpo.Medidores;
 import br.aquiaindacresce.gente.Poder;
 import br.aquiaindacresce.poder.Estado;
+import br.aquiaindacresce.poder.Mundo;
 import br.aquiaindacresce.poder.Reino;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.minecraft.commands.Commands;
@@ -41,7 +42,7 @@ public final class Comandos {
         e.getDispatcher().register(raiz);
         e.getDispatcher().register(Commands.literal("reino").requires(f -> f.hasPermission(2))
                 .then(Commands.literal("lista").executes(c -> {
-                    for (Reino r : Estado.de(c.getSource().getServer()).reinos.values())
+                    for (Reino r : Estado.de(c.getSource().getServer()).visiveis())
                         c.getSource().sendSuccess(() -> Component.literal(r.nome + " | " + r.rei + " | " + r.ideologia.nome + " | soldados " + r.forca + " | comida " + r.comida + " | " + r.x + ", " + r.z), false);
                     return 1;
                 }))
@@ -65,6 +66,33 @@ public final class Comandos {
                     c.getSource().sendSuccess(() -> Component.literal("Cargo = " + k.cargo.nome), false);
                     return 1;
                 })))
+                .then(Commands.literal("rival").executes(c -> {
+                    ServerPlayer j = c.getSource().getPlayerOrException();
+                    Mundo m = Estado.de(j.server);
+                    m.fama(j.getStringUUID()).mudar(br.aquiaindacresce.poder.Rival.FAMA, 0);
+                    m.novoRival(j.getStringUUID(), new java.util.Random());
+                    br.aquiaindacresce.gente.Rivalidade.comecar(j);
+                    return 1;
+                }))
+                .then(Commands.literal("terror").executes(c -> {
+                    Mundo m = Estado.de(c.getSource().getServer());
+                    m.noiteDeTerror = m.ultimoDia;
+                    c.getSource().sendSuccess(() -> Component.literal("A próxima noite é de terror"), false);
+                    return 1;
+                }))
+                .then(Commands.literal("nivel").then(Commands.argument("nivel", IntegerArgumentType.integer(1, 5)).executes(c -> {
+                    Reino r = Estado.de(c.getSource().getServer()).reinoDe(c.getSource().getPlayerOrException().getStringUUID());
+                    if (r == null) return 0;
+                    r.nivel = IntegerArgumentType.getInteger(c, "nivel");
+                    return 1;
+                })))
+                .then(Commands.literal("dominar").executes(c -> {
+                    Mundo m = Estado.de(c.getSource().getServer());
+                    Reino r = m.reinoDe(c.getSource().getPlayerOrException().getStringUUID());
+                    if (r == null) return 0;
+                    for (String g : new String[] {"A", "B", "C", "D"}) m.ajoelhar(g, r.id);
+                    return 1;
+                }))
                 .then(Commands.literal("veterano").executes(c -> {
                     var f = Estado.de(c.getSource().getServer()).feitos(c.getSource().getPlayerOrException().getStringUUID());
                     f.covis = f.missoes = 99;

@@ -70,7 +70,7 @@ public final class Mapas {
     private static EstadoDoMapa montar(ServerPlayer j, Mundo m) {
         String id = j.getStringUUID();
         List<EstadoDoMapa.Reino> reinos = new ArrayList<>();
-        for (Reino r : m.reinos.values())
+        for (Reino r : m.visiveis())
             reinos.add(new EstadoDoMapa.Reino(r.nome, r.rei, r.x, r.z, r.dono.equals(id) ? 2 : m.daCasa(id, r.id) ? 1 : m.hostil(r.id, id) ? -1 : 0));
         List<Integer> apagados = new ArrayList<>();
         m.vagas.forEach((k, v) -> {

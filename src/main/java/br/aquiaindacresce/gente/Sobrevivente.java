@@ -53,7 +53,7 @@ import net.minecraft.world.level.block.Blocks;
 
 /** Toda pessoa da ilha que não é jogador. O {@link Papel} decide como ela age. */
 public final class Sobrevivente extends PathfinderMob {
-    private static final EntityDataAccessor<Integer> PELE = SynchedEntityData.defineId(Sobrevivente.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> MARCAS = SynchedEntityData.defineId(Sobrevivente.class, EntityDataSerializers.INT), PELE = SynchedEntityData.defineId(Sobrevivente.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> FISICO = SynchedEntityData.defineId(Sobrevivente.class, EntityDataSerializers.INT);
     /** Sorteio de rosto e acessórios: a mesma pessoa é sempre igual. */
     private static final EntityDataAccessor<Integer> JEITO = SynchedEntityData.defineId(Sobrevivente.class, EntityDataSerializers.INT);
@@ -76,6 +76,10 @@ public final class Sobrevivente extends PathfinderMob {
     private BlockPos posto;
     private int raioDoPosto;
     public int treino, oficio;
+    /** Quem ele veio caçar. */
+    UUID presa;
+    /** É o próprio {@link br.aquiaindacresce.poder.Rival}, e não gente do bando dele. */
+    public boolean rival;
     private long ultimoDia = -1;
     private boolean ofendido;
     /** Veste e carrega o que saiu do arsenal do reino. Se morrer, o reino perde. */
@@ -286,6 +290,52 @@ public final class Sobrevivente extends PathfinderMob {
         getAttribute(Attributes.SCALE).setBaseValue(f.tamanho);
     }
 
+    /** Sai em busca de uma pessoa só. Não vai para o save: a caçada recomeça outro dia. */
+    void cacar(ServerPlayer j) {
+        presa = j.getUUID();
+        tropa = true;
+        getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(64);
+        clearRestriction();
+        setTarget(j);
+    }
+
+    /** O chefe se foi: o bando perde o motivo. */
+    void debandar() {
+        presa = null;
+        tropa = false;
+        rendido = true;
+        setTarget(null);
+        getNavigation().stop();
+    }
+
+    void virarRival(br.aquiaindacresce.poder.Rival r, ServerPlayer j) {
+        rival = true;
+        cacar(j);
+        entityData.set(PELE, 6);
+        entityData.set(JEITO, r.rosto);
+        entityData.set(MARCAS, r.marcas);
+        treino = Math.min(10, r.nivel * 2);
+        vidaBase = 34 + 12 * r.nivel;
+        vestirCorpo(r.tem(br.aquiaindacresce.poder.Rival.Marca.EXPLOSAO) ? Fisico.BRACO_DE_METAL : r.tem(br.aquiaindacresce.poder.Rival.Marca.QUEDA) ? Fisico.PERNA_DE_METAL : Fisico.NORMAL);
+        // Cara descoberta: a cicatriz é para você ver.
+        if (r.nivel >= 3) for (var p : (r.nivel >= 5 ? br.aquiaindacresce.corpo.Itens.FORJA : br.aquiaindacresce.corpo.Itens.CACADOR).pecas().subList(1, 4)) {
+            ItemStack i = new ItemStack(p.get());
+            setItemSlot(getEquipmentSlotForItem(i), i);
+            setDropChance(getEquipmentSlotForItem(i), 0);
+        }
+        Item[] a = {Armas.REVOLVER.get(), Armas.SERRADA.get(), Armas.CARABINA.get(), Armas.FUZIL.get(), Armas.PRECISAO.get(), Armas.PESADONA.get()};
+        setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(a[Math.min(a.length, r.nivel) - 1]));
+        setDropChance(EquipmentSlot.MAINHAND, 2);
+        setHealth(getMaxHealth());
+        setCustomName(Component.literal(r.apelido()).withStyle(net.minecraft.ChatFormatting.RED));
+        setCustomNameVisible(true);
+    }
+
+    /** As cicatrizes de um rival, um bit cada. -1 para quem não é. */
+    public int marcas() {
+        return entityData.get(MARCAS);
+    }
+
     public Fisico fisico() {
         return Fisico.de(entityData.get(FISICO));
     }
@@ -318,6 +368,7 @@ public final class Sobrevivente extends PathfinderMob {
     }
 
     public void virarAliado(ServerPlayer j) {
+        if (presa != null) debandar();
         Populacao.desocupar(this);
         papel = Papel.ALIADO;
         senhor = j.getUUID();
@@ -356,6 +407,7 @@ public final class Sobrevivente extends PathfinderMob {
     }
 
     public void prender(ServerPlayer j) {
+        if (presa != null) debandar();
         Populacao.desocupar(this);
         papel = Papel.PRISIONEIRO;
         senhor = j.getUUID();
@@ -427,6 +479,7 @@ public final class Sobrevivente extends PathfinderMob {
         if (e instanceof Player p) {
             if (p.isCreative() || p.isSpectator()) return false;
             String id = p.getStringUUID();
+            if (presa != null) return p.getUUID().equals(presa);
             if (traidor) return p.getUUID().equals(senhor);
             if (papel.bandido()) return m.fama(id).forca < 75;
             if (papel == Papel.ALIADO) return !p.getUUID().equals(senhor) && m.relacao(Mundo.chave(senhor.toString()), Mundo.chave(id)) == -1;
@@ -765,6 +818,14 @@ public final class Sobrevivente extends PathfinderMob {
 
     @Override
     public boolean hurt(DamageSource d, float v) {
+        var caca = !level().isClientSide && isAlive() && !d.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY) ? Rivalidade.de(this) : null;
+        if (caca != null) {
+            v *= (float) caca.couro(Rivalidade.marca(d));
+            // Enquanto tiver para onde correr, nenhum golpe é o último.
+            boolean foi = super.hurt(d, caca.foge() ? Math.min(v, Math.max(0.5F, getHealth() - 0.5F)) : v);
+            if (foi && isAlive() && caca.foge() && getHealth() < getMaxHealth() * 0.25F) Rivalidade.fugir(this, d);
+            return foi;
+        }
         if (!level().isClientSide && pelasCostas(d)) {
             // Uma lâmina no escuro resolve sem barulho.
             boolean foi = super.hurt(d, 400);
@@ -822,6 +883,7 @@ public final class Sobrevivente extends PathfinderMob {
         super.die(d);
         if (antes || level().isClientSide) return;
         if (papel != Papel.REI && culpado(d) instanceof ServerPlayer j) traicao(j);
+        if (rival) Rivalidade.morreu(this, d);
         Poder.morreu(this, culpado(d), d.getEntity());
     }
 
@@ -855,7 +917,7 @@ public final class Sobrevivente extends PathfinderMob {
         if (mao != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
         if (!(p instanceof ServerPlayer j)) return InteractionResult.SUCCESS;
         ItemStack item = j.getItemInHand(mao);
-        if (item.is(Diversos.ALGEMA.get()) && papel != Papel.REI && papel != Papel.PRISIONEIRO && papel != Papel.REFEM && papel != Papel.PERDIDO && papel != Papel.ALIADO) {
+        if (item.is(Diversos.ALGEMA.get()) && !rival && papel != Papel.REI && papel != Papel.PRISIONEIRO && papel != Papel.REFEM && papel != Papel.PERDIDO && papel != Papel.ALIADO) {
             if (rendido || getHealth() < getMaxHealth() * 0.35F) {
                 item.shrink(1);
                 prender(j);
@@ -888,7 +950,7 @@ public final class Sobrevivente extends PathfinderMob {
 
     @Override
     public boolean removeWhenFarAway(double d) {
-        return papel != Papel.ALIADO && papel != Papel.PRISIONEIRO && papel != Papel.PERDIDO && !(tropa && seguindo) && Populacao.vaga(this).isEmpty();
+        return presa == null && papel != Papel.ALIADO && papel != Papel.PRISIONEIRO && papel != Papel.PERDIDO && !(tropa && seguindo) && Populacao.vaga(this).isEmpty();
     }
 
     /** Quem tem lugar fixo não vai para o save: volta ao lugar dele quando alguém se aproxima. */
@@ -915,6 +977,7 @@ public final class Sobrevivente extends PathfinderMob {
         b.define(PELE, 5);
         b.define(FISICO, 0);
         b.define(JEITO, 0);
+        b.define(MARCAS, -1);
     }
 
     @Override

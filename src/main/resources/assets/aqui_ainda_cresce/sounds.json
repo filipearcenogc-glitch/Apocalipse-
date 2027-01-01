@@ -56,5 +56,14 @@
         "volume": 0.8
       }
     ]
+  },
+  "sirene": {
+    "category": "ambient",
+    "sounds": [
+      {
+        "name": "aqui_ainda_cresce:sirene",
+        "stream": true
+      }
+    ]
   }
 }

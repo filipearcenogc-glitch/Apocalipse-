@@ -63,6 +63,11 @@ public final class Itens {
     public static final DeferredItem<Item> MANUAL = AquiAindaCresce.ITENS.register("manual_do_sobrevivente", () -> new Manual(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<Item> ENCOMENDA = AquiAindaCresce.ITENS.registerSimpleItem("encomenda_perdida", new Item.Properties().stacksTo(1));
 
+    private static final Holder<ArmorMaterial> OURO = material("coroa", 0, 0, 0, 4, () -> Ingredient.of(Items.GOLD_INGOT), SoundEvents.ARMOR_EQUIP_GOLD, 3);
+    /** Não se faz: só quem vence a última guerra recebe. */
+    public static final DeferredItem<ArmorItem> COROA = AquiAindaCresce.ITENS.register("coroa_da_ilha", () -> new ArmorItem(OURO, ArmorItem.Type.HELMET,
+            new Item.Properties().durability(ArmorItem.Type.HELMET.getDurability(60)).rarity(net.minecraft.world.item.Rarity.EPIC).fireResistant()));
+
     private static Conjunto conjunto(String id, String nome, int calor, int resiste, float dureza, int botas, int calca, int peito, int cabeca, Supplier<Item> conserto) {
         Holder<ArmorMaterial> m = material(id, botas, calca, peito, cabeca, () -> Ingredient.of(conserto.get()), id.equals("cacador") ? SoundEvents.ARMOR_EQUIP_LEATHER : SoundEvents.ARMOR_EQUIP_IRON, dureza);
         List<DeferredItem<ArmorItem>> l = new java.util.ArrayList<>();

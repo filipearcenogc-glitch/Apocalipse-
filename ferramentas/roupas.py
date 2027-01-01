@@ -103,7 +103,22 @@ SOLTOS = {
     "manual_do_sobrevivente": ("""................|...bbbbbbbbbb...|..bbbbbbbbbbbp..|..bbyyyyyyybbp..|..bbbbbbbbbbbp..|..bbbbbyybbbbp..|..bbbbyyyybbbp..|..bbbyybyyybbp..|..bbbbbybbbbbp..|..bbbbbybbbbbp..|..bbbbyyybbbbp..|..ttbbbbbbbttp..|..ttbbbbbbbttp..|..bpppppppppp...|...bbbbbbbbbb...|................""", dict(b=(112, 52, 36), y=(206, 160, 70), p=(206, 194, 160), t=(170, 160, 130))),
     "encomenda_perdida": ("""................|................|......cc.cc.....|.....c..c..c....|..ppppppcppppp..|..ppppppcppppp..|..ppppppcppppp..|..cccccccccccc..|..ppprppcppppp..|..pprrrpcppppp..|..ppprppcppppp..|..ppppppcppPPp..|..ppppppcppPPp..|..pppppppppppp..|................|................""", dict(c=(206, 190, 150), p=(134, 96, 58), P=(90, 24, 18), r=(190, 40, 30)))}
 
+def coroa():
+    """A Coroa da Ilha: aro de ouro com pontas de sucata e pedras vermelhas."""
+    r = np.random.default_rng(7); a = np.zeros((64, 128, 4)); OURO, ESC, PEDRA = (236, 184, 58), (150, 98, 24), (196, 34, 30)
+    for l, (x, y, w, h) in faces(32, 0, 8, 8, 8).items():
+        if l in ("cima", "baixo"): continue
+        z = a[y * 2:(y + h) * 2, x * 2:(x + w) * 2]
+        for i in range(w * 2):
+            topo = (0, 2, 3, 1)[i % 4] if i % 8 < 4 else (1, 3, 2, 0)[i % 4]
+            for k in range(topo, 7): z[k, i] = (*(np.array(ESC if k == 6 or k == topo and i % 2 else OURO) + r.normal(0, 9)).clip(0, 255), 255)
+        for i in range(3, w * 2, 5): z[4:6, i:i + 2] = (*PEDRA, 255)
+    im = Image.fromarray(a.astype(np.uint8)); im.save(f"{BASE}/textures/models/armor/coroa_layer_1.png"); Image.fromarray(np.zeros((64, 128, 4), np.uint8)).save(f"{BASE}/textures/models/armor/coroa_layer_2.png")
+    icone("coroa_da_ilha", ["................", "................", ".......oo.......", "..o....oo....o..", "..oo..oooo..oo..", "..ooo.oooo.ooo..", "..oooooooooooo..", "..oooooooooooo..", "..orroorrooroo..".replace("roroo", "rroo"), "..orroorroorro..", "..oooooooooooo..", "..eeeeeeeeeeee..", "................", "................", "................", "................"], {"o": OURO, "e": ESC, "r": PEDRA}, r)
+
+
 if __name__ == "__main__":
+    coroa()
     for id, m in CONJ.items():
         r = np.random.default_rng(sum(map(ord, id))); vestida(id, m, r)
         cor = dict(zip("bdre", (MAT[k][0] for k in m)))
