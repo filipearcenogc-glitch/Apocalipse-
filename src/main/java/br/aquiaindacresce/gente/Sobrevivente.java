@@ -73,6 +73,8 @@ public final class Sobrevivente extends PathfinderMob {
     public boolean seguindo, traidor, rendido, construtor;
     /** Veio para um ataque comandado por um jogador. Some quando a batalha acaba. */
     public boolean tropa;
+    /** Carrega a carga que vai abrir a muralha. Não se salva, como a tropa. */
+    boolean sapador;
     private BlockPos posto;
     private int raioDoPosto;
     public int treino, oficio;
@@ -541,6 +543,8 @@ public final class Sobrevivente extends PathfinderMob {
 
     @Override
     public void setTarget(LivingEntity e) {
+        // Quem leva a carga não para para brigar.
+        if (sapador) e = null;
         if (e != null && !level().isClientSide) {
             // Só briga com inimigo, com quem o feriu, ou com quem o chefe está enfrentando.
             ServerPlayer j = papel == Papel.ALIADO || comandado() ? guia() : null;

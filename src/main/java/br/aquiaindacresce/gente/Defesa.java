@@ -38,6 +38,10 @@ public final class Defesa {
         final List<Carro> carros = new ArrayList<>();
         final ServerBossEvent barra = new ServerBossEvent(Component.empty(), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.NOTCHED_10);
         int total, segundos, noTrono;
+        /** Quem leva a carga, onde, quantos já tentaram, e os segundos do pavio. */
+        Sobrevivente sapador;
+        BlockPos muro;
+        int tentativas, prazo, pavio = -1;
 
         Onda(String de) {
             this.de = de;
@@ -154,8 +158,10 @@ public final class Defesa {
                 Poder.anunciar(n.getServer(), de.nome + " cansou diante dos muros de " + r.nome + " e foi embora");
                 continue;
             }
+            sapar(n, m, r, de, o, j);
             int perto = 0;
             for (Sobrevivente s : o.gente) {
+                if (s.sapador) continue;
                 if (s.distanceToSqr(r.x, r.y, r.z) < 81) perto++;
                 else if (o.segundos % 3 == 0) avancar(n, s, r);
             }
@@ -164,6 +170,70 @@ public final class Defesa {
             if (o.noTrono > 0) j.displayClientMessage(Component.literal("Eles estão no seu trono! Volte em " + (SAQUE - o.noTrono) + " s ou levam tudo").withStyle(ChatFormatting.RED), true);
             if (o.noTrono >= SAQUE) saquear(n, m, r, de, o, j);
         }
+    }
+
+    /** Um deles corre até o muro com a carga. Derrubado antes do estouro, a carga se perde; eles trouxeram três. */
+    private static void sapar(ServerLevel n, Mundo m, Reino r, Reino de, Onda o, ServerPlayer j) {
+        if (r.brecha || r.grau() < 0 || de.carga() < r.grau()) return;
+        if (o.sapador != null && !o.gente.contains(o.sapador)) {
+            o.sapador = null;
+            o.pavio = -1;
+            o.prazo = o.segundos + 15;
+            j.sendSystemMessage(Component.literal("O sapador caiu antes do estouro." + (o.tentativas < 3 ? " Eles têm outra carga." : " Era a última carga deles.")).withStyle(ChatFormatting.GREEN));
+        }
+        if (o.sapador == null) {
+            if (o.tentativas >= 3 || o.segundos < Math.max(12, o.prazo)) return;
+            for (Sobrevivente s : o.gente) {
+                if (s.isPassenger()) continue;
+                o.muro = br.aquiaindacresce.guerra.Brechas.ponto(n, r, Math.atan2(s.getZ() - r.z, s.getX() - r.x));
+                if (o.muro == null) return;
+                o.sapador = s;
+                break;
+            }
+            if (o.sapador == null) return;
+            o.tentativas++;
+            o.prazo = o.segundos + 60;
+            o.sapador.sapador = true;
+            o.sapador.clearRestriction();
+            o.sapador.setTarget(null);
+            o.sapador.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TNT));
+            o.sapador.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.GLOWING, 1200, 0, false, false));
+            j.sendSystemMessage(Component.literal("Um deles corre para a muralha com uma carga. Derrube-o antes que ela estoure!").withStyle(ChatFormatting.RED));
+        }
+        Sobrevivente s = o.sapador;
+        double d = Math.hypot(s.getX() - o.muro.getX() - 0.5, s.getZ() - o.muro.getZ() - 0.5);
+        if (o.pavio < 0) {
+            if (d > 3.5) {
+                s.getNavigation().moveTo(o.muro.getX() + 0.5, o.muro.getY(), o.muro.getZ() + 0.5, 3, 1.25);
+                if (o.segundos > o.prazo) soltar(o);
+                return;
+            }
+            o.pavio = 6;
+        }
+        s.getNavigation().stop();
+        s.swing(net.minecraft.world.InteractionHand.OFF_HAND);
+        n.playSound(null, o.muro, SoundEvents.TNT_PRIMED, SoundSource.HOSTILE, 3, 0.8F + (6 - o.pavio) * 0.12F);
+        n.sendParticles(net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE, s.getX(), s.getY() + 1, s.getZ(), 12, 0.3, 0.4, 0.3, 0.02);
+        if (o.pavio-- > 0) return;
+        BlockPos muro = o.muro;
+        soltar(o);
+        if (br.aquiaindacresce.guerra.Brechas.estourar(n, m, r, muro, true) > 0)
+            j.sendSystemMessage(Component.literal("Abriram uma brecha na muralha! Segure o buraco. Depois, conserte em Obras ou com as próprias mãos.").withStyle(ChatFormatting.RED));
+    }
+
+    private static void soltar(Onda o) {
+        o.sapador.sapador = false;
+        o.sapador.removeEffect(net.minecraft.world.effect.MobEffects.GLOWING);
+        o.sapador.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+        o.sapador = null;
+        o.pavio = -1;
+        o.prazo = o.segundos + 15;
+    }
+
+    /** Quem está indo estourar o muro deste reino agora. Nulo quando ninguém. */
+    public static Sobrevivente sapador(Reino r) {
+        Onda o = ONDAS.get(r.id);
+        return o == null ? null : o.sapador;
     }
 
     /** Quem não tem ninguém para atirar anda para o trono, e porta fechada não segura ninguém. */

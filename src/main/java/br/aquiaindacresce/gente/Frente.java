@@ -41,6 +41,9 @@ public final class Frente {
         final Map<UUID, int[]> maos = new HashMap<>();
         final ServerBossEvent barra = new ServerBossEvent(Component.empty(), BossEvent.BossBarColor.YELLOW, BossEvent.BossBarOverlay.PROGRESS);
         int segundos, saida = -1;
+        /** Vencedores que ainda vão estourar o muro de quem perdeu. */
+        Reino alvo;
+        BlockPos muro;
     }
 
     private static final Map<Encontro, Campo> CAMPOS = new HashMap<>();
@@ -54,6 +57,26 @@ public final class Frente {
     public static List<Sobrevivente> lado(Encontro e, int i) {
         Campo c = CAMPOS.get(e);
         return c == null ? List.of() : List.copyOf(c.lados.get(i));
+    }
+
+    /** A tropa vencedora ainda está a caminho do muro deste reino? */
+    static boolean noMuro(Reino r) {
+        for (Campo c : CAMPOS.values()) if (c.alvo == r) return true;
+        return false;
+    }
+
+    private static void aoMuro(ServerLevel n, Mundo m, Campo c) {
+        if (c.alvo == null) return;
+        boolean chegou = false;
+        for (Sobrevivente s : c.lados.get(0)) {
+            if (Math.hypot(s.getX() - c.muro.getX(), s.getZ() - c.muro.getZ()) < 7) chegou = true;
+            else if (s.getTarget() == null || !s.getTarget().isAlive()) s.getNavigation().moveTo(c.muro.getX(), c.muro.getY(), c.muro.getZ(), 4, 1.2);
+        }
+        if (!chegou && c.saida > 0) return;
+        Reino r = c.alvo;
+        c.alvo = null;
+        br.aquiaindacresce.guerra.Brechas.pendente(n, m, r, true);
+        c.saida = Math.min(c.saida, SAIDA);
     }
 
     static void segundo(ServerLevel n, Mundo m) {
@@ -143,6 +166,7 @@ public final class Frente {
         c.segundos++;
         for (List<Sobrevivente> l : c.lados) l.removeIf(s -> !s.isAlive() || s.isRemoved() || s.rendido || s.papel != Papel.SOLDADO);
         if (c.saida >= 0) {
+            aoMuro(n, m, c);
             if (c.saida-- == 0) {
                 CAMPOS.remove(e);
                 sumir(n, c);
@@ -196,6 +220,13 @@ public final class Frente {
         });
         c.barra.removeAllPlayers();
         c.saida = SAIDA;
+        if (venceu && m.estouros.containsKey(d.id)) {
+            c.muro = br.aquiaindacresce.guerra.Brechas.ponto(n, d, Math.atan2(a.z - d.z, a.x - d.x));
+            if (c.muro != null) {
+                c.alvo = d;
+                c.saida = 70;
+            }
+        }
         for (Sobrevivente s : c.lados.get(w)) {
             s.setTarget(null);
             s.clearRestriction();

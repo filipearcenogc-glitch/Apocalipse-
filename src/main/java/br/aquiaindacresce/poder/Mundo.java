@@ -81,6 +81,8 @@ public final class Mundo {
     /** Vassalos que vieram por medo, e não por derrota ou respeito. Vão embora quando o medo passa. */
     private final Set<String> comMedo = new HashSet<>();
     /** jogador → quem o caça. */
+    /** Muralha estourada por outro reino enquanto ninguém olhava: reino, e "quem|dia". O buraco se abre quando alguém chega perto. */
+    public final Map<String, String> estouros = new LinkedHashMap<>();
     /** Batalhas marcadas entre reis da ilha. */
     public final List<Encontro> encontros = new ArrayList<>();
     public final Map<String, Rival> rivais = new LinkedHashMap<>();
@@ -1194,6 +1196,13 @@ public final class Mundo {
     public List<Noticia> dia(Random a, Set<String> protegidos) {
         List<Noticia> n = new ArrayList<>();
         encontros(a, n);
+        // Ninguém passou por lá em três dias: eles já taparam.
+        estouros.entrySet().removeIf(e -> {
+            Reino r = reinos.get(e.getKey());
+            if (r != null && (r.novo() || ultimoDia - Integer.parseInt(e.getValue().split("\\|")[1]) < 3)) return false;
+            if (r != null) r.brecha = brechas.containsKey(r.id);
+            return true;
+        });
         for (Reino r : reinos.values()) if (r != livres()) economia(r, a, n);
         esperaDosEnviados(n);
         comMedo.retainAll(vassalos.keySet());
@@ -1489,6 +1498,12 @@ public final class Mundo {
         if (venceu && defensor.defesas > 0 && a.nextInt(100) < 35) defensor.defesas--;
         Combate c = new Combate(venceu, tomou, antesA - atacante.forca, antesD - defensor.forca);
         if (tomou) tomar(atacante, defensor, a, n);
+        else if (venceu && !defensor.brecha && defensor.grau() >= 0 && atacante.carga() >= defensor.grau() && a.nextInt(100) < 60) {
+            // Com o campo ganho, a tropa vai até o muro com as cargas.
+            defensor.brecha = true;
+            estouros.put(defensor.id, atacante.id + "|" + ultimoDia);
+            n.add(new Noticia(Tipo.BATALHA, atacante.id, defensor.id, atacante.nome + " foi para cima da muralha de " + defensor.nome + " com cargas explosivas"));
+        }
         return c;
     }
 
@@ -1534,6 +1549,7 @@ public final class Mundo {
         comMedo.forEach(k -> l.add("medo\t" + k));
         rivais.forEach((k, r) -> l.add(r.salvar(k)));
         encontros.forEach(e -> l.add(e.salvar()));
+        estouros.forEach((k, v) -> l.add("estouro\t" + k + "\t" + v));
         l.add("fim\t" + noiteDeTerror + "\t" + diasDaCoalizao + "\t" + folegoDaCoalizao + "\t" + senhorDaIlha + "\t" + coalizao + "\t.");
         ataques.forEach((v, q) -> l.add("marcha\t" + v + "\t" + q));
         bercos.forEach((u, p) -> l.add("berco\t" + u + "\t" + p[0] + "\t" + p[1]));
@@ -1618,6 +1634,10 @@ public final class Mundo {
                 case "enviado" -> m.enviados.put(c[1], new String[] {c[2], c[3]});
                 case "magoa" -> m.magoas.put(c[1], Integer.parseInt(c[2]));
                 case "medo" -> m.comMedo.add(c[1]);
+                case "estouro" -> {
+                    m.estouros.put(c[1], c[2]);
+                    if (m.reinos.containsKey(c[1])) m.reinos.get(c[1]).brecha = true;
+                }
                 case "encontro" -> m.encontros.add(Encontro.ler(c));
                 case "rival" -> m.rivais.put(c[1], Rival.ler(c));
                 case "fim" -> {

@@ -195,6 +195,8 @@ public final class Populacao {
 
     private static void guarnicao(ServerLevel n, Mundo m, Reino r) {
         Muralhas.avancar(n, r);
+        if (!Frente.noMuro(r)) br.aquiaindacresce.guerra.Brechas.pendente(n, m, r, false);
+        if (r.novo()) br.aquiaindacresce.guerra.Brechas.consertar(n, m, r);
         // Reino fundado por jogador só tem os aliados que ele juntou.
         String c = "r:" + r.id + ":";
         servicos(n, m, r, c);

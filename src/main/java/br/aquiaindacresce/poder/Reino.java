@@ -189,6 +189,16 @@ public final class Reino {
         return brecha ? 0 : 1 + muralha;
     }
 
+    /** O material da muralha de pé: -1 nenhuma, 0 madeira, 1 sucata, 2 metal. Em reino fundado a conta começa do zero, sem muro. */
+    public int grau() {
+        return novo() ? muralha - 1 : muralhaPronta;
+    }
+
+    /** A melhor carga que este reino fabrica: abre muralha até este grau. */
+    public int carga() {
+        return Math.min(2, nivel - 2);
+    }
+
     /** Ninguém toma um reino maior que o seu. */
     public int nivelParaTomar() {
         return Math.max(2, nivel);
@@ -214,7 +224,8 @@ public final class Reino {
     }
 
     public String nomeDaMuralha() {
-        return muralha == 0 ? "madeira" : muralha == 1 ? "sucata" : "metal";
+        int g = novo() ? muralha - 1 : muralha;
+        return g < 0 ? "nada" : g == 0 ? "madeira" : g == 1 ? "sucata" : "metal";
     }
 
     /** Peças de armadura achadas por aí. Quatro vestem um soldado. Devolve quantas couberam. */

@@ -2852,4 +2852,94 @@ public final class TestesDaIlha {
             Cenario.povoar = false;
         }).thenSucceed();
     }
+
+    /** Muralha encomendada e já pronta. */
+    private static void murar(ServerLevel n, Reino r, int nivel, int tamanho) {
+        br.aquiaindacresce.obras.Obra o = new br.aquiaindacresce.obras.Obra(r.id, br.aquiaindacresce.obras.Projeto.MURALHA, nivel, tamanho, r.x, r.y, r.z);
+        o.plano = true;
+        r.plano = tamanho + 2;
+        for (var p : br.aquiaindacresce.obras.Planta.desenhar(o)) n.setBlock(new BlockPos(p.x(), p.y(), p.z()), br.aquiaindacresce.geracao.GeradorDaIlha.estado(p.bloco()), 2);
+        r.muralha = r.muralhaPronta = nivel + 1;
+    }
+
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "sapador", timeoutTicks = 4000)
+    public static void inimigoEstouraOMuroEODonoConserta(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        BlockPos p = palco(n, 64);
+        Boneco j = jogador(n, "Murado", p.offset(2, 0, 2));
+        j.setInvulnerable(true);
+        Reino r = m.fundar(j.getStringUUID(), p.getX(), p.getY(), p.getZ()), de = m.reinos.get("C");
+        murar(n, r, 1, 26);
+        // Um baú encostado no muro, do lado de dentro, é da pessoa.
+        java.util.Set<BlockPos> meus = new java.util.HashSet<>();
+        for (int k = -20; k <= 20; k++) for (int l : new int[] {-24, 24}) for (BlockPos b : new BlockPos[] {p.offset(k, 0, l), p.offset(l, 0, k)}) if (n.getBlockState(b).isAir()) {
+            n.setBlockAndUpdate(b, Blocks.BOOKSHELF.defaultBlockState());
+            meus.add(b);
+        }
+        de.nivel = 2;
+        ok(de.carga() < r.grau(), "vila não fura sucata");
+        de.nivel = 3;
+        de.forca = de.armaduras = de.armas = 24;
+        de.carros = 0;
+        Cenario.povoar = true;
+        ok(br.aquiaindacresce.gente.Defesa.comecar(n, de, r, j) >= 5, "chegaram");
+        h.startSequence().thenWaitUntil(() -> ok(br.aquiaindacresce.gente.Defesa.sapador(r) != null, "alguém leva a carga")).thenExecute(() -> {
+            ok(j.leu("com uma carga"), "a pessoa é avisada");
+            br.aquiaindacresce.gente.Defesa.sapador(r).hurt(n.damageSources().genericKill(), 10000);
+        }).thenWaitUntil(() -> ok(j.leu("caiu antes do estouro"), "dá para impedir")).thenExecute(() -> ok(!r.brecha, "sem estouro, sem buraco"))
+        .thenWaitUntil(() -> ok(r.brecha && m.brechas.containsKey(r.id), "na segunda, abre")).thenExecute(() -> {
+            int q = m.brechas.get(r.id).size();
+            ok(q >= 12 && j.leu("Abriram uma brecha"), "buraco de gente: " + q);
+            for (BlockPos b : meus) ok(n.getBlockState(b).is(Blocks.BOOKSHELF), "o que é da pessoa fica");
+            r.sucata = 500;
+            ok(br.aquiaindacresce.guerra.Brechas.mandarConsertar(n, m, r).contains("debaixo de tiro"), "não no meio da briga");
+            for (Sobrevivente s : n.getEntitiesOfClass(Sobrevivente.class, new AABB(p).inflate(90), s -> s.reino.equals("C"))) s.hurt(n.damageSources().genericKill(), 10000);
+        }).thenWaitUntil(() -> ok(!br.aquiaindacresce.gente.Defesa.sobAtaque(r), "venceu")).thenExecuteAfter(40, () -> {
+            ok(r.brecha, "sem ordem ninguém conserta");
+            // Um pedaço com a própria mão.
+            List<String> l = m.brechas.get(r.id);
+            int antes = l.size();
+            String[] c = l.get(0).split("\\|", 4);
+            BlockPos b = new BlockPos(Integer.parseInt(c[0]), Integer.parseInt(c[1]), Integer.parseInt(c[2]));
+            j.ir(p.getX() + 2.5, p.getY(), p.getZ() + 2.5);
+            j.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(br.aquiaindacresce.AquiAindaCresce.SUCATA.get(), 2));
+            var hit = new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(b), net.minecraft.core.Direction.UP, b, false);
+            ok(net.neoforged.neoforge.common.CommonHooks.onRightClickBlock(j, net.minecraft.world.InteractionHand.MAIN_HAND, b, hit).isCanceled(), "a mão conserta");
+            ok(m.brechas.get(r.id).size() == antes - 8 && j.getMainHandItem().getCount() == 1, "um bloco de sucata fecha oito: " + antes + " " + m.brechas.get(r.id).size());
+            int s = r.sucata, custo = br.aquiaindacresce.guerra.Brechas.custo(m, r);
+            igual(br.aquiaindacresce.guerra.Brechas.mandarConsertar(n, m, r), null, "o dono manda");
+            ok(custo > 0 && r.sucata == s - custo, "gasta do depósito");
+        }).thenWaitUntil(() -> ok(!r.brecha && m.brechas.isEmpty(), "inteira de novo")).thenExecute(() -> {
+            br.aquiaindacresce.obras.Obra o = new br.aquiaindacresce.obras.Obra(r.id, br.aquiaindacresce.obras.Projeto.MURALHA, 1, 26, r.x, r.y, r.z);
+            o.plano = true;
+            for (var q : br.aquiaindacresce.obras.Planta.desenhar(o)) if (!q.abrir()) ok(n.getBlockState(new BlockPos(q.x(), q.y(), q.z())).is(br.aquiaindacresce.geracao.GeradorDaIlha.estado(q.bloco()).getBlock()), "falta bloco no muro");
+            Cenario.povoar = false;
+        }).thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "estouro", timeoutTicks = 2400)
+    public static void reiEstouraOMuroDeOutroRei(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        Reino a = m.reinos.get("A"), b = m.reinos.get("B");
+        Cenario.carregar(n, b.x, b.z, (b.raio >> 4) + 3);
+        for (int i = 0; i < 60 && !b.brecha; i++) {
+            a.nivel = 3;
+            a.forca = a.armas = a.armaduras = 40;
+            a.carros = 0;
+            b.forca = 20;
+            var e = new br.aquiaindacresce.poder.Encontro("A", "B", 0, 0, 0);
+            m.encontros.add(e);
+            m.encerrar(e, true, new java.util.Random(i));
+        }
+        ok(b.brecha && m.estouros.containsKey("B") && m.brechas.isEmpty(), "na conta, o muro caiu");
+        igual(Mundo.ler(m.salvar()).estouros, m.estouros, "salva");
+        br.aquiaindacresce.guerra.Brechas.pendente(n, m, b, false);
+        ok(m.estouros.isEmpty() && m.brechas.get("B").size() >= 12 && b.brecha, "e o buraco está lá para quem chega");
+        m.vagas.put(br.aquiaindacresce.guerra.Brechas.vagaDaObra("B"), 0L);
+        for (int i = 0; i < 40; i++) br.aquiaindacresce.guerra.Brechas.consertar(n, m, b);
+        ok(!b.brecha && m.brechas.isEmpty(), "eles mesmos consertam");
+        h.succeed();
+    }
 }

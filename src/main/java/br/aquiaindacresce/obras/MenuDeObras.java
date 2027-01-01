@@ -49,6 +49,15 @@ public final class MenuDeObras {
             }
             p.sendSystemMessage(Component.literal(n == 0 ? "Você não tem aliados por perto. Recrute andarilhos." : n + " aliados foram para a obra").withStyle(ChatFormatting.YELLOW));
         }, "Mais gente, obra mais rápida"));
+        if (m.brechas.containsKey(r.id)) {
+            boolean vai = br.aquiaindacresce.guerra.Brechas.emConserto(j.serverLevel(), m, r);
+            b.add(botao(vai ? "Consertando a muralha" : "Consertar a muralha", p -> {
+                String nao = br.aquiaindacresce.guerra.Brechas.mandarConsertar(p.serverLevel(), m, r);
+                p.sendSystemMessage(Component.literal(nao == null ? "Mãos à obra: o buraco está sendo fechado." : nao).withStyle(nao == null ? ChatFormatting.GREEN : ChatFormatting.RED));
+                abrir(p, r);
+            }, "Faltam " + m.brechas.get(r.id).size() + " blocos. Custa " + br.aquiaindacresce.guerra.Brechas.custo(m, r) + " de " + Material.values()[Math.max(0, Math.min(2, r.grau()))].nome,
+                    "Ou feche você mesmo: material na mão e botão direito na beira do buraco"));
+        }
         for (Projeto t : Projeto.values()) {
             if (t == Projeto.MURALHA) {
                 if (r.novo()) b.add(botao("Muralha", p -> tamanhoDaMuralha(p, r), t.descricao));
