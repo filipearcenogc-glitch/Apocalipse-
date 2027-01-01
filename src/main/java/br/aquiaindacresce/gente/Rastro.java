@@ -224,6 +224,8 @@ public final class Rastro {
                     n.playSound(null, onde, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 4, 0.5F);
                     if (socos < SOCOS) return;
                     Brechas.estourar(n, m, r, onde, true);
+                    // Ele tem nove blocos: o buraco vai até em cima.
+                    Brechas.estourar(n, m, r, onde.above(5), false);
                     Poder.anunciar(n.getServer(), "A muralha de " + r.nome + " caiu. O Colosso está entrando");
                 };
                 g.agir(Gigante.SOCO);

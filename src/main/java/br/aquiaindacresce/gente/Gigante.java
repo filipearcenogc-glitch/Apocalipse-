@@ -61,7 +61,7 @@ public final class Gigante extends Monster {
     /** O que fazer quando o soco no muro acertar. */
     Runnable aoSocar;
     private LivingEntity presa;
-    private int agindo, qual, preso, folego = 60, proximoUrro = 200;
+    private int agindo, qual, preso, folego = 60, proximoUrro = 200, desvia;
     /** Cliente: quando a ação de agora começou, e o último passo que já tremeu. */
     public int comecou;
     private int passada;
@@ -146,14 +146,19 @@ public final class Gigante extends Monster {
         setTarget(presa);
         if (presa != null && presa.isAlive()) {
             double d = Math.hypot(presa.getX() - getX(), presa.getZ() - getZ());
-            if (!teimoso) virar(presa.position(), 3);
+            // Com a muralha no meio, bate de onde está e segue o caminho dele.
+            // Lembra disso por uns passos, ou ficaria no vaivém entre o alvo e o caminho.
+            if (desvia > 0) desvia--;
+            else if (barrado.test(new double[] {presa.getX(), presa.getZ()}) || barrado.test(new double[] {getX() + (presa.getX() - getX()) / Math.max(d, 1) * 2, getZ() + (presa.getZ() - getZ()) / Math.max(d, 1) * 2})) desvia = 100;
+            boolean segue = teimoso || desvia > 0;
+            if (!segue) virar(presa.position(), 3);
             if (--proximoUrro <= 0 && d < 30) {
                 proximoUrro = 900;
                 agir(URRO);
             } else if (d < 6.5 && folego == 0) agir(PISAO);
             else if (d > 12 && d < 44 && folego == 0 && n.getRandom().nextInt(30) == 0) agir(ENTULHO);
-            else if (teimoso) seguir(n);
-            else if (d > 4.5 && !barrado.test(new double[] {getX() + (presa.getX() - getX()) / d * 2, getZ() + (presa.getZ() - getZ()) / d * 2})) andar(n, presa.position(), d > 14 ? CORRE : ANDA);
+            else if (segue) seguir(n);
+            else if (d > 4.5) andar(n, presa.position(), d > 14 ? CORRE : ANDA);
             else assentar(n);
         } else seguir(n);
     }
@@ -309,10 +314,9 @@ public final class Gigante extends Monster {
         // A guarnição de um reino o machuca, mas não o derruba sozinha: falta quem comande a caçada.
         if (j == null) v = Math.min(v * 0.08F, Math.max(0, getHealth() - getMaxHealth() * 0.12F));
         invulnerableTime = 0;
-        float antes = getHealth();
-        boolean ok = super.hurt(d, v);
-        if (!ok) return false;
-        if (j != null) danos.merge(j.getUUID(), antes - Math.max(0, getHealth()), Float::sum);
+        // Anotado antes: se este for o golpe final, a partilha acontece dentro do próprio golpe.
+        if (j != null && isAlive()) danos.merge(j.getUUID(), Math.min(v, getHealth()), Float::sum);
+        if (!super.hurt(d, v)) return false;
         if (costas && level() instanceof ServerLevel n && d.is(Arma.BALA)) n.sendParticles(ParticleTypes.SNEEZE, getX(), getY() + 6, getZ(), 6, 0.8, 0.8, 0.8, 0.05);
         return true;
     }

@@ -3280,14 +3280,16 @@ public final class TestesDaIlha {
             n.explode(j, g.getX() + 3, g.getY() + 2, g.getZ(), 3, net.minecraft.world.level.Level.ExplosionInteraction.NONE);
             System.out.println("[colosso] foguete de verdade, preso: " + (v[0] - g.getHealth()));
             ok(v[0] - g.getHealth() > 30, "explosão de verdade tira " + (v[0] - g.getHealth()));
-            g.hurt(n.damageSources().explosion(null, j), 5000);
+            // Quem chega no fim e dá um golpe só também entra na partilha, e este foi o maior.
+            Boneco f = jogador(n, "Final", p.offset(30, 0, 30));
+            g.hurt(n.damageSources().explosion(null, f), 5000);
             ok(m.colosso == null && m.colossosMortos == 1, "caiu");
-            igual(br.aquiaindacresce.armas.Bolso.contar(j, Armas.CORACAO.get()), 1, "coração");
-            ok(m.fama(j.getStringUUID()).forca >= fama + 20, "fama");
+            igual(br.aquiaindacresce.armas.Bolso.contar(f, Armas.CORACAO.get()), 1, "coração de quem mais feriu");
+            ok(m.fama(j.getStringUUID()).forca >= fama + 10 && m.fama(f.getStringUUID()).forca >= 15, "fama dos dois");
         }).thenWaitUntil(() -> ok(n.getEntitiesOfClass(br.aquiaindacresce.gente.Gigante.class, new AABB(p).inflate(60)).isEmpty(), "o corpo some")).thenSucceed();
     }
 
-    @GameTest(templateNamespace = "aac_teste", template = V, batch = "colosso2", timeoutTicks = 5000)
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "colosso2", timeoutTicks = 7000)
     public static void colosso_arromba_um_reino(GameTestHelper h) {
         ServerLevel n = h.getLevel();
         Mundo m = Cenario.comecar(h);
@@ -3297,7 +3299,7 @@ public final class TestesDaIlha {
         j.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
         j.getAbilities().flying = true;
         var c = soltar(m, "A", 0, -340);
-        c.feito = c.rota(m).tamanho() - 12;
+        c.feito = c.rota(m).tamanho() - 80;
         double[] q = c.rota(m).em(c.feito);
         c.x = q[0];
         c.z = q[1];
