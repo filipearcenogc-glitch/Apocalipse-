@@ -3295,8 +3295,19 @@ public final class TestesDaIlha {
         c.x = q[0];
         c.z = q[1];
         r.comida = 100;
+        // Gente em cima e dentro da muralha não pode fazê-lo atravessar a parede.
+        for (int k = 0; k < 4; k++) {
+            double a = Math.atan2(c.z - r.z, c.x - r.x) + (k - 1.5) * 0.06;
+            Sobrevivente s = gente(n, Papel.SOLDADO, "A", r.x + Math.cos(a) * (r.raio - 14), r.y + 1, r.z + Math.sin(a) * (r.raio - 14));
+            s.setNoAi(true);
+            s.setInvulnerable(true);
+        }
         BlockPos trono = new BlockPos(r.x, r.y, r.z);
-        h.startSequence().thenWaitUntil(() -> ok(br.aquiaindacresce.gente.Rastro.corpo() != null, "corpo")).thenWaitUntil(() -> ok(!m.brechas.isEmpty(), "muralha caiu"))
+        h.startSequence().thenWaitUntil(() -> ok(br.aquiaindacresce.gente.Rastro.corpo() != null, "corpo")).thenWaitUntil(() -> {
+            var g = br.aquiaindacresce.gente.Rastro.corpo();
+            if (m.brechas.isEmpty() && br.aquiaindacresce.mundo.Reinos.alemDoMuro(br.aquiaindacresce.mundo.Reinos.sitio(r.x, r.z), g.getX(), g.getZ()) < 2) throw new IllegalStateException("atravessou a muralha em " + g.position());
+            ok(!m.brechas.isEmpty(), "muralha caiu");
+        })
         .thenExecute(() -> System.out.println("[colosso] brecha aberta por ele em " + br.aquiaindacresce.gente.Rastro.corpo().position())).thenIdle(300).thenExecute(() -> {
             var g = br.aquiaindacresce.gente.Rastro.corpo();
             System.out.println("[colosso] depois de entrar " + g.position() + " trono " + trono);

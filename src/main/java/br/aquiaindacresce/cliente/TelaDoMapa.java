@@ -147,7 +147,7 @@ public final class TelaDoMapa extends Screen {
         String onde = minecraft.player == null ? "" : "Você: " + minecraft.player.getBlockX() + ", " + minecraft.player.getBlockZ();
         g.drawString(font, onde, ex + ew - font.width(onde) - 2, ey - 13, Painel.APAGADO);
         int lx = ex + 2, ly = ey + eh + 6;
-        for (Object[] o : new Object[][] {{0xFF7FD069, "Acampamento"}, {0xFFE0402E, "Bandidos"}, {0xFFD9C9A4, "Ruína"}, {0xFFFFB940, "Fogueira"}, {0xFFF0E6D2, "Reino"}, {0xFF6FC8E8, "Serviço"}, {0xFFFFC83A, "Missão"}, {0xFFFF3B2A, "Socorro"}}) {
+        for (Object[] o : new Object[][] {{0xFF7FD069, "Acampamento"}, {0xFFE0402E, "Bandidos"}, {0xFFD9C9A4, "Ruína"}, {0xFFFFB940, "Fogueira"}, {0xFFF0E6D2, "Reino"}, {0xFF6FC8E8, "Serviço"}, {0xFFFFC83A, "Missão"}, {0xFFFF3B2A, "Socorro"}, {0xFFE8D6A8, "Caravana"}, {0xFFB8FF4A, "Colosso"}}) {
             if (lx + font.width((String) o[1]) + 12 > ex + ew) break;
             g.fill(lx, ly + 1, lx + 5, ly + 6, (int) o[0]);
             g.drawString(font, (String) o[1], lx + 8, ly, Painel.APAGADO);

@@ -3,6 +3,7 @@ package br.aquiaindacresce.gente;
 import br.aquiaindacresce.AquiAindaCresce;
 import br.aquiaindacresce.armas.Armas;
 import br.aquiaindacresce.armas.Bolso;
+import br.aquiaindacresce.mundo.Reinos;
 import br.aquiaindacresce.guerra.Brechas;
 import br.aquiaindacresce.guerra.Guerra;
 import br.aquiaindacresce.mundo.Ilha;
@@ -37,6 +38,8 @@ public final class Rastro {
     private static Gigante corpo;
     private static int cerco, socos;
     private static BlockPos muro;
+    /** Do lado de fora do buraco que ele abriu: é por ali que ele vai embora. */
+    private static Vec3 saida;
     private static String avisado = "";
 
     public static void zerar() {
@@ -44,7 +47,9 @@ public final class Rastro {
         corpo = null;
         cerco = socos = 0;
         muro = null;
+        saida = null;
         avisado = "";
+        MUROS.clear();
     }
 
     /** O corpo dele, se estiver à vista de alguém. */
@@ -79,10 +84,30 @@ public final class Rastro {
             corpo = null;
             cerco = socos = 0;
             muro = null;
+            saida = null;
             return;
         }
         guiar(n, m, c);
     }
+
+    /** Quanto falta até a muralha: positivo do lado de fora, negativo dentro. Sem muralha, longe de tudo. */
+    private static double doMuro(ServerLevel n, Reino r, double x, double z) {
+        double dx = Math.abs(x - r.x), dz = Math.abs(z - r.z);
+        if (Math.max(dx, dz) > 150) return 1000;
+        if (!r.novo()) {
+            Ilha.Sitio s = Reinos.sitio(r.x, r.z);
+            return s == null ? 1000 : Reinos.alemDoMuro(s, x, z);
+        }
+        if (n.getGameTime() - medido > 400) {
+            MUROS.clear();
+            medido = n.getGameTime();
+        }
+        int t = MUROS.computeIfAbsent(r.id, k -> Brechas.tamanho(n, r));
+        return t == 0 ? 1000 : Math.max(dx, dz) - t;
+    }
+
+    private static final Map<String, Integer> MUROS = new java.util.HashMap<>();
+    private static long medido;
 
     private static boolean perto(ServerLevel n, double x, double z, double d) {
         for (ServerPlayer j : n.players()) if (!j.isSpectator() && Math.hypot(j.getX() - x, j.getZ() - z) < d) return true;
@@ -102,6 +127,16 @@ public final class Rastro {
         corpo = g;
         cerco = socos = 0;
         muro = null;
+        saida = null;
+        // Atrás de alguém, não passa por muralha de pé, nem por dentro nem por fora.
+        g.barrado = p -> {
+            for (Reino r : m.reinos.values()) {
+                boolean aberto = cerco > 0 && r.id.equals(c.alvo) && (muro == null || socos >= SOCOS);
+                double de = doMuro(n, r, g.getX(), g.getZ()), para = doMuro(n, r, p[0], p[1]);
+                if (aberto ? para > -5 && para > de : para < 5 && para < de) return true;
+            }
+            return false;
+        };
         return true;
     }
 
@@ -131,6 +166,14 @@ public final class Rastro {
 
     private static void guiar(ServerLevel n, Mundo m, Colosso c) {
         Gigante g = corpo;
+        if (saida != null) {
+            g.teimoso = true;
+            g.rumo = saida;
+            if (Math.hypot(saida.x - g.getX(), saida.z - g.getZ()) > 4) return;
+            saida = null;
+            c.rumar(c.alvo, g.getX(), g.getZ());
+        }
+        g.teimoso = cerco > 0 && muro != null && socos < SOCOS || cerco == 0 && !c.alvo.isEmpty() && c.rota(m) != null && c.falta(m) < 50;
         if (c.descanso > 0) {
             c.descanso--;
             g.rumo = null;
@@ -192,6 +235,10 @@ public final class Rastro {
         }
         if (cerco < CERCO) return;
         cerco = 0;
+        if (muro != null) {
+            double mx = muro.getX() - r.x, mz = muro.getZ() - r.z, md = Math.max(1, Math.hypot(mx, mz));
+            saida = new Vec3(r.x + mx / md * (md + 9), 0, r.z + mz / md * (md + 9));
+        }
         r.comida -= r.comida / 5;
         r.sucata -= r.sucata / 6;
         r.tensao = Math.min(100, r.tensao + 10);

@@ -78,6 +78,8 @@ public final class Comandos {
                     Mundo m = Estado.de(c.getSource().getServer());
                     var p = c.getSource().getPosition();
                     if (m.colosso == null) m.soltarColosso(new java.util.Random());
+                    if (br.aquiaindacresce.gente.Rastro.corpo() != null) br.aquiaindacresce.gente.Rastro.corpo().discard();
+                    br.aquiaindacresce.gente.Rastro.zerar();
                     Reino r = m.em(p.x, p.z);
                     m.colosso.rumar(r == null ? m.colosso.alvo : r.id, p.x + 60, p.z);
                     return 1;

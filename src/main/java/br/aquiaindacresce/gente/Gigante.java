@@ -52,6 +52,10 @@ public final class Gigante extends Monster {
     final ServerBossEvent barra = new ServerBossEvent(Component.literal("O Colosso"), BossEvent.BossBarColor.GREEN, BossEvent.BossBarOverlay.NOTCHED_10);
     /** Para onde vai quando não há em quem bater. Nulo: fica onde está. */
     Vec3 rumo;
+    /** Tem serviço a fazer: pisa em quem estiver no caminho, mas não sai atrás de ninguém. */
+    boolean teimoso;
+    /** Lugar onde ele não entra atrás de alguém: muralha de pé. Recebe {x, z}. */
+    java.util.function.Predicate<double[]> barrado = p -> false;
     /** Quanto cada um já arrancou dele. */
     final Map<UUID, Float> danos = new HashMap<>();
     /** O que fazer quando o soco no muro acertar. */
@@ -142,14 +146,20 @@ public final class Gigante extends Monster {
         setTarget(presa);
         if (presa != null && presa.isAlive()) {
             double d = Math.hypot(presa.getX() - getX(), presa.getZ() - getZ());
-            virar(presa.position(), 3);
+            if (!teimoso) virar(presa.position(), 3);
             if (--proximoUrro <= 0 && d < 30) {
                 proximoUrro = 900;
                 agir(URRO);
             } else if (d < 6.5 && folego == 0) agir(PISAO);
             else if (d > 12 && d < 44 && folego == 0 && n.getRandom().nextInt(30) == 0) agir(ENTULHO);
-            else if (d > 4.5) andar(n, presa.position(), d > 14 ? CORRE : ANDA);
-        } else if (rumo != null && Math.hypot(rumo.x - getX(), rumo.z - getZ()) > 1) {
+            else if (teimoso) seguir(n);
+            else if (d > 4.5 && !barrado.test(new double[] {getX() + (presa.getX() - getX()) / d * 2, getZ() + (presa.getZ() - getZ()) / d * 2})) andar(n, presa.position(), d > 14 ? CORRE : ANDA);
+            else assentar(n);
+        } else seguir(n);
+    }
+
+    private void seguir(ServerLevel n) {
+        if (rumo != null && Math.hypot(rumo.x - getX(), rumo.z - getZ()) > 1) {
             virar(rumo, 3);
             andar(n, rumo, ANDA);
         } else assentar(n);
