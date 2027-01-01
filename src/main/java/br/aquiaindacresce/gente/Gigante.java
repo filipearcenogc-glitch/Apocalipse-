@@ -303,14 +303,15 @@ public final class Gigante extends Monster {
         else if (d.is(DamageTypeTags.IS_FIRE)) v *= 0.35F;
         else v *= 0.25F * (costas ? 2 : 1);
         if (preso()) v *= 2;
+        ServerPlayer j = Sobrevivente.culpado(d);
+        if (j == null && d.getEntity() instanceof Sobrevivente s) j = s.chefe();
+        if (j == null && d.getEntity() instanceof Maquina q) j = q.chefe();
+        // A guarnição de um reino o machuca, mas não o derruba sozinha: falta quem comande a caçada.
+        if (j == null) v = Math.min(v * 0.08F, Math.max(0, getHealth() - getMaxHealth() * 0.12F));
         invulnerableTime = 0;
         float antes = getHealth();
         boolean ok = super.hurt(d, v);
         if (!ok) return false;
-        Entity e = d.getEntity();
-        ServerPlayer j = Sobrevivente.culpado(d);
-        if (j == null && e instanceof Sobrevivente s) j = s.chefe();
-        if (j == null && e instanceof Maquina q) j = q.chefe();
         if (j != null) danos.merge(j.getUUID(), antes - Math.max(0, getHealth()), Float::sum);
         if (costas && level() instanceof ServerLevel n && d.is(Arma.BALA)) n.sendParticles(ParticleTypes.SNEEZE, getX(), getY() + 6, getZ(), 6, 0.8, 0.8, 0.8, 0.05);
         return true;

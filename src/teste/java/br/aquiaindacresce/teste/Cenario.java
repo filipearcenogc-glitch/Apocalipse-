@@ -32,12 +32,15 @@ final class Cenario {
     private static final boolean TESTE = Boolean.getBoolean("neoforge.gameTestServer");
     /** Liga a população natural da ilha. */
     static boolean povoar;
+    /** Deixa passar só quem vem em tropa (caravana, emboscada), sem povoar os reinos em volta. */
+    static boolean tropas;
     static int nascidos;
     private static boolean meu;
 
     @SubscribeEvent
     static void nasceu(EntityJoinLevelEvent e) {
         if (povoar && e.getEntity() instanceof Sobrevivente) nascidos++;
+        if (tropas && e.getEntity() instanceof Sobrevivente s && s.tropa) return;
         if (!TESTE || meu || povoar || e.getLevel().isClientSide) return;
         if (e.getEntity() instanceof Sobrevivente || e.getEntity() instanceof Infectado || e.getEntity() instanceof Bicho || e.getEntity() instanceof br.aquiaindacresce.guerra.Maquina q && !q.tropa && q.senhor == null) e.setCanceled(true);
     }
@@ -58,6 +61,7 @@ final class Cenario {
     static Mundo comecar(GameTestHelper h) {
         ServerLevel n = h.getLevel();
         povoar = false;
+        tropas = false;
         for (Boneco b : new ArrayList<>(Boneco.TODOS)) b.sair();
         for (Entity e : new ArrayList<>((Collection<Entity>) com.google.common.collect.Lists.newArrayList(n.getAllEntities()))) if (!(e instanceof net.minecraft.world.entity.player.Player)) e.discard();
         n.setDayTime(6000);

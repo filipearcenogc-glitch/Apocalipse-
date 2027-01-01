@@ -1,4 +1,4 @@
-# Aqui Ainda Cresce 0.15.0 (Minecraft 1.21.1, NeoForge 21.1.268)
+# Aqui Ainda Cresce 0.16.0 (Minecraft 1.21.1, NeoForge 21.1.268)
 
 ## Como testar
 1. **Extraia o ZIP** (botão direito, "Extrair tudo"). Abrir de dentro do ZIP não funciona.
@@ -7,7 +7,7 @@
    Se a pasta tiver espaço no nome, tudo roda numa cópia em `C:\aquiaindacresce`, e o .jar sai lá.
 3. Crie um mundo novo com o tipo "Padrão". Enquanto o mod estiver instalado, todo mundo novo do tipo Padrão é a ilha. A seed não muda nada.
 
-**Mundos da 0.7.0 até a 0.14.0 continuam valendo na 0.15.0.** Quem já tinha reino fica com ele, e quem servia um rei fica com o cargo. Para aplainar um reino antigo: trono, **Obras**, **Aplainar o terreno**. Mundo da 0.6.0 fica com pedaços velhos e novos misturados.
+**Mundos da 0.7.0 até a 0.15.0 continuam valendo na 0.16.0.** Quem já tinha reino fica com ele, e quem servia um rei fica com o cargo. Para aplainar um reino antigo: trono, **Obras**, **Aplainar o terreno**. Mundo da 0.6.0 fica com pedaços velhos e novos misturados.
 
 ## Coordenadas úteis (modo criativo)
 | Lugar | Comando |
@@ -287,6 +287,23 @@ Trono, **Obras**, **Produção**. Cinco prédios grandes, cada um com três tama
 - A oficina gasta 4 de metal por armadura, 12 de sucata por arma e 60 de metal por carro. Sem comida, ninguém produz.
 - **Aumentar** fica no mesmo lugar: troca o que era do tamanho antigo e não mexe no que você pôs. Baú com coisa dentro fica.
 - **Os reis também têm os cinco**, com os materiais da terra de cada um: a fazenda e a mina ficam fora dos muros. Crescem com o nível e a era, e o exército deles cresce junto. Matar o gado deles custa 4 de respeito por bicho.
+
+## Caravanas
+- Carroças andam de verdade pelas estradas, com condutor, guardas e carga tirada do depósito do reino. Aparecem no mapa (M) quando passam perto; as suas aparecem sempre.
+- **Mandar a sua:** trono, **Caravanas**. Escolha a vila, a carga, o que trazer e os guardas. Vila longe paga mais. Uma carroça por vez no começo, duas no nível 2 e três no nível 4.
+- **Escoltar:** fale com o condutor. Paga pelo caminho andado, mais 12 fichas por emboscada. Afastar-se demais encerra o trato.
+- **Comprar da carga:** comida, sucata e ferro mais baratos que na loja, até acabar o que há na carroça.
+- **Assaltar:** sem guardas, ou com medo de você, o condutor entrega tudo. O reino não esquece.
+- **Emboscadas:** bandidos e reis inimigos atacam as carroças, inclusive as suas. Ir junto é o jeito mais seguro de a carga voltar.
+
+## O Colosso
+- Depois do dia 12, quando alguém da ilha já tem fama, sai da cratera um infectado de nove blocos de altura. Ele vai de reino em reino, e o mapa mostra onde está.
+- O chão treme e os passos se ouvem de longe. O rádio avisa quando ele chega perto de um reino, e o seu também serve de alvo.
+- Ele derruba um pedaço da muralha, entra pelo buraco, pisa em quem achar e leva parte da comida e da sucata. Depois segue para o próximo.
+- **Como derrubar:** bala quase não fura; explosivo sim. As costas, onde estão os tumores acesos, são o ponto fraco.
+- **Armadilha de Vergalhão:** ponha na estrada, no caminho dele. Presa no pé, ela o põe de joelhos por 12 segundos, e tudo dói o dobro.
+- **Prêmio:** fama, respeito, fichas e o **Coração do Colosso** para quem mais feriu. Com ele se faz o **Punho do Colosso**, ou se mostra ao povo no trono: a tensão some e chega gente.
+- Outro nasce tempos depois, mais forte.
 
 ## A coroa da ilha
 

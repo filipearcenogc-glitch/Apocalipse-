@@ -1,8 +1,15 @@
 # Progresso
 
-## Estado: 0.15.0 "guerra"
-Passou em 64 testes dentro do jogo, nos testes de regras, no cliente com fotos e num servidor NeoForge 21.1.268 limpo só com o `.jar`.
-Mundos da 0.7.0 até a 0.14.0 continuam valendo.
+## Estado: 0.16.0 "estradas"
+Passou em 69 testes dentro do jogo, nos testes de regras, no cliente com fotos e num servidor NeoForge 21.1.268 limpo só com o `.jar`.
+Mundos da 0.7.0 até a 0.15.0 continuam valendo.
+
+## O que entrou na 0.16.0 (ideias 2 e 4 aprovadas pelo Filipe)
+- **Caravanas**: caminho em `mundo/Estradas`, regras em `poder/Caravana` e `Mundo` (`enviar`, `andar`, `trocar`, `entregar`, `perder`), corpo em `gente/Carroca` e `gente/Caravanas`. Sem ninguém a 88 blocos, anda só na conta. Trocam com as vilas, porque ninguém é aliado de ninguém.
+- **Colosso**: regras em `poder/Colosso` e `Mundo` (`despertar`, `andarColosso`, `seguirAdiante`), corpo em `gente/Gigante`, rumo e cerco em `gente/Rastro`. Não atravessa muralha de pé (`Gigante.barrado`): abre brecha com `Brechas.estourar` e sai por ela.
+- Jogador em modo espectador não conta como presença: a carroça e o Colosso somem para ele.
+- Modelos em `ferramentas/maquinas.py` e `ferramentas/armas.py`. Nesse segundo, o giro é em passos de 22,5 graus.
+- Comandos de teste: `/reino caravana <reino>`, `/reino emboscada`, `/reino colosso`.
 
 ## O que entrou na 0.15.0 (pedido do Filipe: guerra dos reis e reinos deles à vista)
 - **Batalhas**: regras em `poder/Encontro` e `Mundo` (`batalha`, `campo`, `resolver`, `encerrar`), exércitos em `gente/Frente`. Um reino só tem uma batalha marcada por vez. Sem ninguém a 90 blocos, decide na conta às 12500 do dia.

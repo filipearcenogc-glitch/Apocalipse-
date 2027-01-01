@@ -1978,7 +1978,7 @@ public final class TestesDaIlha {
         ServerLevel n = h.getLevel();
         comecar(h);
         long receitas = n.getRecipeManager().getRecipes().stream().filter(r -> r.id().getNamespace().equals(AquiAindaCresce.ID)).count();
-        igual(receitas, 91L, "receitas carregadas");
+        igual(receitas, 93L, "receitas carregadas");
         for (var r : n.getRecipeManager().getRecipes()) if (r.id().getNamespace().equals(AquiAindaCresce.ID)) ok(!r.value().getResultItem(n.registryAccess()).isEmpty(), "receita vazia " + r.id());
         for (String s : List.of("carro", "ruina", "reino", "nucleo", "hospital", "militar", "acampamento", "saque", "mercado", "bunker", "navio")) {
             var t = n.getServer().reloadableRegistries().getLootTable(ResourceKey.create(Registries.LOOT_TABLE, AquiAindaCresce.id("chests/" + s)));
@@ -2058,6 +2058,9 @@ public final class TestesDaIlha {
                 r.carros = 3;
                 js.add(jogador(n, "Visita" + id, salaDoRei(n, r).south(5)));
                 js.get(0).setInvulnerable(true);
+            }).thenExecuteAfter(20, () -> {
+                // Carro que outro teste deixou gravado no chão volta sem motorista e não conta.
+                n.getEntitiesOfClass(br.aquiaindacresce.guerra.Carro.class, new AABB(new BlockPos(r.x, r.y, r.z)).inflate(r.raio + 60)).forEach(net.minecraft.world.entity.Entity::discard);
                 Cenario.povoar = true;
             }).thenExecuteAfter(120, () -> {
                 List<Sobrevivente> v = vigias(n, r);
@@ -2071,7 +2074,7 @@ public final class TestesDaIlha {
                 lido.load(salvo);
                 ok(lido.vigia, "continua vigia depois de carregar o mundo");
                 for (Sobrevivente q : v) ok(q.getY() >= r.y + 3.5 && !q.isInWall() && q.getMainHandItem().getItem() instanceof Arma, "vigia de " + r.nome + " devia estar em cima do muro: " + q.position());
-                ok(c.size() >= Math.min(portoes, 3) - 1 && c.size() >= 1 && c.stream().allMatch(q -> q.getFirstPassenger() != null), "carros diante de " + r.nome + ": " + c.size());
+                ok(c.size() >= Math.min(portoes, 3) - 1 && c.size() >= 1 && c.stream().allMatch(q -> q.getFirstPassenger() != null), "carros diante de " + r.nome + ": " + c.stream().map(q -> q.blockPosition().toShortString() + " idade " + q.tickCount + " tropa " + q.tropa + " motorista " + q.getFirstPassenger()).toList());
                 igual(portoesFechados(n, r), 0, "de dia o portão de " + r.nome + " fica aberto");
                 n.setDayTime(15000);
                 js.get(0).ir(r.x + 0.5, r.y + 60, r.z + 0.5);
@@ -3132,7 +3135,7 @@ public final class TestesDaIlha {
     public static void escoltar_uma_caravana_ate_a_feira(GameTestHelper h) {
         ServerLevel n = h.getLevel();
         Mundo m = Cenario.comecar(h);
-        Cenario.povoar = true;
+        Cenario.tropas = true;
         var c = saiu(m, "A", 3);
         c.feito = 300;
         Boneco j = jogador(n, "Escolta", naEstrada(n, m, c, 303));
@@ -3181,7 +3184,7 @@ public final class TestesDaIlha {
         .thenIdle(60).thenExecute(() -> {
             ok(c.feito > antes[0] + 4, "continua viagem sem ninguém olhando");
             ok(n.getEntitiesOfClass(br.aquiaindacresce.gente.Carroca.class, new AABB(-4000, -64, -4000, 4000, 400, 4000)).isEmpty(), "nenhuma carroça esquecida");
-            Cenario.povoar = false;
+            Cenario.tropas = false;
         }).thenSucceed();
     }
 
@@ -3189,7 +3192,7 @@ public final class TestesDaIlha {
     public static void assaltar_uma_caravana(GameTestHelper h) {
         ServerLevel n = h.getLevel();
         Mundo m = Cenario.comecar(h);
-        Cenario.povoar = true;
+        Cenario.tropas = true;
         var c = saiu(m, "B", 0);
         c.feito = 300;
         Boneco j = jogador(n, "Assaltante", naEstrada(n, m, c, 303));
@@ -3207,7 +3210,7 @@ public final class TestesDaIlha {
             ok(!m.caravanas.contains(c), "carga tomada");
             igual(br.aquiaindacresce.armas.Bolso.contar(j, Itens.RACAO.get()), 7, "60 de comida valem 7 rações");
             ok(m.respeito(j.getStringUUID(), "B") < respeito, "o reino não esquece");
-        }).thenWaitUntil(() -> ok(n.getEntitiesOfClass(br.aquiaindacresce.gente.Carroca.class, j.getBoundingBox().inflate(60)).isEmpty(), "a carroça vai embora")).thenExecute(() -> Cenario.povoar = false).thenSucceed();
+        }).thenWaitUntil(() -> ok(n.getEntitiesOfClass(br.aquiaindacresce.gente.Carroca.class, j.getBoundingBox().inflate(60)).isEmpty(), "a carroça vai embora")).thenExecute(() -> Cenario.tropas = false).thenSucceed();
     }
 
     @GameTest(templateNamespace = "aac_teste", template = V, batch = "caravana3", timeoutTicks = 200)
@@ -3269,6 +3272,10 @@ public final class TestesDaIlha {
         }).thenWaitUntil(() -> ok(br.aquiaindacresce.gente.Rastro.corpo().preso(), "preso na armadilha")).thenExecute(() -> {
             var g = br.aquiaindacresce.gente.Rastro.corpo();
             ok(n.getEntitiesOfClass(br.aquiaindacresce.gente.Gigante.class, g.getBoundingBox()).size() == 1, "um só");
+            v[0] = g.getHealth();
+            for (int k = 0; k < 400; k++) g.hurt(n.damageSources().explosion(null, null), 100);
+            ok(g.isAlive() && g.getHealth() < v[0], "sem um jogador por trás, ninguém o derruba: " + g.getHealth());
+            g.setHealth(g.getMaxHealth());
             v[0] = g.getHealth();
             n.explode(j, g.getX() + 3, g.getY() + 2, g.getZ(), 3, net.minecraft.world.level.Level.ExplosionInteraction.NONE);
             System.out.println("[colosso] foguete de verdade, preso: " + (v[0] - g.getHealth()));
