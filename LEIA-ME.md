@@ -1,4 +1,4 @@
-# Aqui Ainda Cresce 0.13.0 (Minecraft 1.21.1, NeoForge 21.1.268)
+# Aqui Ainda Cresce 0.14.0 (Minecraft 1.21.1, NeoForge 21.1.268)
 
 ## Como testar
 1. **Extraia o ZIP** (botão direito, "Extrair tudo"). Abrir de dentro do ZIP não funciona.
@@ -7,7 +7,7 @@
    Se a pasta tiver espaço no nome, tudo roda numa cópia em `C:\aquiaindacresce`, e o .jar sai lá.
 3. Crie um mundo novo com o tipo "Padrão". Enquanto o mod estiver instalado, todo mundo novo do tipo Padrão é a ilha. A seed não muda nada.
 
-**Mundos da 0.7.0 até a 0.12.0 continuam valendo na 0.13.0.** Quem já tinha reino fica com ele, e quem servia um rei fica com o cargo. Para aplainar um reino antigo: trono, **Obras**, **Aplainar o terreno**. Mundo da 0.6.0 fica com pedaços velhos e novos misturados.
+**Mundos da 0.7.0 até a 0.13.0 continuam valendo na 0.14.0.** Quem já tinha reino fica com ele, e quem servia um rei fica com o cargo. Para aplainar um reino antigo: trono, **Obras**, **Aplainar o terreno**. Mundo da 0.6.0 fica com pedaços velhos e novos misturados.
 
 ## Coordenadas úteis (modo criativo)
 | Lugar | Comando |
@@ -217,6 +217,35 @@ Rei temido não precisa exigir joelhos: eles mandam um **enviado** ao seu trono.
 - **Aceitar**: presente na hora e tributo todo dia. **Exigir o dobro**: só com fama 75 ou o dobro da força; senão ele vai embora. **Mandar embora**: passam 6 dias sem tentar de novo.
 - **Matar o enviado** mancha o seu nome e traz um ataque deles.
 - **Medo não é lealdade**: se a sua fama cair abaixo de 30, ou o seu exército ficar menor que o deles, eles podem voltar para a guerra. Quem traiu você nunca manda enviado.
+
+## Seu rival
+
+Com fama 20, um caçador com nome começa a perguntar por você nas estradas.
+
+- **Ele avisa antes**: "Alguém está seguindo você". Segundos depois chega por trás, com o bando. Nunca ataca dentro de um reino.
+- **Quase morto, ele foge na fumaça** e volta dias depois, mais forte e com a marca do que você usou: bala, fogo, explosão, lâmina, queda ou infectado. Essa mesma coisa passa a machucá-lo menos, e ele comenta a última luta.
+- Escapa três vezes. **Na quarta ele morre**: fama +15, fichas, peças e a arma dele. Dias depois vem o irmão.
+- Se ele matar você, cresce e sai contando por aí.
+
+## Noites de terror
+
+A primeira vem entre o 5º e o 10º dia, e depois a cada 7 a 12 dias. O rádio avisa na véspera e na manhã do dia.
+
+- À noite toca a sirene, a neblina fecha e a horda vem em levas que engrossam com as horas. Ninguém consegue dormir.
+- **Eles seguem luz e barulho.** Tiro chama de 64 blocos; luz, de 40. Agachado no escuro, só quem esbarra em você acha você.
+- Dentro de um muro eles não surgem. Batem na porta, mas não quebram nada.
+- De pé até o sol nascer: fama +5.
+
+## O reino cresce à vista
+
+O reino que você fundou muda de cara a cada nível: barracas e fogo (1), lampiões (2), oficina com fumaça e bancas (3), estátua sua (4), bandeiras e praça cheia (5). Só ocupa chão natural vazio. O que você construiu não é tocado, e o que você desmontar não volta. Muito piso ou pouca área plana deixa sem lugar para as coisas surgirem.
+
+## A coroa da ilha
+
+- Com **4 dos 5 grandes reinos** sob a sua bandeira e o reino no nível 4, os que não se ajoelharam se juntam e marcham contra você em 2 dias. O menu do trono mostra quanto falta.
+- São **três levas**. Quem serve a você manda soldados para ajudar. Na última, o seu rival vem junto.
+- **Segurou o trono**: você vira **Senhor da Ilha**, com a Coroa da Ilha, estátua de ouro e tributo diário de todos. O jogo continua, e a coroa dura enquanto você tiver trono.
+- **Tomaram o trono**: metade dos vassalos larga você, mas o reino continua seu. Dá para tentar de novo 10 dias depois.
 
 ## As eras
 

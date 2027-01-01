@@ -37,7 +37,7 @@ public final class Fumacas {
     public static void desenhar(RenderLevelStageEvent e) {
         EstadoDoMapa m = EstadoDoMapa.atual;
         Minecraft mc = Minecraft.getInstance();
-        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER || m == null || mc.level == null) return;
+        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER || m == null || mc.level == null || Nevoa.densa()) return;
         Vec3 c = e.getCamera().getPosition();
         List<Coluna> l = new ArrayList<>();
         for (Lugares.Lugar q : Lugares.aoRedor(c.x, c.z, LONGE)) {

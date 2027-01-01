@@ -2669,7 +2669,7 @@ public final class TestesDaIlha {
         }).thenWaitUntil(() -> ok(r.vila == (1 << br.aquiaindacresce.obras.Vila.values().length) - 1, "tudo de pé: " + Integer.toBinaryString(r.vila))).thenExecute(() -> {
             meus.forEach((b, e) -> ok(n.getBlockState(b).equals(e), "o que é do jogador fica: " + b + " " + n.getBlockState(b)));
             BlockPos e = BlockPos.of(m.vagas.get("r:" + r.id + ":estatua"));
-            ok(n.getBlockState(e.above(5)).is(Blocks.PLAYER_HEAD), "a estátua tem o rosto do dono");
+            ok(n.getBlockState(e.above(6)).is(Blocks.PLAYER_HEAD), "a estátua tem o rosto do dono");
             BlockPos corpo = e.above(3);
             n.setBlockAndUpdate(e.above(4), Blocks.DIAMOND_BLOCK.defaultBlockState());
             br.aquiaindacresce.obras.Crescimento.dourar(n, m, r);

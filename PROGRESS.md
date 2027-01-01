@@ -1,8 +1,15 @@
 # Progresso
 
-## Estado: 0.13.0 "medo"
-Passou em 53 testes dentro do jogo, nos testes de regras, no cliente com fotos e num servidor NeoForge 21.1.268 limpo só com o `.jar`.
-Mundos da 0.7.0 até a 0.12.0 continuam valendo.
+## Estado: 0.14.0 "coroa"
+Passou em 58 testes dentro do jogo, nos testes de regras, no cliente com fotos e num servidor NeoForge 21.1.268 limpo só com o `.jar`.
+Mundos da 0.7.0 até a 0.13.0 continuam valendo.
+
+## O que entrou na 0.14.0 (ideias 2, 3, 4 e 5 aprovadas pelo Filipe)
+- **Rival**: regras em `poder/Rival`, corpo em `gente/Rivalidade`. Um por jogador, em `Mundo.rivais`. Cicatrizes em `Sobrevivente.marcas` e `ModeloDeGente`.
+- **Reino à vista**: desenhos em `obras/Vila`, colocação em `obras/Crescimento`. `Reino.vila` guarda o que já surgiu, para não voltar se for desmontado.
+- **Noite de terror**: `Mundo.marcarNoite`, `gente/Terror`, `rede/Neblina`, `cliente/Nevoa`. A sirene sai de `ferramentas/musicas.py sirene`.
+- **Coroa**: `Mundo.coroa` e `gente/Coroa`, três ondas em cima de `gente/Defesa`. Os Últimos Livres são o reino `VZ`, que só existe durante a guerra; listas para o jogador usam `Mundo.visiveis()`.
+- Comandos de teste: `/reino rival`, `/reino terror`, `/reino nivel <1-5>`, `/reino dominar`.
 
 ## O que entrou na 0.13.0 (pedido do Filipe: reinos que já têm aliados vêm por medo da fama)
 - **Enviados**: regras em `Mundo` (seção "medo": `teme`, `peso`, `aceitarEnviado`, `enviadoMorto`), gente e menu em `gente/Enviado`. A vaga `e:de:para` marca quem é enviado.

@@ -355,7 +355,7 @@ public final class Mundo {
             // Quem lidera é o grande que sobrou; se não sobrou nenhum, alguém sem terra.
             Reino lider = reinos.values().stream().filter(o -> GRANDES.contains(o.id) && relacao(o.id, r.id) == -1).findFirst().orElse(null);
             String chefe = lider == null ? nomeNovo(a) : lider.rei;
-            Reino l = new Reino(LIVRES, "Últimos Livres", chefe, Ideologia.MILITARISMO, 100000, 70, 100000, 1, 60, 0);
+            Reino l = new Reino(LIVRES, "Aliança dos Livres", chefe, Ideologia.MILITARISMO, 100000, 70, 100000, 1, 60, 0);
             l.nivel = 5;
             l.era = Math.min(Ramo.ULTIMA, r.era + 1);
             l.armaduras = l.armas = 60;

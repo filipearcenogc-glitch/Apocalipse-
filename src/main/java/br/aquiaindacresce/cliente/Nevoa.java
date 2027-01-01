@@ -20,6 +20,11 @@ public final class Nevoa {
     private static final float LONGE = 24;
     private static float grau;
 
+    /** Nada que está longe aparece mais. */
+    static boolean densa() {
+        return grau > 0.4F;
+    }
+
     @SubscribeEvent
     public static void tique(ClientTickEvent.Post e) {
         if (Minecraft.getInstance().isPaused()) return;

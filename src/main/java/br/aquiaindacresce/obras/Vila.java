@@ -11,7 +11,7 @@ public enum Vila {
     BARRACA_1(1, 2, 3), BARRACA_2(1, 2, 3), FOGO(1, 1, 2),
     POSTE_1(2, 0, 4), POSTE_2(2, 0, 4), POSTE_3(2, 0, 4), POSTE_4(2, 0, 4),
     OFICINA(3, 3, 9), BANCA_1(3, 1, 4), BANCA_2(3, 1, 4),
-    ESTATUA(4, 2, 7), POSTE_5(4, 0, 4), POSTE_6(4, 0, 4),
+    ESTATUA(4, 2, 8), POSTE_5(4, 0, 4), POSTE_6(4, 0, 4),
     BANDEIRA_1(5, 0, 7), BANDEIRA_2(5, 0, 7), BANCA_3(5, 1, 4);
 
     public final int nivel, lado, altura;
@@ -39,7 +39,8 @@ public enum Vila {
                 for (int z = -2; z <= 2; z++) por(p, 0, 3, z, pano);
                 por(p, 0, 1, -2, CERCA);
                 por(p, 0, 2, -2, CERCA);
-                por(p, 0, 1, -1, FENO);
+                // Sem feno: feno é cama, e quem tem casa dorme em casa.
+                por(p, 0, 1, -1, TAPETE);
                 por(p, 1, 1, -1, this == BARRACA_1 ? BARRIL : CALDEIRAO);
             }
             case FOGO -> {
@@ -77,7 +78,7 @@ public enum Vila {
                 for (int x : new int[] {-1, 1}) for (int y = 1; y <= 3; y++) por(p, x, y, -1, CERCA);
                 por(p, 0, 3, -1, TOCHA);
             }
-            case ESTATUA -> estatua(p, TIJOLO_PEDRA, BASALTO, FERRO_BLOCO);
+            case ESTATUA -> estatua(p, TIJOLO_PEDRA, BASALTO, MURETA);
             case BANDEIRA_1, BANDEIRA_2 -> {
                 for (int y = 1; y <= 7; y++) por(p, 0, y, 0, y == 1 ? PEDREGULHO : CERCA);
             }
@@ -105,10 +106,9 @@ public enum Vila {
         // Pernas, tronco com braços abertos e a arma erguida.
         por(p, 0, 3, 0, corpo);
         por(p, 0, 4, 0, corpo);
-        por(p, -1, 4, 0, corpo);
-        por(p, 1, 4, 0, corpo);
-        por(p, 1, 5, 0, arma);
-        por(p, 1, 6, 0, PARA_RAIOS);
+        for (int x = -1; x <= 1; x++) por(p, x, 5, 0, corpo);
+        por(p, 1, 6, 0, arma);
+        por(p, 1, 7, 0, PARA_RAIOS);
         for (int l : new int[] {-2, 2}) for (int k : new int[] {-2, 2}) por(p, l, 1, k, TOCHA);
     }
 

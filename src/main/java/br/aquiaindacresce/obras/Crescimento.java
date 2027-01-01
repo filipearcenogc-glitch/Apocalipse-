@@ -44,7 +44,7 @@ public final class Crescimento {
 
     public static void segundo(ServerLevel n, Mundo m) {
         for (Reino r : m.reinos.values()) {
-            if (!r.novo() || !r.deJogador() || Terreno.pendente(r) || ESPERA.getOrDefault(r.id, 0L) > n.getGameTime()) continue;
+            if (!r.novo() || !r.deJogador() || Terreno.pendente(r) || br.aquiaindacresce.gente.Defesa.sobAtaque(r) || ESPERA.getOrDefault(r.id, 0L) > n.getGameTime()) continue;
             ServerPlayer j = n.getServer().getPlayerList().getPlayer(UUID.fromString(r.dono));
             if (j == null || j.level() != n || j.distanceToSqr(r.x, r.y, r.z) > 60 * 60) continue;
             boolean fez = false, falta = false;
@@ -146,7 +146,7 @@ public final class Crescimento {
     }
 
     private static void cabeca(ServerLevel n, Reino r, BlockPos b, GameProfile quem) {
-        BlockPos c = b.above(5);
+        BlockPos c = b.above(6);
         // Olha para o trono.
         int giro = Math.floorMod(Math.round((float) Math.toDegrees(Math.atan2(r.z - b.getZ(), r.x - b.getX())) + 90) * 16 / 360, 16);
         n.setBlock(c, Blocks.PLAYER_HEAD.defaultBlockState().setValue(SkullBlock.ROTATION, giro), 3);
