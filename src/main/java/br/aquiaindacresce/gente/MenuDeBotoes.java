@@ -65,7 +65,7 @@ public final class MenuDeBotoes {
     }
 
     /** Guarda a fala para aparecer na própria conversa. */
-    static void respondeu(ServerPlayer j, String texto) {
+    public static void respondeu(ServerPlayer j, String texto) {
         if (j.getUUID().equals(agindo)) RESPOSTAS.put(j.getUUID(), texto);
     }
 

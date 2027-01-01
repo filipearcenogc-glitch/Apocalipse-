@@ -107,9 +107,10 @@ public final class Poder {
             if (j != null) j.sendSystemMessage(Component.literal(t).withStyle(ChatFormatting.AQUA));
         });
         for (Mundo.Noticia x : m.dia(new Random(n.getRandom().nextLong()), protegidos)) {
-            anunciar(s, x.texto());
+            if (x.tipo() != Mundo.Tipo.RECRUTA) anunciar(s, x.texto());
             Reino alvo = m.reinos.get(x.outro());
             if (x.tipo() == Mundo.Tipo.ENVIADO && alvo != null) Enviado.avisar(s, m, alvo);
+            if (x.tipo() == Mundo.Tipo.RECRUTA) alistar(n, m, m.reinos.get(x.reino()));
             if (x.tipo() == Mundo.Tipo.ERA) Pesquisa.chegou(s, m.reinos.get(x.reino()));
             if (x.tipo() == Mundo.Tipo.ATAQUE && alvo != null) cerco(n, m.reinos.get(x.reino()), alvo);
             if (x.tipo() == Mundo.Tipo.GOLPE && x.outro().equals("@")) golpe(n, m.reinos.get(x.reino()));
@@ -127,6 +128,20 @@ public final class Poder {
             Corte.pagar(j, m);
             Rivalidade.dia(j, m);
         }
+    }
+
+    /** Sai do quartel um aliado já treinado. Só quando o dono está em casa para receber. */
+    private static void alistar(ServerLevel n, Mundo m, Reino r) {
+        ServerPlayer j = r == null ? null : dono(n.getServer(), r);
+        int[] v = r == null ? null : r.predios.get(br.aquiaindacresce.poder.Predio.QUARTEL);
+        if (j == null || v == null) return;
+        Sobrevivente s = Populacao.criar(n, v[1], v[3] + 6, Papel.ANDARILHO, "");
+        if (s == null) return;
+        s.virarAliado(j);
+        s.seguindo = false;
+        s.treino = 2 * v[0];
+        s.restrictTo(s.blockPosition(), 12);
+        j.sendSystemMessage(Component.literal(s.nomeCurto() + " se alistou no quartel e está às suas ordens").withStyle(ChatFormatting.GREEN));
     }
 
     /** O rei jogador, se estiver vivo e dentro ou perto do próprio reino. */

@@ -28,6 +28,7 @@ public final class Planta {
             case HORTA -> horta(o, p);
             case PRISAO -> prisao(o, p);
             case CAMPO -> campo(o, p);
+            case FABRICA, FAZENDA, MINA, OFICINA, QUARTEL -> Industria.desenhar(o, o.projeto.predio, p);
         }
         return p;
     }
@@ -36,7 +37,7 @@ public final class Planta {
         return (int) Math.ceil(desenhar(o).stream().filter(q -> !q.abrir).count() / (double) BLOCOS_POR_UNIDADE);
     }
 
-    private static Bloco parede(Obra o, int x, int y, int z) {
+    static Bloco parede(Obra o, int x, int y, int z) {
         return switch (o.nivel) {
             case 0 -> TRONCO;
             case 1 -> Ruido.acaso(x, y, z, 40) < 0.6 ? SUCATA : CHAPA;
@@ -44,7 +45,7 @@ public final class Planta {
         };
     }
 
-    private static Bloco piso(Obra o) {
+    static Bloco piso(Obra o) {
         return o.nivel == 0 ? TABUA : CHAPA;
     }
 
@@ -109,7 +110,7 @@ public final class Planta {
     // ---------------------------------------------------------------- construções
 
     /** Nivela o chão sob a construção: completa os buracos e tira o mato. */
-    private static void base(Obra o, List<Peca> p, int mx, int mz, int alt, Bloco chao) {
+    static void base(Obra o, List<Peca> p, int mx, int mz, int alt, Bloco chao) {
         for (int dx = -mx; dx <= mx; dx++)
             for (int dz = -mz; dz <= mz; dz++) {
                 int x = o.x + dx, z = o.z + dz;

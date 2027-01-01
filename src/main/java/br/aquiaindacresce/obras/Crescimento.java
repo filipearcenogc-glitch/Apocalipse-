@@ -5,6 +5,7 @@ import br.aquiaindacresce.mundo.Bloco;
 import br.aquiaindacresce.mundo.Gerador;
 import br.aquiaindacresce.mundo.Pedaco;
 import br.aquiaindacresce.poder.Mundo;
+import br.aquiaindacresce.poder.Predio;
 import br.aquiaindacresce.poder.Reino;
 import com.mojang.authlib.GameProfile;
 import java.util.HashMap;
@@ -74,6 +75,14 @@ public final class Crescimento {
         double d = Double.MAX_VALUE;
         for (ServerPlayer j : n.players()) d = Math.min(d, Math.hypot(j.getX() - r.x, j.getZ() - r.z));
         if (d > r.raio + 70 || br.aquiaindacresce.gente.Vigilancia.alarmado(n, r)) return;
+        for (Predio k : Predio.values()) {
+            int tem = r.predios.containsKey(k) ? r.predios.get(k)[0] : 0;
+            // Trono de jogador: quem manda crescer é ele.
+            if (r.deJogador() || tem >= k.alvo(r)) continue;
+            boolean fez = erguer(n, r, k);
+            ESPERA.put(r.id, n.getGameTime() + (fez ? d > r.raio ? 15 : RITMO * 20 : 1200));
+            if (fez) return;
+        }
         for (Marco k : Marco.values()) {
             if (!k.merece(r) || (r.vila & k.bit()) != 0) continue;
             boolean fez = erguer(n, r, k);
@@ -86,24 +95,71 @@ public final class Crescimento {
         }
     }
 
+    /** Ergue o prédio, ou aumenta o que já existe. Devolve false quando não há lugar. */
+    public static boolean erguer(ServerLevel n, Reino r, Predio k) {
+        int[] v = r.predios.get(k);
+        if (v != null) {
+            if (!n.hasChunk(v[1] - 5 >> 4, v[3] - 5 >> 4) || !n.hasChunk(v[1] + 5 >> 4, v[3] + 5 >> 4)) return false;
+            Map<BlockPos, Bloco> antes = new HashMap<>();
+            for (Planta.Peca p : doRei(r, k, v[0], v[1], v[2], v[3])) antes.put(new BlockPos(p.x(), p.y(), p.z()), p.bloco());
+            for (Planta.Peca p : doRei(r, k, v[0] + 1, v[1], v[2], v[3])) {
+                BlockPos b = new BlockPos(p.x(), p.y(), p.z());
+                BlockState e = n.getBlockState(b);
+                // O que alguém pôs ou trocou ali fica como está.
+                if (e.canBeReplaced() || antes.containsKey(b) && e.is(GeradorDaIlha.estado(antes.get(b)).getBlock())) n.setBlock(b, GeradorDaIlha.estado(p.bloco()), 2);
+            }
+            v[0]++;
+            pronto(n, new BlockPos(v[1], v[2], v[3]), Industria.LADO, 8);
+            return true;
+        }
+        BlockPos b = lugar(n, r, k.ordinal() * 67 + 11, Industria.LADO, Industria.altura(2));
+        if (b == null) return false;
+        for (Planta.Peca p : doRei(r, k, 1, b.getX(), b.getY(), b.getZ())) n.setBlock(new BlockPos(p.x(), p.y(), p.z()), GeradorDaIlha.estado(p.bloco()), 2);
+        pronto(n, b, Industria.LADO, 8);
+        r.predios.put(k, new int[] {1, b.getX(), b.getY(), b.getZ()});
+        return true;
+    }
+
+    /** A mesma planta, com os materiais da terra dele. */
+    private static List<Planta.Peca> doRei(Reino r, Predio k, int tamanho, int x, int y, int z) {
+        Obra o = new Obra(r.id, Projeto.de(k), tamanho - 1, 0, x, y, z);
+        o.plano = true;
+        Marco.Tema t = Marco.tema(r.id);
+        return Planta.desenhar(o).stream().filter(p -> !p.abrir()).map(p -> new Planta.Peca(p.x(), p.y(), p.z(), switch (p.bloco()) {
+            case TRONCO, SUCATA -> t.parede();
+            case CHAPA, TABUA -> t.detalhe();
+            case LA_VERMELHA -> t.pano();
+            case TOCHA -> t.luz();
+            default -> p.bloco();
+        }, false)).toList();
+    }
+
+    private static void pronto(ServerLevel n, BlockPos b, int lado, int altura) {
+        for (LivingEntity e : n.getEntitiesOfClass(LivingEntity.class, new AABB(b).inflate(lado, altura, lado))) e.teleportTo(b.getX() + lado + 1.5, b.getY() + 1, b.getZ() + lado + 1.5);
+        n.sendParticles(ParticleTypes.CLOUD, b.getX() + 0.5, b.getY() + 2, b.getZ() + 0.5, 50, lado * 0.6, altura * 0.25, lado * 0.6, 0.02);
+        n.playSound(null, b, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 1, 0.7F);
+    }
+
     /** Ergue um marco num lugar aberto dentro dos muros. Devolve false quando não há. */
     public static boolean erguer(ServerLevel n, Reino r, Marco k) {
+        BlockPos b = lugar(n, r, k.ordinal() * 53, k.lado, k.altura);
+        if (b == null) return false;
+        for (Planta.Peca p : k.blocos(Marco.tema(r.id))) n.setBlock(b.offset(p.x(), p.y(), p.z()), GeradorDaIlha.estado(p.bloco()), 3);
+        pronto(n, b, k.lado, k.altura);
+        r.vila |= k.bit();
+        return true;
+    }
+
+    private static BlockPos lugar(ServerLevel n, Reino r, int sorte, int lado, int altura) {
         Map<Long, Pedaco> gerados = new HashMap<>();
-        for (int d = 11 + k.lado; d <= r.raio * 0.72; d += 2) {
-            int voltas = 8 * d, comeco = (k.ordinal() * 53 + r.id.charAt(0) * 17) % voltas;
-            for (int i = 0; i < voltas; i += 2) {
+        for (int d = 9 + lado; d <= r.raio * 0.8 - lado; d++) {
+            int voltas = 8 * d, comeco = (sorte + r.id.charAt(0) * 17) % voltas;
+            for (int i = 0; i < voltas; i++) {
                 int[] q = anel(d, (comeco + i * 5) % voltas);
-                if (!aberto(n, r, k, q[0], q[1], gerados)) continue;
-                BlockPos b = new BlockPos(r.x + q[0], piso(r), r.z + q[1]);
-                for (LivingEntity e : n.getEntitiesOfClass(LivingEntity.class, new AABB(b).inflate(k.lado, k.altura, k.lado))) e.teleportTo(b.getX() + k.lado + 1.5, b.getY() + 1, b.getZ() + k.lado + 1.5);
-                for (Planta.Peca p : k.blocos(Marco.tema(r.id))) n.setBlock(b.offset(p.x(), p.y(), p.z()), GeradorDaIlha.estado(p.bloco()), 3);
-                n.sendParticles(ParticleTypes.CLOUD, b.getX() + 0.5, b.getY() + 2, b.getZ() + 0.5, 50, k.lado * 0.6, k.altura * 0.25, k.lado * 0.6, 0.02);
-                n.playSound(null, b, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 1, 0.7F);
-                r.vila |= k.bit();
-                return true;
+                if (aberto(n, r, lado, altura, q[0], q[1], gerados)) return new BlockPos(r.x + q[0], piso(r), r.z + q[1]);
             }
         }
-        return false;
+        return null;
     }
 
     /** Nos cinco grandes o trono fica afundado no chão; nas vilas, em cima dele. */
@@ -112,8 +168,8 @@ public final class Crescimento {
     }
 
     /** Chão do próprio reino, a céu aberto, sem nada de ninguém e fora do caminho de quem trabalha ali. */
-    private static boolean aberto(ServerLevel n, Reino r, Marco k, int dx, int dz, Map<Long, Pedaco> gerados) {
-        int l = k.lado, chao = piso(r);
+    private static boolean aberto(ServerLevel n, Reino r, int l, int altura, int dx, int dz, Map<Long, Pedaco> gerados) {
+        int chao = piso(r);
         if (Math.min(Math.abs(dx), Math.abs(dz)) <= l + 3) return false;
         // Mercadores, carro de guarda, soldados e canhões.
         if (dz > 11 - l && dz < 21 + l && dx > -9 - l && dx < 11 + l || Math.max(Math.abs(dx + 9), Math.abs(dz - 18)) < l + 5) return false;
@@ -137,7 +193,7 @@ public final class Crescimento {
             Pedaco g = gerados.computeIfAbsent(net.minecraft.world.level.ChunkPos.asLong(x >> 4, z >> 4), c -> Gerador.gerar(x >> 4, z >> 4));
             if (!n.getBlockState(p.set(x, chao, z)).is(GeradorDaIlha.estado(g.ler(x, chao, z)).getBlock())) return false;
         }
-        for (LivingEntity e : n.getEntitiesOfClass(LivingEntity.class, new AABB(r.x + dx - l - 1, r.y, r.z + dz - l - 1, r.x + dx + l + 2, r.y + k.altura + 1, r.z + dz + l + 2)))
+        for (LivingEntity e : n.getEntitiesOfClass(LivingEntity.class, new AABB(r.x + dx - l - 1, r.y, r.z + dz - l - 1, r.x + dx + l + 2, r.y + altura + 1, r.z + dz + l + 2)))
             if (e instanceof net.minecraft.world.entity.player.Player || e instanceof br.aquiaindacresce.guerra.Maquina) return false;
         return true;
     }

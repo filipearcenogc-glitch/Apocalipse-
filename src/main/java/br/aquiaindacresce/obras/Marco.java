@@ -9,7 +9,7 @@ import java.util.List;
 
 /** O que os reis da ilha erguem dentro dos muros quando sobem de nível ou descobrem uma era. Cada um com os materiais da sua terra. */
 public enum Marco {
-    PAIOL(0, 1, 2, 4), FORNO(0, 2, 2, 11), GUINDASTE(0, 3, 3, 13), TORRE(0, 4, 2, 18),
+    TORRE(0, 4, 2, 18),
     ESTATUA(4, 0, 2, 9), BANCA_1(4, 0, 1, 4),
     BANDEIRA_1(5, 0, 2, 9), BANDEIRA_2(5, 0, 2, 9), PIRA(5, 0, 2, 4), BANCA_2(5, 0, 1, 4);
 
@@ -49,44 +49,6 @@ public enum Marco {
     public List<Planta.Peca> blocos(Tema t) {
         List<Planta.Peca> p = new ArrayList<>();
         switch (this) {
-            case PAIOL -> {
-                // Trincheira de sacos, barris de pólvora e alvo para treinar.
-                for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) {
-                    boolean borda = Math.abs(x) == 2 || Math.abs(z) == 2, canto = Math.abs(x) == 2 && Math.abs(z) == 2;
-                    if (canto) for (int y = 1; y <= 3; y++) por(p, x, y, z, t.poste);
-                    else if (borda && !(z == 2 && x == 0)) por(p, x, 1, z, SACO);
-                    por(p, x, 4, z, borda ? t.detalhe : t.pano);
-                }
-                por(p, -1, 1, -1, BARRIL);
-                por(p, -1, 2, -1, BARRIL);
-                por(p, 0, 1, -1, BARRIL);
-                por(p, 1, 1, -1, BONECO);
-                por(p, 1, 3, 1, t.luz);
-            }
-            case FORNO -> {
-                for (int y = 1; y <= 3; y++) for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) {
-                    if (Math.abs(x) == 2 && Math.abs(z) == 2) continue;
-                    por(p, x, y, z, y == 2 && (x == 0 || z == 0) && Math.abs(x) + Math.abs(z) == 2 ? MAGMA : y == 1 && z == 2 && x == 0 ? FORNALHA : y == 3 ? t.detalhe : t.parede);
-                }
-                for (int y = 4; y <= 9; y++) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) if (Math.abs(x) + Math.abs(z) <= (y < 6 ? 2 : 1)) por(p, x, y, z, y % 3 == 0 ? t.detalhe : TIJOLO);
-                por(p, 0, 10, 0, FENO);
-                por(p, 0, 11, 0, BRASEIRO_ALTO);
-            }
-            case GUINDASTE -> {
-                for (int x = -3; x <= -1; x++) for (int z = -1; z <= 1; z++) por(p, x, 1, z, t.detalhe);
-                for (int y = 2; y <= 12; y++) por(p, -2, y, 0, y % 4 == 0 ? t.parede : FERRO_BLOCO);
-                for (int x = -3; x <= 3; x++) por(p, x, 11, 0, x == -3 ? t.parede : CHAPA);
-                por(p, -2, 13, 0, t.luz == TOCHA ? LUZ : t.luz);
-                for (int y = 6; y <= 10; y++) por(p, 2, y, 0, CORRENTE);
-                // O que ele está montando: um casco de carro de guerra.
-                for (int z = -2; z <= 2; z++) for (int x = 1; x <= 3; x++) {
-                    boolean roda = Math.abs(z) == 1 && x != 2;
-                    por(p, x, 1, z, roda ? CONCRETO_PRETO : SUCATA);
-                    if (Math.abs(z) < 2) por(p, x, 2, z, z == 1 ? VIDRO : CHAPA);
-                }
-                por(p, 2, 5, 0, FERRO_BLOCO);
-                por(p, 2, 3, -1, TORRETA);
-            }
             case TORRE -> {
                 // Vista do outro lado do muro: é para isso que ela serve.
                 for (int y = 1; y <= 15; y++) {
@@ -135,7 +97,7 @@ public enum Marco {
                 for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) {
                     int d = Math.abs(x) + Math.abs(z);
                     if (d <= 2) por(p, x, 1, z, t.parede);
-                    if (d <= 1) por(p, x, 2, z, d == 0 ? FENO : t.detalhe);
+                    if (d <= 1) por(p, x, 2, z, t.detalhe);
                 }
                 por(p, 0, 3, 0, BRASEIRO_ALTO);
                 for (int[] c : new int[][] {{2, 0}, {-2, 0}, {0, 2}, {0, -2}}) por(p, c[0], 2, c[1], t.luz);

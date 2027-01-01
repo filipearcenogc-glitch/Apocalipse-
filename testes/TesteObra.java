@@ -13,7 +13,11 @@ public class TesteObra{static Map<Long,Pedaco> m=new HashMap<>();static Pedaco p
   Obra m=new Obra("R1",Projeto.MURALHA,1,16,1000,70,1000);m.plano=true;int min=99,max=0;for(var p:Planta.desenhar(m))if(!p.abrir())min=Math.min(min,p.y());ok(min==70||min==69,"muralha enterrada: "+min);
   Obra c=new Obra("R1",Projeto.CASA,0,0,1010,69,1010);c.plano=true;for(var p:Planta.desenhar(c))ok(p.abrir()||p.y()>=69,"casa enterrada");ok(Obra.ler(c.salvar().split("\t")).plano,"salvar plano");
   ok(Terreno.recusa(r,1010,1010,69)==null&&Terreno.recusa(r,1020,1000,69)!=null&&Terreno.recusa(r,1010,1010,72)!=null,"lugar da obra");}
- public static void main(String[] a)throws Exception{terreno();int cx=1200,cz=700,y=Ilha.altura(cx,cz)+1;
+ static void industria(){for(Projeto t:Projeto.values())if(t.predio!=null){Set<String> antes=new HashSet<>();for(int n=0;n<3;n++){Obra o=new Obra("R1",t,n,0,1000,70,1000);o.plano=true;Map<String,Bloco> v=new HashMap<>();int alto=0;for(var q:Planta.desenhar(o))if(!q.abrir()){ok(v.put(q.x()+","+q.y()+","+q.z(),q.bloco())==null,t+" repete");ok(Math.abs(q.x()-1000)<=4&&Math.abs(q.z()-1000)<=4&&q.y()>=70,t+" fora");alto=Math.max(alto,q.y()-70);}
+   ok(alto<=Industria.altura(n),t+" alto "+alto);ok(v.keySet().containsAll(antes),t+" "+n+" perde bloco ao crescer");ok(v.size()>antes.size()||n==0,t+" nao cresce");antes=new HashSet<>(v.keySet());
+   for(var p:Industria.postos(t.predio)){Bloco b=v.get((1000+p.x())+",71,"+(1000+p.z())),c=v.get((1000+p.x())+",72,"+(1000+p.z()));ok((b==null||b==Bloco.TRILHO_Z||b==Bloco.TRIGO)&&c==null,t+" "+n+" posto tapado "+p+" "+b+" "+c);}
+   System.out.println(o.nome()+" custo "+Planta.custo(o)+" altura "+alto);}}}
+ public static void main(String[] a)throws Exception{industria();terreno();int cx=1200,cz=700,y=Ilha.altura(cx,cz)+1;
   for(int n=0;n<3;n++)for(int t:new int[]{16,26,38}){Obra o=new Obra("R1",Projeto.MURALHA,n,t,cx,y,cz);int c=Planta.custo(o);System.out.println(o.nome()+" "+t+" custo "+c);}
   por(new Obra("R1",Projeto.MURALHA,1,26,cx,y,cz));Projeto[] ps={Projeto.TORRE,Projeto.CASA,Projeto.HORTA,Projeto.PRISAO,Projeto.CAMPO,Projeto.CASA};int[][] l={{-14,-14},{0,-15},{14,-13},{-14,12},{14,12},{0,14}};
   for(int i=0;i<6;i++){int x=cx+l[i][0],z=cz+l[i][1];por(new Obra("R1",ps[i],i==5?2:0,0,x,Ilha.altura(x,z),z));}p(cx,cz).por(cx,y,cz,Bloco.TRONO);

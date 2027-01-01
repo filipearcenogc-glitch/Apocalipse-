@@ -20,6 +20,19 @@ public final class Reino {
     public int muralha, muralhaPronta;
     /** Quanto os súditos querem ver o rei morto, de 0 a 100. */
     public int tensao;
+    /** O que já foi erguido para produzir: tamanho de 1 a 3, e onde fica o centro do chão. */
+    public final java.util.Map<Predio, int[]> predios = new java.util.EnumMap<>(Predio.class);
+
+    /** Quanto deste prédio o reino tem. Rei da ilha segue o que já viveu, mesmo sem ninguém por perto para ver a obra. */
+    public int tamanho(Predio p) {
+        return deJogador() ? predios.containsKey(p) ? predios.get(p)[0] : 0 : p.alvo(this);
+    }
+
+    /** O que o prédio soma. Nos reis da ilha o primeiro tamanho já está na conta de sempre. */
+    public int soma(Predio p) {
+        return deJogador() ? tamanho(p) : Math.max(0, tamanho(p) - 1);
+    }
+
     /** Há um buraco na muralha: a tropa entra por ele e não precisa de carros para romper. */
     public boolean brecha;
     /** De 1 a 5. Os reinos originais já começam no 3. */
@@ -152,7 +165,7 @@ public final class Reino {
 
     /** Treino da guarda e da tropa, com o que a era ensinou. */
     public int treino(int base) {
-        return Math.min(10, base + era);
+        return Math.min(10, base + era + soma(Predio.QUARTEL));
     }
 
     /** Já põe blindado na estrada? */

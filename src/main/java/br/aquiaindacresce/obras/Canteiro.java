@@ -28,6 +28,8 @@ public final class Canteiro {
     public static final int FILA = 6;
     private static final Map<Obra, List<Planta.Peca>> PLANTAS = new WeakHashMap<>();
 
+    private static final Map<Obra, Map<BlockPos, Bloco>> ANTIGAS = new WeakHashMap<>();
+
     public static List<Planta.Peca> planta(Obra o) {
         return PLANTAS.computeIfAbsent(o, Planta::desenhar);
     }
@@ -39,7 +41,7 @@ public final class Canteiro {
             Planta.Peca q = p.get(o.feito);
             BlockPos b = new BlockPos(q.x(), q.y(), q.z());
             if (!n.isLoaded(b)) return null;
-            if (precisa(n, b, q)) return q;
+            if (precisa(n, b, q) || troca(n, o, b, q)) return q;
             o.feito++;
         }
         return null;
@@ -47,6 +49,21 @@ public final class Canteiro {
 
     public static boolean pronta(Obra o) {
         return o.feito >= planta(o).size();
+    }
+
+    /** Prédio que cresce: o que era do tamanho anterior dá lugar ao novo. Caixa com coisa dentro fica. */
+    private static boolean troca(ServerLevel n, Obra o, BlockPos b, Planta.Peca q) {
+        if (o.projeto.predio == null || o.nivel == 0 || q.abrir()) return false;
+        BlockState s = n.getBlockState(b);
+        if (s.is(GeradorDaIlha.estado(q.bloco()).getBlock()) || n.getBlockEntity(b) instanceof net.minecraft.world.Container c && !c.isEmpty()) return false;
+        Bloco era = ANTIGAS.computeIfAbsent(o, k -> {
+            Obra a = new Obra(k.reino, k.projeto, k.nivel - 1, 0, k.x, k.y, k.z);
+            a.plano = k.plano;
+            Map<BlockPos, Bloco> l = new java.util.HashMap<>();
+            for (Planta.Peca p : Planta.desenhar(a)) if (!p.abrir()) l.put(new BlockPos(p.x(), p.y(), p.z()), p.bloco());
+            return l;
+        }).get(b);
+        return era != null && s.is(GeradorDaIlha.estado(era).getBlock());
     }
 
     /** Nunca derruba o que o jogador construiu. Só troca mato, árvore e muralha mais fraca. */
@@ -93,6 +110,7 @@ public final class Canteiro {
             case MURALHA -> r.muralha = r.muralhaPronta = Math.max(r.muralha, o.nivel + 1);
             case CASA -> r.casas++;
             case HORTA -> r.hortas++;
+            case FABRICA, FAZENDA, MINA, OFICINA, QUARTEL -> r.predios.put(o.projeto.predio, new int[] {o.nivel + 1, o.x, o.y, o.z});
             default -> { }
         }
         if (dono != null) dono.sendSystemMessage(Component.literal("Obra pronta: " + o.nome()).withStyle(ChatFormatting.GREEN));

@@ -75,6 +75,8 @@ public final class Sobrevivente extends PathfinderMob {
     public boolean tropa;
     /** Carrega a carga que vai abrir a muralha. Não se salva, como a tropa. */
     boolean sapador;
+    /** O prédio em que este morador trabalha. */
+    public br.aquiaindacresce.poder.Predio emprego;
     private BlockPos posto;
     private int raioDoPosto;
     public int treino, oficio;
@@ -737,6 +739,11 @@ public final class Sobrevivente extends PathfinderMob {
         long dia = level().getDayTime() / 24000L;
         if (ultimoDia < 0) ultimoDia = dia;
         if (papel == Papel.ALIADO && !traidor) {
+            // Com quartel no reino, quem está em casa treina mesmo longe do boneco.
+            if (tickCount % 2400 == 1200) {
+                Reino casa = senhor == null ? null : mundo().reinoDe(senhor.toString());
+                if (casa != null && treino < br.aquiaindacresce.poder.Predio.treino(casa.tamanho(br.aquiaindacresce.poder.Predio.QUARTEL)) && casa.contem(getX(), getZ())) treinar();
+            }
             if (tickCount % 1200 == 0 && treino < 10 && perto(br.aquiaindacresce.maquinas.Blocos.BONECO.get(), 7)) treinar();
             if (dia != ultimoDia) {
                 ultimoDia = dia;
@@ -1000,6 +1007,7 @@ public final class Sobrevivente extends PathfinderMob {
         t.putInt("Era", era);
         t.putBoolean("Construtor", construtor);
         t.putInt("Oficio", oficio);
+        if (emprego != null) t.putString("Emprego", emprego.name());
         t.putInt("Pele", pele());
         t.putInt("Fisico", entityData.get(FISICO));
         t.putInt("Jeito", jeito());
@@ -1032,6 +1040,7 @@ public final class Sobrevivente extends PathfinderMob {
         era = t.getInt("Era");
         construtor = t.getBoolean("Construtor");
         oficio = t.getInt("Oficio");
+        emprego = t.contains("Emprego") ? br.aquiaindacresce.poder.Predio.valueOf(t.getString("Emprego")) : null;
         entityData.set(PELE, t.getInt("Pele"));
         // Quem foi salvo antes destas aparências ganha uma fixa, tirada da própria identidade.
         int sorte = getUUID().hashCode() >>> 4;

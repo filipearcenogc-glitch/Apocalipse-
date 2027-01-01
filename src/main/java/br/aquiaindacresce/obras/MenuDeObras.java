@@ -9,6 +9,7 @@ import br.aquiaindacresce.gente.Papel;
 import br.aquiaindacresce.gente.Sobrevivente;
 import br.aquiaindacresce.poder.Estado;
 import br.aquiaindacresce.poder.Mundo;
+import br.aquiaindacresce.poder.Predio;
 import br.aquiaindacresce.poder.Reino;
 import java.util.ArrayList;
 import java.util.List;
@@ -58,7 +59,9 @@ public final class MenuDeObras {
             }, "Faltam " + m.brechas.get(r.id).size() + " blocos. Custa " + br.aquiaindacresce.guerra.Brechas.custo(m, r) + " de " + Material.values()[Math.max(0, Math.min(2, r.grau()))].nome,
                     "Ou feche você mesmo: material na mão e botão direito na beira do buraco"));
         }
+        b.add(botao("Produção", p -> producao(p, r), "Fábrica, fazenda, mina, oficina e quartel", "O que faz o reino ficar forte sozinho"));
         for (Projeto t : Projeto.values()) {
+            if (t.predio != null) continue;
             if (t == Projeto.MURALHA) {
                 if (r.novo()) b.add(botao("Muralha", p -> tamanhoDaMuralha(p, r), t.descricao));
             } else b.add(botao(t.nome, p -> nivel(p, r, t, 0), t.descricao, "Fica onde você está de pé"));
@@ -74,6 +77,43 @@ public final class MenuDeObras {
             abrir(p, r);
         }, "O que já foi feito fica de pé"));
         MenuDeBotoes.abrir(j, "Obras", "O que vamos levantar?", b);
+    }
+
+    /** Cada prédio, o que rende e o que falta para crescer. */
+    private static void producao(ServerPlayer j, Reino r) {
+        List<Botao> b = new ArrayList<>();
+        for (Predio t : Predio.values()) {
+            int tem = r.tamanho(t);
+            b.add(botao(tem == 0 ? t.nome : t.nome + " " + tem, p -> predio(p, r, t), t.descricao, tem == 0 ? "Ainda não existe aqui" : t.rende(tem),
+                    tem == Predio.MAXIMO ? "No maior tamanho" : "Próximo: " + t.rende(tem + 1)));
+        }
+        b.add(botao("Voltar", p -> abrir(p, r)));
+        MenuDeBotoes.abrir(j, "Produção", "Quem trabalha no reino?", b);
+    }
+
+    private static void predio(ServerPlayer j, Reino r, Predio t) {
+        List<Botao> b = new ArrayList<>();
+        int[] v = r.predios.get(t);
+        int tem = v == null ? 0 : v[0], pede = Predio.pede(tem + 1);
+        if (v != null) b.add(botao(tem < Predio.MAXIMO ? "Aumentar para " + (tem + 1) : "Refazer o que quebrou", p -> {
+            int quer = Math.min(Predio.MAXIMO, tem + 1);
+            if (quer > tem && r.nivel < pede) MenuDeBotoes.respondeu(p, "O reino precisa ser " + Reino.nomeDoNivel(pede) + ".");
+            else encomendar(p, r, emPe(r, t, quer - 1, v[1], v[2], v[3]));
+        }, tem < Predio.MAXIMO ? r.nivel < pede ? "Precisa ser " + Reino.nomeDoNivel(pede) : t.rende(tem + 1) : t.rende(tem), "Fica no mesmo lugar e só gasta o que falta"));
+        int novo = Math.max(1, tem);
+        b.add(botao(v == null ? "Construir aqui" : "Mudar para cá", p -> {
+            if (r.nivel < Predio.pede(novo)) MenuDeBotoes.respondeu(p, "O reino precisa ser " + Reino.nomeDoNivel(Predio.pede(novo)) + ".");
+            else encomendar(p, r, emPe(r, t, novo - 1, p.getBlockX(), p.getBlockY() - 1, p.getBlockZ()));
+        }, "Fica onde você está de pé. Ocupa 9 x 9", r.nivel < Predio.pede(novo) ? "Precisa ser " + Reino.nomeDoNivel(Predio.pede(novo)) : t.rende(novo),
+                "Até " + Planta.custo(emPe(r, t, novo - 1, j.getBlockX(), j.getBlockY() - 1, j.getBlockZ())) + " de " + Material.values()[novo - 1].nome));
+        b.add(botao("Voltar", p -> producao(p, r)));
+        MenuDeBotoes.abrir(j, t.nome, t.descricao, b);
+    }
+
+    private static Obra emPe(Reino r, Predio t, int nivel, int x, int y, int z) {
+        Obra o = new Obra(r.id, Projeto.de(t), nivel, 0, x, y, z);
+        o.plano = r.plano > 0 && Math.max(Math.abs(x - r.x), Math.abs(z - r.z)) + 6 <= r.plano;
+        return o;
     }
 
     private static void tamanhoDaMuralha(ServerPlayer j, Reino r) {
@@ -111,6 +151,8 @@ public final class MenuDeObras {
         else if (Terreno.pendente(r)) erro = "Espere o terreno ficar pronto";
         else if (o.projeto != Projeto.MURALHA && Terreno.recusa(r, o.x, o.z, o.y) != null) erro = Terreno.recusa(r, o.x, o.z, o.y);
         else for (Obra x : m.obras) if (x.reino.equals(r.id) && x.projeto != Projeto.MURALHA && o.projeto != Projeto.MURALHA && Math.max(Math.abs(o.x - x.x), Math.abs(o.z - x.z)) < 13) erro = "Já tem obra marcada aqui";
+        if (erro == null && o.projeto != Projeto.MURALHA) for (var e : r.predios.entrySet())
+            if (e.getKey() != o.projeto.predio && Math.max(Math.abs(o.x - e.getValue()[1]), Math.abs(o.z - e.getValue()[3])) < 10) erro = "Perto demais de: " + e.getKey().nome;
         if (erro != null) {
             j.displayClientMessage(Component.literal(erro).withStyle(ChatFormatting.RED), true);
             return;

@@ -2723,6 +2723,8 @@ public final class TestesDaIlha {
         m.fama(j.getStringUUID()).nome = "Ze";
         for (int k = 0; k < 6 && m.coalizao.isEmpty(); k++) {
             for (String g : List.of("A", "B", "C", "D")) m.ajoelhar(g, r.id);
+            // Um deles pode ter traído no sorteio do dia, e traidor não volta.
+            if (k > 1) m.ajoelhar("N", r.id);
             m.dia(new java.util.Random(k), java.util.Set.of(r.id));
         }
         igual(m.coalizao, r.id, "os livres se juntam");
@@ -2805,6 +2807,7 @@ public final class TestesDaIlha {
                 var e = n.getBlockState(b);
                 if (!e.isAir() && !e.canBeReplaced() && !e.getCollisionShape(n, b).isEmpty()) antes.put(b.immutable(), e);
             }
+            for (var k : br.aquiaindacresce.poder.Predio.values()) for (int t = 1; t <= 3; t++) if (!br.aquiaindacresce.obras.Crescimento.erguer(n, r, k)) falta.append(id).append(' ').append(k).append(t).append("; ");
             for (var k : marcos) if (!br.aquiaindacresce.obras.Crescimento.erguer(n, r, k)) falta.append(id).append(' ').append(k).append("; ");
             antes.forEach((b, e) -> ok(n.getBlockState(b).is(e.getBlock()), id + " perdeu " + e + " em " + b));
             for (int[] p : br.aquiaindacresce.gente.Populacao.postos(r)) ok(n.getBlockState(new BlockPos(r.x + p[0], r.y + 1, r.z + p[1])).getCollisionShape(n, BlockPos.ZERO).isEmpty(), id + " posto tapado");
@@ -2941,5 +2944,94 @@ public final class TestesDaIlha {
         for (int i = 0; i < 40; i++) br.aquiaindacresce.guerra.Brechas.consertar(n, m, b);
         ok(!b.brecha && m.brechas.isEmpty(), "eles mesmos consertam");
         h.succeed();
+    }
+
+    /** Ergue na hora a primeira obra da fila, com um construtor só. */
+    private static void erguerObra(ServerLevel n, Mundo m, Reino r, Boneco j, Sobrevivente s) {
+        var o = m.obraDe(r.id);
+        for (int i = 0; i < 5000; i++) {
+            var q = br.aquiaindacresce.obras.Canteiro.proxima(n, o);
+            if (q == null && br.aquiaindacresce.obras.Canteiro.pronta(o)) break;
+            // Confere até 400 blocos por vez.
+            if (q == null) continue;
+            ok(br.aquiaindacresce.obras.Canteiro.assentar(n, m, r, o, q, s), "faltou material em " + o.nome());
+        }
+        ok(br.aquiaindacresce.obras.Canteiro.pronta(o), "obra parada");
+        br.aquiaindacresce.obras.Canteiro.entregar(m, r, o, j);
+    }
+
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "industria", timeoutTicks = 4000)
+    public static void reinoProduzComGenteTrabalhando(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        BlockPos p = palco(n, 44);
+        Boneco j = jogador(n, "Patrao", p.offset(2, 0, 2));
+        j.setInvulnerable(true);
+        Reino r = m.fundar(j.getStringUUID(), p.getX(), p.getY(), p.getZ());
+        r.plano = 40;
+        r.limpos = br.aquiaindacresce.obras.Terreno.colunas(r);
+        r.nivel = 2;
+        r.madeira = r.sucata = r.metal = 2000;
+        Sobrevivente pedreiro = gente(n, Papel.ANDARILHO, "", p.getX() + 30, p.getY(), p.getZ() + 30);
+        int[][] onde = {{-16, -16}, {16, -16}, {-16, 16}, {16, 16}, {0, -20}};
+        var todos = br.aquiaindacresce.poder.Predio.values();
+        for (int i = 0; i < todos.length; i++) {
+            var t = todos[i];
+            j.ir(p.getX() + onde[i][0] + 0.5, p.getY(), p.getZ() + onde[i][1] + 0.5);
+            br.aquiaindacresce.obras.MenuDeObras.abrir(j, r);
+            j.clicar("Produção");
+            j.clicar(t.nome);
+            j.clicar("Construir aqui");
+            ok(m.obraDe(r.id) != null, t.nome + " encomendada: " + j.lido);
+            j.ir(p.getX() + 2.5, p.getY(), p.getZ() + 2.5);
+            erguerObra(n, m, r, j, pedreiro);
+            igual(r.tamanho(t), 1, t.nome);
+        }
+        br.aquiaindacresce.obras.MenuDeObras.abrir(j, r);
+        j.clicar("Produção");
+        j.clicar("Mina");
+        j.clicar("Aumentar para 2");
+        ok(m.obraDe(r.id) == null, "vila não aguenta mina grande");
+        for (int nivel = 1; nivel < 3; nivel++) {
+            r.nivel = nivel + 2;
+            for (var t : todos) {
+                br.aquiaindacresce.obras.MenuDeObras.abrir(j, r);
+                j.clicar("Produção");
+                j.clicar(t.nome);
+                j.clicar("Aumentar para");
+                erguerObra(n, m, r, j, pedreiro);
+                igual(r.tamanho(t), nivel + 1, t.nome);
+                int[] v = r.predios.get(t);
+                var o = new br.aquiaindacresce.obras.Obra(r.id, br.aquiaindacresce.obras.Projeto.de(t), nivel, 0, v[1], v[2], v[3]);
+                o.plano = true;
+                int errados = 0, blocos = 0;
+                for (var q : br.aquiaindacresce.obras.Planta.desenhar(o)) if (!q.abrir()) {
+                    blocos++;
+                    if (!n.getBlockState(new BlockPos(q.x(), q.y(), q.z())).is(br.aquiaindacresce.geracao.GeradorDaIlha.estado(q.bloco()).getBlock())) errados++;
+                }
+                System.out.println("[obra] " + o.nome() + ": " + errados + " de " + blocos + " diferentes");
+                igual(errados, 0, t.nome + " torta: " + errados);
+            }
+        }
+        r.comida = 500;
+        Cenario.povoar = true;
+        java.util.Set<br.aquiaindacresce.poder.Predio> vistos = new java.util.HashSet<>();
+        h.startSequence().thenWaitUntil(() -> {
+            for (Sobrevivente s : n.getEntitiesOfClass(Sobrevivente.class, new AABB(p).inflate(50), s -> s.emprego != null)) {
+                int[] v = r.predios.get(s.emprego);
+                if (br.aquiaindacresce.obras.Industria.postos(s.emprego).stream().anyMatch(q -> s.distanceToSqr(v[1] + q.x() + 0.5, v[2] + 1, v[3] + q.z() + 0.5) < 6) && s.swinging) vistos.add(s.emprego);
+            }
+            igual(vistos.size(), 5, "todo prédio tem gente trabalhando: " + vistos);
+        }).thenExecute(() -> {
+            int a = r.armaduras + r.armas;
+            for (int d = 0; d < 20 && n.getEntitiesOfClass(Sobrevivente.class, new AABB(p).inflate(50), s -> s.papel == Papel.ALIADO).isEmpty(); d++) {
+                r.comida = 500;
+                br.aquiaindacresce.gente.Poder.passarDia(n.getServer(), m);
+            }
+            Sobrevivente novo = n.getEntitiesOfClass(Sobrevivente.class, new AABB(p).inflate(50), s -> s.papel == Papel.ALIADO).stream().findFirst().orElse(null);
+            ok(novo != null && novo.treino >= 6 && j.getUUID().equals(novo.senhor) && j.leu("se alistou"), "recruta já treinado");
+            ok(r.armaduras + r.armas > a, "a oficina arma o reino");
+            Cenario.povoar = false;
+        }).thenSucceed();
     }
 }

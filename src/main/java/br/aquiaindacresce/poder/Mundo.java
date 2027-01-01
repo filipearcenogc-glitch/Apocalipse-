@@ -17,7 +17,7 @@ import java.util.Set;
  * Jogadores entram nas relações com a chave "@uuid".
  */
 public final class Mundo {
-    public enum Tipo { GUERRA, JOELHO, TRAICAO, GOLPE, CONQUISTA, ATAQUE, MURALHA, FOME, NOVO, NIVEL, ERA, ENVIADO, COROA, BATALHA }
+    public enum Tipo { GUERRA, JOELHO, TRAICAO, GOLPE, CONQUISTA, ATAQUE, MURALHA, FOME, NOVO, NIVEL, ERA, ENVIADO, COROA, BATALHA, RECRUTA }
 
     public record Noticia(Tipo tipo, String reino, String outro, String texto) {}
 
@@ -1257,9 +1257,11 @@ public final class Mundo {
         int colhe = r.deJogador() ? 4 + r.forca / 2 + r.hortas * 14 : switch (r.id) { case "A" -> 34; case "B" -> 28; case "N" -> 18; default -> 24; };
         // Reino que descobre coisas também planta melhor, e a guarnição cresce com ele.
         colhe = (int) (colhe * r.porte() * (1 + 0.22 * r.era));
+        colhe += 20 * r.soma(Predio.FAZENDA);
         r.comida += colhe - (int) Math.ceil(r.forca * 0.8 * r.ideologia.fome);
         r.fichas += (int) ((3 + r.forca * 0.35) * r.ideologia.renda * r.porte() * (r.ramo == Ramo.MERCENARIOS ? 1 + 0.15 * r.era : 1));
         r.sucata += (int) ((4 + r.forca * 0.5) * r.ideologia.renda * r.porte());
+        produzir(r, a, n);
         if (r.comida < 0) {
             r.comida = 0;
             r.forca = Math.max(r.deJogador() ? 0 : 3, r.forca - 2);
@@ -1282,6 +1284,39 @@ public final class Mundo {
         if (!r.deJogador() && r.nivel < Reino.NIVEL_MAXIMO && r.sucata >= 1.25 * r.sucataParaSubir() && r.fichas >= 1.25 * r.fichasParaSubir() && r.subir())
             n.add(new Noticia(Tipo.NIVEL, r.id, "", r.nome + " cresceu. Agora é " + r.nomeDoNivel()));
         pesquisar(r, a, n);
+    }
+
+    /** Fábrica, mina, oficina e quartel. Com fome ninguém trabalha. */
+    private static void produzir(Reino r, Random a, List<Noticia> n) {
+        if (r.comida <= 0) return;
+        r.sucata += 12 * r.soma(Predio.FABRICA);
+        r.metal = Math.min(999, r.metal + 5 * r.soma(Predio.MINA));
+        int o = r.soma(Predio.OFICINA);
+        if (!r.deJogador()) {
+            for (int i = 0; i < o; i++) if (a.nextInt(3) == 0) {
+                if (r.armaduras <= r.armas && r.armaduras < r.forca) r.armaduras++;
+                else if (r.armas < r.forca) r.armas++;
+            }
+            if (a.nextInt(4) < r.soma(Predio.QUARTEL)) r.somarForca(1);
+            return;
+        }
+        for (int i = 0; i < o; i++) {
+            if (r.armaduras < r.teto() && r.armaduras <= r.armas && r.metal >= 4) {
+                r.metal -= 4;
+                r.armaduras++;
+            } else if (r.armas < r.teto() && r.sucata >= 12) {
+                r.sucata -= 12;
+                r.armas++;
+            }
+        }
+        if (o == Predio.MAXIMO && r.carros < r.tetoDeCarros() && r.metal >= 60 && a.nextInt(4) == 0) {
+            r.metal -= 60;
+            r.carros++;
+        }
+        if (r.comida <= r.forca || r.forca >= r.teto() || a.nextInt(5) >= r.soma(Predio.QUARTEL)) return;
+        // Em reino fundado o recruta é gente de verdade, e quem o põe no mundo é o jogo.
+        if (r.novo()) n.add(new Noticia(Tipo.RECRUTA, r.id, "", "Um recruta se alistou no quartel de " + r.nome));
+        else r.somarForca(1);
     }
 
     private void pesquisar(Reino r, Random a, List<Noticia> n) {
@@ -1532,6 +1567,12 @@ public final class Mundo {
         return s.replace('\t', ' ').replace('\n', ' ');
     }
 
+    private static String predios(Reino r) {
+        StringBuilder s = new StringBuilder();
+        r.predios.forEach((p, v) -> s.append(s.isEmpty() ? "" : " ").append(p).append(':').append(v[0]).append(':').append(v[1]).append(':').append(v[2]).append(':').append(v[3]));
+        return s.toString();
+    }
+
     public List<String> salvar() {
         List<String> l = new ArrayList<>();
         l.add("dia\t" + ultimoDia + "\t" + contador);
@@ -1539,7 +1580,7 @@ public final class Mundo {
             l.add(String.join("\t", "reino", r.id, limpo(r.nome), limpo(r.rei), r.dono, r.ideologia.name(), "" + r.x, "" + r.y, "" + r.z, "" + r.raio, "" + r.forca,
                     "" + r.comida, "" + r.sucata, "" + r.fichas, "" + r.muralha, "" + r.muralhaPronta, "" + r.tensao, "" + r.madeira, "" + r.metal, "" + r.casas, "" + r.hortas, "" + r.nivel, "" + r.ultimoAtaque,
                     "" + r.armaduras, "" + r.pecas, "" + r.armas, "" + r.carros, "" + r.defesas, "" + r.plano, "" + r.limpos,
-                    "" + r.era, "" + r.pesquisa, "" + r.atraso, r.ramo == null ? "" : r.ramo.name(), "" + r.diaPago, "" + r.pagos, "" + r.vila));
+                    "" + r.era, "" + r.pesquisa, "" + r.atraso, r.ramo == null ? "" : r.ramo.name(), "" + r.diaPago, "" + r.pagos, "" + r.vila, predios(r)));
         for (Obra o : obras) l.add(o.salvar());
         relacoes.forEach((k, v) -> l.add("rel\t" + k + "\t" + v));
         traidos.forEach(k -> l.add("traido\t" + k));
@@ -1621,6 +1662,10 @@ public final class Mundo {
                         r.diaPago = Long.parseLong(c[34]);
                         r.pagos = Integer.parseInt(c[35]);
                         if (c.length > 36) r.vila = Integer.parseInt(c[36]);
+                        if (c.length > 37) for (String q : c[37].split(" ")) if (!q.isEmpty()) {
+                            String[] w = q.split(":");
+                            r.predios.put(Predio.valueOf(w[0]), new int[] {Integer.parseInt(w[1]), Integer.parseInt(w[2]), Integer.parseInt(w[3]), Integer.parseInt(w[4])});
+                        }
                     } else if (!r.deJogador()) r.era = Math.max(0, r.nivel - 3); // Mundo anterior às eras: quem já cresceu não volta à sucata.
                     m.reinos.put(r.id, r);
                 }

@@ -28,7 +28,7 @@ public final class Obra {
     }
 
     public String nome() {
-        return projeto.nome + (projeto == Projeto.HORTA || projeto == Projeto.PRISAO ? "" : " de " + material().nome);
+        return projeto.nome + (projeto.predio != null ? " " + (nivel + 1) : projeto == Projeto.HORTA || projeto == Projeto.PRISAO ? "" : " de " + material().nome);
     }
 
     public String salvar() {
