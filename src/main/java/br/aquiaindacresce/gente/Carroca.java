@@ -123,7 +123,7 @@ public final class Carroca extends PathfinderMob {
         if (!(level() instanceof ServerLevel n)) return;
         n.sendParticles(ParticleTypes.LARGE_SMOKE, getX(), getY() + 1, getZ(), 40, 1, 0.8, 1, 0.03);
         n.playSound(null, blockPosition(), SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, SoundSource.NEUTRAL, 2, 0.6F);
-        Caravanas.quebrou(this, Sobrevivente.culpado(d));
+        Caravanas.quebrou(this, Sobrevivente.culpado(d), d.getEntity() instanceof Gigante || d.getEntity() instanceof net.minecraft.world.entity.projectile.Projectile p && p.getOwner() instanceof Gigante);
     }
 
     @Override

@@ -1253,6 +1253,16 @@ public final class Mundo {
 
     private int numeroDaCaravana;
 
+    /** O que está de pé em cada reino, com folga para uma carroça passar por fora: {x0, z0, x1, z1}. */
+    List<int[]> lotes() {
+        List<int[]> l = new ArrayList<>();
+        for (Reino r : reinos.values()) r.predios.forEach((p, v) -> {
+            int x = br.aquiaindacresce.obras.Industria.lx(p) + 2, z = br.aquiaindacresce.obras.Industria.lz(p) + 2;
+            l.add(new int[] {v[1] - x, v[3] - z, v[1] + x, v[3] + z});
+        });
+        return l;
+    }
+
     /** Vilas onde há feira: as que nenhum bando tomou. */
     public List<String> feiras() {
         List<String> l = new ArrayList<>();
@@ -1272,7 +1282,7 @@ public final class Mundo {
 
     /** Tamanho do caminho até a vila, só de ida. -1 quando não se chega por terra. */
     public double caminho(Reino r, String vila) {
-        var t = Caravana.rota(r, vila);
+        var t = Caravana.rota(this, r, vila);
         return t == null ? -1 : t.tamanho();
     }
 

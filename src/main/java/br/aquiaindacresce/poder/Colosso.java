@@ -44,10 +44,10 @@ public final class Colosso {
         if (!tracada) {
             tracada = true;
             Reino r = m.reinos.get(alvo);
-            if (r == null) rota = Estradas.rota(ox, oz, Ilha.CRATERA_X, Ilha.CRATERA_Z);
+            if (r == null) rota = Estradas.rota(ox, oz, Ilha.CRATERA_X, Ilha.CRATERA_Z, m.lotes());
             else {
                 double[] p = Estradas.porta(r.x, r.z, r.raio + 6);
-                rota = p == null ? null : Estradas.rota(ox, oz, p[0], p[1]);
+                rota = p == null ? null : Estradas.rota(ox, oz, p[0], p[1], m.lotes());
             }
         }
         return rota;

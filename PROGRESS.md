@@ -6,6 +6,8 @@ Mundos da 0.7.0 até a 0.15.0 continuam valendo.
 
 ## O que entrou na 0.16.0 (ideias 2 e 4 aprovadas pelo Filipe)
 - **Caravanas**: caminho em `mundo/Estradas`, regras em `poder/Caravana` e `Mundo` (`enviar`, `andar`, `trocar`, `entregar`, `perder`), corpo em `gente/Carroca` e `gente/Caravanas`. Sem ninguém a 88 blocos, anda só na conta. Trocam com as vilas, porque ninguém é aliado de ninguém.
+- O caminho de caravanas e Colosso desvia dos prédios dos reinos: `Estradas` tem cinco anéis em volta de cada reino e `Mundo.lotes()` diz o que está de pé.
+- Corrigido da 0.15.0: em reino no alto, o sapador inimigo parava no pé do barranco e nunca acendia a carga.
 - **Colosso**: regras em `poder/Colosso` e `Mundo` (`despertar`, `andarColosso`, `seguirAdiante`), corpo em `gente/Gigante`, rumo e cerco em `gente/Rastro`. Não atravessa muralha de pé (`Gigante.barrado`): abre brecha com `Brechas.estourar` e sai por ela.
 - Jogador em modo espectador não conta como presença: a carroça e o Colosso somem para ele.
 - Modelos em `ferramentas/maquinas.py` e `ferramentas/armas.py`. Nesse segundo, o giro é em passos de 22,5 graus.

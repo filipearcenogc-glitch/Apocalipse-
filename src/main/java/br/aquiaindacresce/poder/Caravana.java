@@ -68,16 +68,16 @@ public final class Caravana {
         return null;
     }
 
-    static Estradas.Rota rota(Reino r, String vila) {
+    static Estradas.Rota rota(Mundo m, Reino r, String vila) {
         Ilha.Sitio s = sitio(vila);
         double[] p = r == null || s == null ? null : Estradas.porta(r.x, r.z, r.raio);
-        return p == null ? null : Estradas.rota(p[0], p[1], s.x(), s.z());
+        return p == null ? null : Estradas.rota(p[0], p[1], s.x(), s.z(), m.lotes());
     }
 
     public Estradas.Rota rota(Mundo m) {
         if (!tracada) {
             tracada = true;
-            rota = rota(m.reinos.get(de), vila);
+            rota = rota(m, m.reinos.get(de), vila);
         }
         return rota;
     }

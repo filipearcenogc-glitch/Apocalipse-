@@ -489,7 +489,7 @@ public final class Caravanas {
     }
 
     /** A carroça veio abaixo: o que ela levava fica no chão. */
-    static void quebrou(Carroca k, ServerPlayer quem) {
+    static void quebrou(Carroca k, ServerPlayer quem, boolean colosso) {
         Caravana c = de(k);
         Mundo m = Estado.de(k.getServer());
         if (c == null || !m.caravanas.remove(c)) return;
@@ -502,7 +502,7 @@ public final class Caravanas {
         Reino r = m.reinos.get(c.de);
         if (r == null) return;
         if (quem != null) m.fama(quem.getStringUUID()).mudar(3, 4);
-        Poder.anunciar(k.getServer(), (quem == null ? "A carroça" : quem.getGameProfile().getName() + " destruiu a carroça") + " de " + r.nome + (quem == null ? " foi destruída" : "") + " na estrada de " + c.vila);
+        Poder.anunciar(k.getServer(), (quem == null ? colosso ? "O Colosso esmagou a carroça" : "A carroça" : quem.getGameProfile().getName() + " destruiu a carroça") + " de " + r.nome + (quem == null && !colosso ? " foi destruída" : "") + " na estrada de " + c.vila);
     }
 
     // ---------------------------------------------------------------- mapa

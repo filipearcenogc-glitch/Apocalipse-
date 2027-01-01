@@ -203,7 +203,10 @@ public final class Defesa {
         Sobrevivente s = o.sapador;
         double d = Math.hypot(s.getX() - o.muro.getX() - 0.5, s.getZ() - o.muro.getZ() - 0.5);
         if (o.pavio < 0) {
-            if (d > 3.5) {
+            // Reino no alto: do pé do barranco não se sobe, e a carga vai dali mesmo.
+            var c = s.getNavigation().getPath();
+            boolean barranco = d < 10 && s.onGround() && s.getY() < o.muro.getY() - 2 && s.getNavigation().isDone() && c != null && !c.canReach();
+            if (d > 3.5 && !barranco) {
                 s.getNavigation().moveTo(o.muro.getX() + 0.5, o.muro.getY(), o.muro.getZ() + 0.5, 3, 1.25);
                 if (o.segundos > o.prazo) soltar(o);
                 return;
