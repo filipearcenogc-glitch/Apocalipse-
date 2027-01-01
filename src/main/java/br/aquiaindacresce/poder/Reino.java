@@ -30,6 +30,8 @@ public final class Reino {
     public int armaduras, pecas, armas, carros, defesas;
     /** Metade do lado da área aplainada em volta do trono, 0 quando não há, e quantas colunas dela já foram limpas. */
     public int plano, limpos;
+    /** O que já surgiu em volta do trono, um bit para cada coisa. */
+    public int vila;
     /** De 0 a 4: o que o reino já descobriu. O nível diz o tamanho; a era diz a qualidade. */
     public int era;
     /** Pontos juntados para a próxima era, e dias que a pesquisa ainda fica parada depois de uma sabotagem. */

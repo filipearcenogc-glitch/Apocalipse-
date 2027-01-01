@@ -16,7 +16,7 @@ import java.util.Set;
  * Jogadores entram nas relações com a chave "@uuid".
  */
 public final class Mundo {
-    public enum Tipo { GUERRA, JOELHO, TRAICAO, GOLPE, CONQUISTA, ATAQUE, MURALHA, FOME, NOVO, NIVEL, ERA, ENVIADO }
+    public enum Tipo { GUERRA, JOELHO, TRAICAO, GOLPE, CONQUISTA, ATAQUE, MURALHA, FOME, NOVO, NIVEL, ERA, ENVIADO, COROA }
 
     public record Noticia(Tipo tipo, String reino, String outro, String texto) {}
 
@@ -79,6 +79,17 @@ public final class Mundo {
     private final Map<String, Integer> magoas = new LinkedHashMap<>();
     /** Vassalos que vieram por medo, e não por derrota ou respeito. Vão embora quando o medo passa. */
     private final Set<String> comMedo = new HashSet<>();
+    /** jogador → quem o caça. */
+    public final Map<String, Rival> rivais = new LinkedHashMap<>();
+    /** Dia da próxima noite de terror. -1 enquanto ninguém marcou. */
+    public long noiteDeTerror = -1;
+    /** Jogador que domina a ilha. Vazio quando não há. */
+    public String senhorDaIlha = "";
+    /** Reino contra o qual os últimos livres se juntaram, e dias até chegarem. Vazio quando não há. */
+    public String coalizao = "";
+    public int diasDaCoalizao;
+    /** Dias até poderem se juntar de novo, depois de ganharem. */
+    private int folegoDaCoalizao;
 
     // ---------------------------------------------------------------- chegar à ilha
 
@@ -252,6 +263,124 @@ public final class Mundo {
         fama(r.dono).mudar(0, 20);
         n.add(new Noticia(Tipo.ENVIADO, o.id, "", "Mataram o enviado de " + o.nome + " dentro de " + r.nome));
         if (!ataques.containsKey(r.id)) marcarAtaque(o, r, n);
+        return n;
+    }
+
+    // ---------------------------------------------------------------- o rival
+
+    /** Chamado uma vez por dia para quem está no jogo. Devolve o rival que acabou de aparecer, ou nulo. */
+    public Rival novoRival(String uuid, Random a) {
+        if (rivais.containsKey(uuid) || fama(uuid).forca < Rival.FAMA) return null;
+        Rival r = Rival.novo(a, ultimoDia, null);
+        rivais.put(uuid, r);
+        return r;
+    }
+
+    /** O rival morreu de verdade. Alguém da família assume a conta. */
+    public Rival rivalMorreu(String uuid, Random a) {
+        Rival r = Rival.novo(a, ultimoDia, rivais.get(uuid));
+        rivais.put(uuid, r);
+        fama(uuid).mudar(15, 0);
+        return r;
+    }
+
+    // ---------------------------------------------------------------- noite de terror
+
+    /** Marca a próxima. A primeira dá tempo de a pessoa ter onde se esconder. */
+    public void marcarNoite(Random a) {
+        if (noiteDeTerror < ultimoDia) noiteDeTerror = ultimoDia + (noiteDeTerror < 0 ? 5 : 7) + a.nextInt(5);
+    }
+
+    public boolean terrorHoje() {
+        return noiteDeTerror >= 0 && noiteDeTerror == ultimoDia;
+    }
+
+    // ---------------------------------------------------------------- a coroa
+
+    public static final List<String> GRANDES = List.of("A", "B", "C", "D", "N");
+    public static final int PARA_A_COROA = 4, NIVEL_DA_COROA = 4, ONDAS_FINAIS = 3;
+    private static final String LIVRES = "VZ";
+
+    /** Quantos dos cinco grandes reinos estão sob esta bandeira. */
+    public int dominio(Reino r) {
+        int q = 0;
+        for (String g : GRANDES) if (reinos.containsKey(g) && relacao(g, r.id) == 1 && senhorDe(r.id) == null) q++;
+        return q;
+    }
+
+    /** O que falta para a ilha se levantar contra este rei, ou o que já aconteceu. */
+    public String caminhoDaCoroa(Reino r) {
+        if (senhorDaIlha.equals(r.dono)) return "Senhor da Ilha";
+        if (coalizao.equals(r.id)) return diasDaCoalizao > 0 ? "Os últimos livres chegam em " + diasDaCoalizao + (diasDaCoalizao == 1 ? " dia" : " dias") : "Os últimos livres estão à porta";
+        int d = dominio(r);
+        return "Coroa da ilha: " + d + " de " + PARA_A_COROA + " grandes reinos" + (d >= PARA_A_COROA && r.nivel < NIVEL_DA_COROA ? ". Falta ser " + Reino.nomeDoNivel(NIVEL_DA_COROA) : "");
+    }
+
+    /** O exército dos que não se ajoelharam. Existe só enquanto dura a última guerra. */
+    public Reino livres() {
+        return reinos.get(LIVRES);
+    }
+
+    private void coroa(Random a, List<Noticia> n) {
+        if (!senhorDaIlha.isEmpty() && reinoDe(senhorDaIlha) == null) {
+            n.add(new Noticia(Tipo.COROA, "", "", fama(senhorDaIlha).nome + " caiu. A ilha não tem mais senhor"));
+            senhorDaIlha = "";
+        }
+        if (folegoDaCoalizao > 0) folegoDaCoalizao--;
+        Reino alvo = reinos.get(coalizao);
+        if (!coalizao.isEmpty()) {
+            // Mudou de dono, deixou de existir ou se ajoelhou: a causa acabou.
+            if (alvo == null || !alvo.deJogador() || senhorDe(alvo.id) != null) fimDaCoalizao(3);
+            else if (diasDaCoalizao > 0 && !ausentes.contains(alvo.dono) && --diasDaCoalizao > 0) n.add(new Noticia(Tipo.COROA, LIVRES, alvo.id, "Os últimos livres marcham para " + alvo.nome + ". Chegam amanhã ao nascer do sol"));
+            return;
+        }
+        if (folegoDaCoalizao > 0) return;
+        for (Reino r : reinos.values()) {
+            if (!r.deJogador() || ausentes.contains(r.dono) || !senhorDaIlha.isEmpty() || r.nivel < NIVEL_DA_COROA || dominio(r) < PARA_A_COROA) continue;
+            coalizao = r.id;
+            diasDaCoalizao = 2;
+            // Quem lidera é o grande que sobrou; se não sobrou nenhum, alguém sem terra.
+            Reino lider = reinos.values().stream().filter(o -> GRANDES.contains(o.id) && relacao(o.id, r.id) == -1).findFirst().orElse(null);
+            String chefe = lider == null ? nomeNovo(a) : lider.rei;
+            Reino l = new Reino(LIVRES, "Últimos Livres", chefe, Ideologia.MILITARISMO, 100000, 70, 100000, 1, 60, 0);
+            l.nivel = 5;
+            l.era = Math.min(Ramo.ULTIMA, r.era + 1);
+            l.armaduras = l.armas = 60;
+            l.carros = 6;
+            reinos.put(LIVRES, l);
+            n.add(new Noticia(Tipo.COROA, LIVRES, r.id, "Os que não se ajoelharam se juntaram sob " + chefe + ". Vão marchar contra " + r.nome + " em 2 dias. Quem vencer fica com a ilha"));
+            return;
+        }
+    }
+
+    /** @param folego dias até tentarem de novo */
+    public void fimDaCoalizao(int folego) {
+        coalizao = "";
+        diasDaCoalizao = 0;
+        folegoDaCoalizao = folego;
+        reinos.remove(LIVRES);
+        soltarVassalos(LIVRES);
+    }
+
+    /** As três ondas caíram. A partir daqui ninguém se ajoelha por medo: é lei. */
+    public void coroar(String uuid) {
+        fimDaCoalizao(0);
+        senhorDaIlha = uuid;
+        comMedo.clear();
+        fama(uuid).mudar(100, 0);
+    }
+
+    /** Os livres venceram: metade dos que serviam perde o medo. */
+    public List<Noticia> perdeuACoroa(Reino r) {
+        List<Noticia> n = new ArrayList<>();
+        fimDaCoalizao(10);
+        List<Reino> v = vassalosDe(r.id).stream().filter(o -> !o.deJogador()).toList();
+        for (int i = 0; i < (v.size() + 1) / 2; i++) {
+            vassalos.remove(v.get(i).id);
+            comMedo.remove(v.get(i).id);
+            n.add(new Noticia(Tipo.ENVIADO, v.get(i).id, "", v.get(i).nome + " viu " + r.nome + " sangrar e largou a bandeira"));
+        }
+        fama(r.dono).mudar(-15, 0);
         return n;
     }
 
@@ -1047,7 +1176,7 @@ public final class Mundo {
     /** @param protegidos reinos cujo dono está lá dentro: ataques e golpes neles acontecem de verdade, no jogo, e não na conta. */
     public List<Noticia> dia(Random a, Set<String> protegidos) {
         List<Noticia> n = new ArrayList<>();
-        for (Reino r : reinos.values()) economia(r, a, n);
+        for (Reino r : reinos.values()) if (r != livres()) economia(r, a, n);
         esperaDosEnviados(n);
         comMedo.retainAll(vassalos.keySet());
         vassalos.forEach((v, s) -> {
@@ -1061,6 +1190,7 @@ public final class Mundo {
         });
         chegadas(a, n, protegidos);
         List<Reino> todos = new ArrayList<>(reinos.values());
+        todos.remove(livres());
         for (int i = 0; i < todos.size(); i++)
             for (int j = i + 1; j < todos.size(); j++) diplomacia(todos.get(i), todos.get(j), a, n, protegidos);
         for (Reino r : todos) {
@@ -1077,12 +1207,13 @@ public final class Mundo {
             n.add(new Noticia(Tipo.GOLPE, r.id, "", "Golpe em " + era + ": " + r.rei + " traiu " + antigo + ". Agora é " + r.nome + ", regime de " + r.ideologia.nome));
         }
         surgir(a, n);
+        coroa(a, n);
         return n;
     }
 
     /** Um bando que cresceu demais toma uma vila abandonada e se declara reino. */
     private void surgir(Random a, List<Noticia> n) {
-        long bandos = reinos.values().stream().filter(r -> r.id.startsWith("V") && !r.deJogador()).count();
+        long bandos = reinos.values().stream().filter(r -> r.id.startsWith("V") && r != livres() && !r.deJogador()).count();
         if (bandos >= 3 || a.nextDouble() >= 0.03) return;
         List<Ilha.Sitio> vilas = new ArrayList<>();
         for (Ilha.Sitio s : Ilha.SITIOS)
@@ -1293,7 +1424,7 @@ public final class Mundo {
             l.add(String.join("\t", "reino", r.id, limpo(r.nome), limpo(r.rei), r.dono, r.ideologia.name(), "" + r.x, "" + r.y, "" + r.z, "" + r.raio, "" + r.forca,
                     "" + r.comida, "" + r.sucata, "" + r.fichas, "" + r.muralha, "" + r.muralhaPronta, "" + r.tensao, "" + r.madeira, "" + r.metal, "" + r.casas, "" + r.hortas, "" + r.nivel, "" + r.ultimoAtaque,
                     "" + r.armaduras, "" + r.pecas, "" + r.armas, "" + r.carros, "" + r.defesas, "" + r.plano, "" + r.limpos,
-                    "" + r.era, "" + r.pesquisa, "" + r.atraso, r.ramo == null ? "" : r.ramo.name(), "" + r.diaPago, "" + r.pagos));
+                    "" + r.era, "" + r.pesquisa, "" + r.atraso, r.ramo == null ? "" : r.ramo.name(), "" + r.diaPago, "" + r.pagos, "" + r.vila));
         for (Obra o : obras) l.add(o.salvar());
         relacoes.forEach((k, v) -> l.add("rel\t" + k + "\t" + v));
         traidos.forEach(k -> l.add("traido\t" + k));
@@ -1301,6 +1432,8 @@ public final class Mundo {
         enviados.forEach((v, e) -> l.add("enviado\t" + v + "\t" + e[0] + "\t" + e[1]));
         magoas.forEach((k, d) -> l.add("magoa\t" + k + "\t" + d));
         comMedo.forEach(k -> l.add("medo\t" + k));
+        rivais.forEach((k, r) -> l.add(r.salvar(k)));
+        l.add("fim\t" + noiteDeTerror + "\t" + diasDaCoalizao + "\t" + folegoDaCoalizao + "\t" + senhorDaIlha + "\t" + coalizao + "\t.");
         ataques.forEach((v, q) -> l.add("marcha\t" + v + "\t" + q));
         bercos.forEach((u, p) -> l.add("berco\t" + u + "\t" + p[0] + "\t" + p[1]));
         respeito.forEach((k, v) -> l.add("resp\t" + k + "\t" + v));
@@ -1370,6 +1503,7 @@ public final class Mundo {
                         r.ramo = c[33].isEmpty() ? null : Ramo.valueOf(c[33]);
                         r.diaPago = Long.parseLong(c[34]);
                         r.pagos = Integer.parseInt(c[35]);
+                        if (c.length > 36) r.vila = Integer.parseInt(c[36]);
                     } else if (!r.deJogador()) r.era = Math.max(0, r.nivel - 3); // Mundo anterior às eras: quem já cresceu não volta à sucata.
                     m.reinos.put(r.id, r);
                 }
@@ -1383,6 +1517,14 @@ public final class Mundo {
                 case "enviado" -> m.enviados.put(c[1], new String[] {c[2], c[3]});
                 case "magoa" -> m.magoas.put(c[1], Integer.parseInt(c[2]));
                 case "medo" -> m.comMedo.add(c[1]);
+                case "rival" -> m.rivais.put(c[1], Rival.ler(c));
+                case "fim" -> {
+                    m.noiteDeTerror = Long.parseLong(c[1]);
+                    m.diasDaCoalizao = Integer.parseInt(c[2]);
+                    m.folegoDaCoalizao = Integer.parseInt(c[3]);
+                    m.senhorDaIlha = c[4];
+                    m.coalizao = c[5];
+                }
                 case "marcha" -> m.ataques.put(c[1], c[2]);
                 case "berco" -> m.bercos.put(c[1], new int[] {Integer.parseInt(c[2]), Integer.parseInt(c[3])});
                 case "traido" -> m.traidos.add(c[1]);
