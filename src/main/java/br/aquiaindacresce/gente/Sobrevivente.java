@@ -75,6 +75,8 @@ public final class Sobrevivente extends PathfinderMob {
     public boolean tropa;
     /** Carrega a carga que vai abrir a muralha. Não se salva, como a tropa. */
     boolean sapador;
+    /** Está numa batalha entre reis. Eles vêm de armadura e escudo: uns aos outros, demoram a cair. */
+    boolean emBatalha;
     /** O prédio em que este morador trabalha. */
     public br.aquiaindacresce.poder.Predio emprego;
     private BlockPos posto;
@@ -829,6 +831,7 @@ public final class Sobrevivente extends PathfinderMob {
 
     @Override
     public boolean hurt(DamageSource d, float v) {
+        if (emBatalha && !(d.getEntity() instanceof ServerPlayer) && !d.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) v *= 0.3F;
         var caca = !level().isClientSide && isAlive() && !d.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY) ? Rivalidade.de(this) : null;
         if (caca != null) {
             v *= (float) caca.couro(Rivalidade.marca(d));

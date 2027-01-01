@@ -100,6 +100,8 @@ public final class Comandos {
                     r.nivel = 5;
                     r.era = br.aquiaindacresce.poder.Ramo.ULTIMA;
                     br.aquiaindacresce.obras.Crescimento.zerar();
+                    // Reino de jogador espera ordem do dono; aqui a ordem é esta.
+                    if (r.deJogador()) for (var k : br.aquiaindacresce.poder.Predio.values()) while (r.tamanho(k) < 3 && br.aquiaindacresce.obras.Crescimento.erguer(c.getSource().getServer().overworld(), r, k)) { }
                     return 1;
                 })))
                 .then(Commands.literal("dominar").executes(c -> {

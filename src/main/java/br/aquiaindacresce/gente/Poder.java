@@ -222,6 +222,8 @@ public final class Poder {
             }
         }
         if (s.equipado && r != null) r.perderEquipamento();
+        // Numa batalha, metade dos que caem é carregada para casa e volta a lutar.
+        if (s.emBatalha && culpado == null && (s.getId() & 1) == 0) return;
         // Milícia de reino fundado não sai da conta dos aliados.
         if (s.tropa && r != null && r.novo() && r.deJogador()) return;
         if (s.papel == Papel.ALIADO && s.senhor != null) {

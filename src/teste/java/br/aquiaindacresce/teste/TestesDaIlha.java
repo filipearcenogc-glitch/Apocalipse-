@@ -2829,6 +2829,7 @@ public final class TestesDaIlha {
         a.carros = 2;
         var e = new br.aquiaindacresce.poder.Encontro("A", "C", p.getX(), p.getZ(), 0);
         m.encontros.add(e);
+        long[] hora = new long[1];
         int ra = m.respeito(j.getStringUUID(), "A"), fama = m.fama(j.getStringUUID()).forca;
         Cenario.povoar = true;
         h.startSequence().thenWaitUntil(() -> ok(br.aquiaindacresce.gente.Frente.lado(e, 0).size() >= 6 && br.aquiaindacresce.gente.Frente.lado(e, 1).size() >= 6, "dois exércitos")).thenExecute(() -> {
@@ -2837,13 +2838,23 @@ public final class TestesDaIlha {
             ok(l.get(0).inimigo(d.get(0)) && d.get(0).inimigo(l.get(0)) && !l.get(0).inimigo(l.get(1)), "um contra o outro");
             ok(!l.get(0).inimigo(j), "quem só olha não apanha");
             ok(j.leu("escolher um lado"), "a pessoa é avisada");
-        }).thenWaitUntil(() -> ok(br.aquiaindacresce.gente.Frente.lado(e, 0).size() + br.aquiaindacresce.gente.Frente.lado(e, 1).size() <= 18, "eles se matam sozinhos")).thenExecute(() -> {
-            ok(m.encontros.contains(e), "ainda lutam");
+            hora[0] = n.getGameTime();
+        }).thenWaitUntil(() -> ok(a.forca + c.forca <= 48, "eles se matam sozinhos")).thenExecuteAfter(600, () -> {
+            System.out.println("[cerco] batalha: " + (n.getGameTime() - hora[0]) / 20 + " s, " + a.forca + " x " + c.forca);
+            ok(m.encontros.contains(e), "ainda lutam depois de meio minuto");
+        }).thenExecute(() -> {
             for (Sobrevivente s : br.aquiaindacresce.gente.Frente.lado(e, 1)) {
                 s.invulnerableTime = 0;
                 s.hurt(n.damageSources().source(Arma.BALA, j), 5000);
             }
-        }).thenWaitUntil(() -> ok(m.encontros.isEmpty(), "acaba")).thenExecute(() -> {
+        }).thenWaitUntil(() -> {
+            // A pessoa segue do lado da Alfândega até o fim.
+            for (Sobrevivente s : br.aquiaindacresce.gente.Frente.lado(e, 1)) if (n.getGameTime() % 60 == 0) {
+                s.invulnerableTime = 0;
+                s.hurt(n.damageSources().source(Arma.BALA, j), 5000);
+            }
+            ok(m.encontros.isEmpty(), "acaba");
+        }).thenExecute(() -> {
             ok(c.forca < 26, "os mortos fazem falta: " + c.forca);
             ok(m.respeito(j.getStringUUID(), "A") >= ra + 20 && m.fama(j.getStringUUID()).forca > fama && j.leu("de que lado"), "quem ajudou ganha respeito");
         }).thenWaitUntil(() -> ok(n.getEntitiesOfClass(Sobrevivente.class, new AABB(p).inflate(70), s -> s.isAlive() && s.tropa).isEmpty(), "voltam para casa")).thenExecute(() -> {
