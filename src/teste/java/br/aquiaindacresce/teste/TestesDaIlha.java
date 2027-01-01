@@ -2784,4 +2784,69 @@ public final class TestesDaIlha {
             Cenario.povoar = false;
         }).thenSucceed();
     }
+
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "marcos", timeoutTicks = 2400)
+    public static void reinosDosReisMudamDeCara(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        var marcos = br.aquiaindacresce.obras.Marco.values();
+        StringBuilder falta = new StringBuilder();
+        for (String id : List.of("A", "B", "C", "D", "N")) {
+            Reino r = m.reinos.get(id);
+            Cenario.carregar(n, r.x, r.z, 5);
+            for (var k : marcos) ok(!k.merece(r), id + " começa sem nada novo: " + k);
+            r.nivel = 5;
+            r.era = br.aquiaindacresce.poder.Ramo.ULTIMA;
+            java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> antes = new java.util.HashMap<>();
+            for (BlockPos b : BlockPos.betweenClosed(r.x - 60, r.y + 1, r.z - 60, r.x + 60, r.y + 12, r.z + 60)) {
+                var e = n.getBlockState(b);
+                if (!e.isAir() && !e.canBeReplaced() && !e.getCollisionShape(n, b).isEmpty()) antes.put(b.immutable(), e);
+            }
+            for (var k : marcos) if (!br.aquiaindacresce.obras.Crescimento.erguer(n, r, k)) falta.append(id).append(' ').append(k).append("; ");
+            antes.forEach((b, e) -> ok(n.getBlockState(b).is(e.getBlock()), id + " perdeu " + e + " em " + b));
+            for (int[] p : br.aquiaindacresce.gente.Populacao.postos(r)) ok(n.getBlockState(new BlockPos(r.x + p[0], r.y + 1, r.z + p[1])).getCollisionShape(n, BlockPos.ZERO).isEmpty(), id + " posto tapado");
+            ok(n.getBlockState(new BlockPos(r.x, r.y + 2, r.z - 7)).is(br.aquiaindacresce.maquinas.Blocos.TRONO.get()), id + " trono no lugar");
+        }
+        igual(falta.toString(), "", "sem lugar");
+        h.succeed();
+    }
+
+    @GameTest(templateNamespace = "aac_teste", template = V, batch = "frente", timeoutTicks = 4000)
+    public static void reisSeEnfrentamDeVerdade(GameTestHelper h) {
+        ServerLevel n = h.getLevel();
+        Mundo m = comecar(h);
+        BlockPos p = palco(n, 56);
+        Boneco j = jogador(n, "Curioso", p.offset(0, 0, 50));
+        j.setInvulnerable(true);
+        Reino a = m.reinos.get("A"), c = m.reinos.get("C");
+        a.forca = c.forca = 26;
+        a.carros = 2;
+        var e = new br.aquiaindacresce.poder.Encontro("A", "C", p.getX(), p.getZ(), 0);
+        m.encontros.add(e);
+        int ra = m.respeito(j.getStringUUID(), "A"), fama = m.fama(j.getStringUUID()).forca;
+        Cenario.povoar = true;
+        h.startSequence().thenWaitUntil(() -> ok(br.aquiaindacresce.gente.Frente.lado(e, 0).size() >= 6 && br.aquiaindacresce.gente.Frente.lado(e, 1).size() >= 6, "dois exércitos")).thenExecute(() -> {
+            var l = br.aquiaindacresce.gente.Frente.lado(e, 0);
+            var d = br.aquiaindacresce.gente.Frente.lado(e, 1);
+            ok(l.get(0).inimigo(d.get(0)) && d.get(0).inimigo(l.get(0)) && !l.get(0).inimigo(l.get(1)), "um contra o outro");
+            ok(!l.get(0).inimigo(j), "quem só olha não apanha");
+            ok(j.leu("escolher um lado"), "a pessoa é avisada");
+        }).thenWaitUntil(() -> ok(br.aquiaindacresce.gente.Frente.lado(e, 0).size() + br.aquiaindacresce.gente.Frente.lado(e, 1).size() <= 18, "eles se matam sozinhos")).thenExecute(() -> {
+            ok(m.encontros.contains(e), "ainda lutam");
+            for (Sobrevivente s : br.aquiaindacresce.gente.Frente.lado(e, 1)) {
+                s.invulnerableTime = 0;
+                s.hurt(n.damageSources().source(Arma.BALA, j), 5000);
+            }
+        }).thenWaitUntil(() -> ok(m.encontros.isEmpty(), "acaba")).thenExecute(() -> {
+            ok(c.forca < 26, "os mortos fazem falta: " + c.forca);
+            ok(m.respeito(j.getStringUUID(), "A") >= ra + 20 && m.fama(j.getStringUUID()).forca > fama && j.leu("de que lado"), "quem ajudou ganha respeito");
+        }).thenWaitUntil(() -> ok(n.getEntitiesOfClass(Sobrevivente.class, new AABB(p).inflate(70), s -> s.isAlive() && s.tropa).isEmpty(), "voltam para casa")).thenExecute(() -> {
+            // Ninguém foi ver: decide na conta quando o sol cai.
+            m.encontros.add(new br.aquiaindacresce.poder.Encontro("B", "D", p.getX() + 900, p.getZ(), 0));
+            n.setDayTime(13000);
+        }).thenWaitUntil(() -> ok(m.encontros.isEmpty(), "resolve sem ninguém ver")).thenExecute(() -> {
+            ok(n.getEntitiesOfClass(Sobrevivente.class, new AABB(p.offset(900, 0, 0)).inflate(90), s -> s.tropa).isEmpty(), "sem soldado à toa");
+            Cenario.povoar = false;
+        }).thenSucceed();
+    }
 }

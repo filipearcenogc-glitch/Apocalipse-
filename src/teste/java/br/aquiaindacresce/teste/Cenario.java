@@ -83,6 +83,7 @@ final class Cenario {
         m.vagas.clear();
         m.ultimoDia = 0;
         m.rivais.clear();
+        m.encontros.clear();
         m.noiteDeTerror = -1;
         m.senhorDaIlha = "";
         m.fimDaCoalizao(0);

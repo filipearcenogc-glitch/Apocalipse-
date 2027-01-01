@@ -106,6 +106,11 @@ public final class TelaDoMapa extends Screen {
                 if (p.tipo() == 2) {
                     g.fill(x - 2, y - 2, x + 3, y + 3, 0xFF14110F);
                     g.fill(x - 1, y - 1, x + 2, y + 2, 0xFF6FC8E8);
+                } else if (p.tipo() == 3) {
+                    // Duas lâminas cruzadas.
+                    for (int k = -5; k <= 5; k++) for (int l : new int[] {k, -k}) g.fill(x + k - 1, y + l - 1, x + k + 2, y + l + 2, 0xFF14110F);
+                    for (int k = -5; k <= 5; k++) for (int l : new int[] {k, -k}) g.fill(x + k, y + l, x + k + 1, y + l + 1, pisca ? 0xFFFFE0A0 : 0xFFE0402E);
+                    meio(g, "Batalha", x, y + 8, 0xFFFF8A5A);
                 } else if (pisca || p.tipo() == 0) {
                     g.fill(x - 1, y - 9, x + 2, y - 3, 0xFF14110F);
                     g.fill(x, y - 8, x + 1, y - 4, cor);

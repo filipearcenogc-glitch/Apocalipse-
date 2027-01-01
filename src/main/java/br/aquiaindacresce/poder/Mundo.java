@@ -1,6 +1,7 @@
 package br.aquiaindacresce.poder;
 
 import br.aquiaindacresce.mundo.Ilha;
+import br.aquiaindacresce.mundo.Lugares;
 import br.aquiaindacresce.obras.Obra;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -16,7 +17,7 @@ import java.util.Set;
  * Jogadores entram nas relações com a chave "@uuid".
  */
 public final class Mundo {
-    public enum Tipo { GUERRA, JOELHO, TRAICAO, GOLPE, CONQUISTA, ATAQUE, MURALHA, FOME, NOVO, NIVEL, ERA, ENVIADO, COROA }
+    public enum Tipo { GUERRA, JOELHO, TRAICAO, GOLPE, CONQUISTA, ATAQUE, MURALHA, FOME, NOVO, NIVEL, ERA, ENVIADO, COROA, BATALHA }
 
     public record Noticia(Tipo tipo, String reino, String outro, String texto) {}
 
@@ -80,6 +81,8 @@ public final class Mundo {
     /** Vassalos que vieram por medo, e não por derrota ou respeito. Vão embora quando o medo passa. */
     private final Set<String> comMedo = new HashSet<>();
     /** jogador → quem o caça. */
+    /** Batalhas marcadas entre reis da ilha. */
+    public final List<Encontro> encontros = new ArrayList<>();
     public final Map<String, Rival> rivais = new LinkedHashMap<>();
     /** Dia da próxima noite de terror. -1 enquanto ninguém marcou. */
     public long noiteDeTerror = -1;
@@ -1190,6 +1193,7 @@ public final class Mundo {
     /** @param protegidos reinos cujo dono está lá dentro: ataques e golpes neles acontecem de verdade, no jogo, e não na conta. */
     public List<Noticia> dia(Random a, Set<String> protegidos) {
         List<Noticia> n = new ArrayList<>();
+        encontros(a, n);
         for (Reino r : reinos.values()) if (r != livres()) economia(r, a, n);
         esperaDosEnviados(n);
         comMedo.retainAll(vassalos.keySet());
@@ -1383,25 +1387,107 @@ public final class Mundo {
             n.add(new Noticia(Tipo.ATAQUE, atacante.id, defensor.id, atacante.nome + " está marchando contra " + defensor.nome));
             return;
         }
-        combate(atacante, defensor, a, n, 1);
+        if (defensor.deJogador()) {
+            combate(atacante, defensor, a, n, 1);
+            return;
+        }
+        // Exército que já tem batalha marcada não abre outra.
+        for (Encontro e : encontros) if (e.envolve(atacante.id) || e.envolve(defensor.id)) return;
+        Encontro e = campo(atacante, defensor);
+        if (e == null) {
+            combate(atacante, defensor, a, n, 1);
+            return;
+        }
+        encontros.add(e);
+        n.add(new Noticia(Tipo.BATALHA, atacante.id, defensor.id, atacante.nome + " marcha contra " + defensor.nome + ". Os exércitos se encontram amanhã de manhã em " + e.x + ", " + e.z + ". Está no mapa"));
+    }
+
+    /** Campo aberto entre os dois, perto de quem defende. Nulo quando não há. */
+    private Encontro campo(Reino de, Reino contra) {
+        double rumo = Math.atan2(de.z - contra.z, de.x - contra.x);
+        for (int longe = 75; longe <= 155; longe += 40) for (int k = 0; k < 13; k++) {
+            double a = rumo + ((k & 1) == 0 ? 1 : -1) * ((k + 1) / 2) * 0.3, d = contra.raio + longe;
+            int x = (int) (contra.x + Math.cos(a) * d), z = (int) (contra.z + Math.sin(a) * d);
+            if (serve(x, z)) return new Encontro(de.id, contra.id, x, z, 1);
+        }
+        return null;
+    }
+
+    private boolean serve(int x, int z) {
+        int min = 999, max = 0;
+        for (int dx = -24; dx <= 24; dx += 12) for (int dz = -24; dz <= 24; dz += 12) {
+            if (Ilha.costa(x + dx, z + dz) < 10 || em(x + dx, z + dz) != null || Ilha.naPonte(x + dx, z + dz)) return false;
+            int y = Ilha.altura(x + dx, z + dz);
+            min = Math.min(min, y);
+            max = Math.max(max, y);
+        }
+        return max - min <= 12 && min >= Ilha.NIVEL_MAR && Lugares.aoRedor(x, z, 45).isEmpty();
+    }
+
+    /** O dia virou: o que era para amanhã é hoje, e o que era para hoje e ninguém foi ver se resolve. */
+    private void encontros(Random a, List<Noticia> n) {
+        for (Encontro e : new ArrayList<>(encontros)) {
+            if (e.falta <= 0) {
+                n.addAll(resolver(e, a));
+                continue;
+            }
+            e.falta--;
+            Reino p = reinos.get(e.de), q = reinos.get(e.contra);
+            if (!vale(e)) encontros.remove(e);
+            else n.add(new Noticia(Tipo.BATALHA, p.id, q.id, "É hoje: " + p.nome + " contra " + q.nome + " em " + e.x + ", " + e.z + ", enquanto houver sol"));
+        }
+    }
+
+    /** Os dois ainda existem, ainda são de reis da ilha e ainda estão em guerra. */
+    private boolean vale(Encontro e) {
+        Reino p = reinos.get(e.de), q = reinos.get(e.contra);
+        return p != null && q != null && !p.deJogador() && !q.deJogador() && relacao(p.id, q.id) == -1 && p.forca >= 4;
+    }
+
+    /** Ninguém viu: decide na conta. */
+    public List<Noticia> resolver(Encontro e, Random a) {
+        List<Noticia> n = new ArrayList<>();
+        encontros.remove(e);
+        if (!vale(e)) return n;
+        Reino p = reinos.get(e.de), q = reinos.get(e.contra);
+        contar(p, q, p.nome, q.nome, combate(p, q, a, n, 1), n);
+        return n;
+    }
+
+    /** A batalha foi lutada no mundo. Os mortos já saíram da conta; falta o que se perde na retirada. */
+    public List<Noticia> encerrar(Encontro e, boolean venceu, Random a) {
+        List<Noticia> n = new ArrayList<>();
+        encontros.remove(e);
+        if (!vale(e)) return n;
+        Reino p = reinos.get(e.de), q = reinos.get(e.contra);
+        contar(p, q, p.nome, q.nome, desfecho(p, q, venceu, venceu ? 1 : 3, venceu ? 4 : 1, a, n), n);
+        return n;
+    }
+
+    private static void contar(Reino p, Reino q, String np, String nq, Combate c, List<Noticia> n) {
+        if (!c.tomou) n.add(new Noticia(Tipo.BATALHA, p.id, q.id, c.venceu ? np + " venceu a batalha contra " + nq + ", mas o trono resistiu" : nq + " botou " + np + " para correr"));
     }
 
     /** tomou: além de vencer, o trono inimigo caiu. */
     public record Combate(boolean venceu, boolean tomou, int perdas, int baixas) {}
 
     private Combate combate(Reino atacante, Reino defensor, Random a, List<Noticia> n, double comando) {
-        int antesA = atacante.forca, antesD = defensor.forca;
         double fa = atacante.forca * atacante.ideologia.dano * atacante.porte() * atacante.equipado() * atacante.doutrina() * (1 + 0.07 * atacante.carros) * comando * (0.6 + a.nextDouble() * 0.8);
         double fd = defensor.forca * defensor.ideologia.dano * defensor.porte() * defensor.equipado() * defensor.doutrina() * (1.05 + defensor.muralha * 0.12 + defensor.defesas * 0.05) * (0.6 + a.nextDouble() * 0.8);
-        atacante.forca = Math.max(3, atacante.forca - (int) (2 + fd * 0.12));
-        defensor.forca = Math.max(0, defensor.forca - (int) (1 + fa * 0.12));
+        return desfecho(atacante, defensor, fa > fd, (int) (2 + fd * 0.12), (int) (1 + fa * 0.12), a, n);
+    }
+
+    private Combate desfecho(Reino atacante, Reino defensor, boolean venceu, int perdas, int baixas, Random a, List<Noticia> n) {
+        int antesA = atacante.forca, antesD = defensor.forca;
+        atacante.forca = Math.max(3, atacante.forca - perdas);
+        defensor.forca = Math.max(0, defensor.forca - baixas);
         gastar(atacante, antesA - atacante.forca);
         gastar(defensor, antesD - defensor.forca);
         // Sem carro para romper a muralha, ou vindo de um reino menor, o ataque sangra o inimigo mas não toma o trono.
-        boolean tomou = fa > fd && defensor.forca <= 5 && atacante.carros >= defensor.carrosParaRomper() && atacante.nivel >= defensor.nivel;
-        if (atacante.carros > 0 && a.nextInt(100) < (fa > fd ? 20 : 45)) atacante.carros--;
-        if (fa > fd && defensor.defesas > 0 && a.nextInt(100) < 35) defensor.defesas--;
-        Combate c = new Combate(fa > fd, tomou, antesA - atacante.forca, antesD - defensor.forca);
+        boolean tomou = venceu && defensor.forca <= 5 && atacante.carros >= defensor.carrosParaRomper() && atacante.nivel >= defensor.nivel;
+        if (atacante.carros > 0 && a.nextInt(100) < (venceu ? 20 : 45)) atacante.carros--;
+        if (venceu && defensor.defesas > 0 && a.nextInt(100) < 35) defensor.defesas--;
+        Combate c = new Combate(venceu, tomou, antesA - atacante.forca, antesD - defensor.forca);
         if (tomou) tomar(atacante, defensor, a, n);
         return c;
     }
@@ -1447,6 +1533,7 @@ public final class Mundo {
         magoas.forEach((k, d) -> l.add("magoa\t" + k + "\t" + d));
         comMedo.forEach(k -> l.add("medo\t" + k));
         rivais.forEach((k, r) -> l.add(r.salvar(k)));
+        encontros.forEach(e -> l.add(e.salvar()));
         l.add("fim\t" + noiteDeTerror + "\t" + diasDaCoalizao + "\t" + folegoDaCoalizao + "\t" + senhorDaIlha + "\t" + coalizao + "\t.");
         ataques.forEach((v, q) -> l.add("marcha\t" + v + "\t" + q));
         bercos.forEach((u, p) -> l.add("berco\t" + u + "\t" + p[0] + "\t" + p[1]));
@@ -1531,6 +1618,7 @@ public final class Mundo {
                 case "enviado" -> m.enviados.put(c[1], new String[] {c[2], c[3]});
                 case "magoa" -> m.magoas.put(c[1], Integer.parseInt(c[2]));
                 case "medo" -> m.comMedo.add(c[1]);
+                case "encontro" -> m.encontros.add(Encontro.ler(c));
                 case "rival" -> m.rivais.put(c[1], Rival.ler(c));
                 case "fim" -> {
                     m.noiteDeTerror = Long.parseLong(c[1]);

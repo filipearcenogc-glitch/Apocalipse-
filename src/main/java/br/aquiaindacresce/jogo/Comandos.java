@@ -66,6 +66,14 @@ public final class Comandos {
                     c.getSource().sendSuccess(() -> Component.literal("Cargo = " + k.cargo.nome), false);
                     return 1;
                 })))
+                .then(Commands.literal("batalha").then(Commands.argument("de", com.mojang.brigadier.arguments.StringArgumentType.word()).then(Commands.argument("contra", com.mojang.brigadier.arguments.StringArgumentType.word()).executes(c -> {
+                    Mundo m = Estado.de(c.getSource().getServer());
+                    var p = c.getSource().getPosition();
+                    String a = com.mojang.brigadier.arguments.StringArgumentType.getString(c, "de"), b = com.mojang.brigadier.arguments.StringArgumentType.getString(c, "contra");
+                    if (!m.reinos.containsKey(a) || !m.reinos.containsKey(b) || m.relacao(a, b) != -1) return 0;
+                    m.encontros.add(new br.aquiaindacresce.poder.Encontro(a, b, (int) p.x, (int) p.z, 0));
+                    return 1;
+                }))))
                 .then(Commands.literal("rival").executes(c -> {
                     ServerPlayer j = c.getSource().getPlayerOrException();
                     Mundo m = Estado.de(j.server);
@@ -84,6 +92,14 @@ public final class Comandos {
                     Reino r = Estado.de(c.getSource().getServer()).reinoDe(c.getSource().getPlayerOrException().getStringUUID());
                     if (r == null) return 0;
                     r.nivel = IntegerArgumentType.getInteger(c, "nivel");
+                    return 1;
+                })))
+                .then(Commands.literal("crescer").then(Commands.argument("reino", com.mojang.brigadier.arguments.StringArgumentType.word()).executes(c -> {
+                    Reino r = Estado.de(c.getSource().getServer()).reinos.get(com.mojang.brigadier.arguments.StringArgumentType.getString(c, "reino"));
+                    if (r == null) return 0;
+                    r.nivel = 5;
+                    r.era = br.aquiaindacresce.poder.Ramo.ULTIMA;
+                    br.aquiaindacresce.obras.Crescimento.zerar();
                     return 1;
                 })))
                 .then(Commands.literal("dominar").executes(c -> {

@@ -53,7 +53,7 @@ public final class Moradores {
     /** Duas pessoas por casa erguida. Os cinco reinos já têm povo. */
     static void segundo(ServerLevel n, Mundo m, Reino r, String c) {
         if (br.aquiaindacresce.obras.Terreno.pendente(r)) return;
-        int quantos = r.novo() ? r.deJogador() ? Math.min(14, r.casas * 2 + PRACA[Math.max(0, Math.min(5, r.nivel) - 1)]) : 0 : 7;
+        int quantos = r.novo() ? r.deJogador() ? Math.min(14, r.casas * 2 + PRACA[Math.max(0, Math.min(5, r.nivel) - 1)]) : 0 : Math.min(14, 7 + Math.max(0, r.nivel - 3) * 2 + r.era);
         for (int i = 0; i < quantos; i++) {
             String k = c + "povo" + i;
             if (!Populacao.aberta(n, m, k)) continue;

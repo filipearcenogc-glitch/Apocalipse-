@@ -884,6 +884,7 @@ public final class Sobrevivente extends PathfinderMob {
         if (antes || level().isClientSide) return;
         if (papel != Papel.REI && culpado(d) instanceof ServerPlayer j) traicao(j);
         if (rival) Rivalidade.morreu(this, d);
+        Frente.morreu(this, culpado(d));
         Poder.morreu(this, culpado(d), d.getEntity());
     }
 

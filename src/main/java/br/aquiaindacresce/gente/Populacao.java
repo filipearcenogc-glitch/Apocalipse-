@@ -282,7 +282,7 @@ public final class Populacao {
         return null;
     }
 
-    private static List<int[]> postos(Reino r) {
+    public static List<int[]> postos(Reino r) {
         for (Ilha.Sitio s : Ilha.SITIOS) if (!r.novo() && s.tipo() == Ilha.Tipo.REINO && s.x() == r.x && s.z() == r.z) return br.aquiaindacresce.mundo.Reinos.postos(s);
         List<int[]> l = new ArrayList<>();
         for (int i = 0; i < 9; i++) l.add(new int[] {(int) Math.round(Math.cos(i * 0.7) * (6 + i % 3 * 4)), (int) Math.round(Math.sin(i * 0.7) * (6 + i % 3 * 4))});

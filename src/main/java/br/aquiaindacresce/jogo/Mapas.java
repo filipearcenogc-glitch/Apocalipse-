@@ -82,6 +82,7 @@ public final class Mapas {
         Missoes.pontos(j, pontos);
         Socorro.pontos(j, pontos);
         br.aquiaindacresce.gente.Exercito.pontos(j, m, pontos);
+        br.aquiaindacresce.gente.Frente.pontos(j, m, pontos);
         br.aquiaindacresce.gente.ServoLeal.pontos(j, m, pontos);
         return new EstadoDoMapa(Arrays.stream(Fogueiras.dados(j).getIntArray(LUGARES)).boxed().toList(), Ilha.FOGUEIRAS.stream().filter(f -> Fogueiras.conhece(j, f)).map(Ilha.Fogueira::id).toList(),
                 apagados, reinos, pontos);

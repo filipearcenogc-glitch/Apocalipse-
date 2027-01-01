@@ -2,6 +2,8 @@ package br.aquiaindacresce.obras;
 
 import br.aquiaindacresce.geracao.GeradorDaIlha;
 import br.aquiaindacresce.mundo.Bloco;
+import br.aquiaindacresce.mundo.Gerador;
+import br.aquiaindacresce.mundo.Pedaco;
 import br.aquiaindacresce.poder.Mundo;
 import br.aquiaindacresce.poder.Reino;
 import com.mojang.authlib.GameProfile;
@@ -43,8 +45,12 @@ public final class Crescimento {
     }
 
     public static void segundo(ServerLevel n, Mundo m) {
-        for (Reino r : m.reinos.values()) {
-            if (!r.novo() || !r.deJogador() || Terreno.pendente(r) || br.aquiaindacresce.gente.Defesa.sobAtaque(r) || ESPERA.getOrDefault(r.id, 0L) > n.getGameTime()) continue;
+        for (Reino r : m.visiveis()) {
+            if (!r.novo() || !r.deJogador()) {
+                dosReis(n, m, r);
+                continue;
+            }
+            if (Terreno.pendente(r) || br.aquiaindacresce.gente.Defesa.sobAtaque(r) || ESPERA.getOrDefault(r.id, 0L) > n.getGameTime()) continue;
             ServerPlayer j = n.getServer().getPlayerList().getPlayer(UUID.fromString(r.dono));
             if (j == null || j.level() != n || j.distanceToSqr(r.x, r.y, r.z) > 60 * 60) continue;
             boolean fez = false, falta = false;
@@ -60,6 +66,83 @@ public final class Crescimento {
             if (falta || fez) ESPERA.put(r.id, n.getGameTime() + (fez ? RITMO * 20 : 1200));
         }
     }
+
+    // ---------------------------------------------------------------- os reinos da ilha
+
+    private static void dosReis(ServerLevel n, Mundo m, Reino r) {
+        if (ESPERA.getOrDefault(r.id, 0L) > n.getGameTime()) return;
+        double d = Double.MAX_VALUE;
+        for (ServerPlayer j : n.players()) d = Math.min(d, Math.hypot(j.getX() - r.x, j.getZ() - r.z));
+        if (d > r.raio + 70 || br.aquiaindacresce.gente.Vigilancia.alarmado(n, r)) return;
+        for (Marco k : Marco.values()) {
+            if (!k.merece(r) || (r.vila & k.bit()) != 0) continue;
+            boolean fez = erguer(n, r, k);
+            // De longe ninguém vê a obra: quando a pessoa chega, está pronta. De perto, uma coisa de cada vez.
+            ESPERA.put(r.id, n.getGameTime() + (fez ? d > r.raio ? 15 : RITMO * 20 : 1200));
+            if (!fez) continue;
+            if (d < r.raio) for (ServerPlayer j : n.players()) if (Math.hypot(j.getX() - r.x, j.getZ() - r.z) < r.raio)
+                j.displayClientMessage(Component.literal(r.nome + " está maior").withStyle(ChatFormatting.GOLD), true);
+            return;
+        }
+    }
+
+    /** Ergue um marco num lugar aberto dentro dos muros. Devolve false quando não há. */
+    public static boolean erguer(ServerLevel n, Reino r, Marco k) {
+        Map<Long, Pedaco> gerados = new HashMap<>();
+        for (int d = 11 + k.lado; d <= r.raio * 0.72; d += 2) {
+            int voltas = 8 * d, comeco = (k.ordinal() * 53 + r.id.charAt(0) * 17) % voltas;
+            for (int i = 0; i < voltas; i += 2) {
+                int[] q = anel(d, (comeco + i * 5) % voltas);
+                if (!aberto(n, r, k, q[0], q[1], gerados)) continue;
+                BlockPos b = new BlockPos(r.x + q[0], piso(r), r.z + q[1]);
+                for (LivingEntity e : n.getEntitiesOfClass(LivingEntity.class, new AABB(b).inflate(k.lado, k.altura, k.lado))) e.teleportTo(b.getX() + k.lado + 1.5, b.getY() + 1, b.getZ() + k.lado + 1.5);
+                for (Planta.Peca p : k.blocos(Marco.tema(r.id))) n.setBlock(b.offset(p.x(), p.y(), p.z()), GeradorDaIlha.estado(p.bloco()), 3);
+                n.sendParticles(ParticleTypes.CLOUD, b.getX() + 0.5, b.getY() + 2, b.getZ() + 0.5, 50, k.lado * 0.6, k.altura * 0.25, k.lado * 0.6, 0.02);
+                n.playSound(null, b, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 1, 0.7F);
+                r.vila |= k.bit();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Nos cinco grandes o trono fica afundado no chão; nas vilas, em cima dele. */
+    private static int piso(Reino r) {
+        return r.novo() ? r.y - 1 : r.y;
+    }
+
+    /** Chão do próprio reino, a céu aberto, sem nada de ninguém e fora do caminho de quem trabalha ali. */
+    private static boolean aberto(ServerLevel n, Reino r, Marco k, int dx, int dz, Map<Long, Pedaco> gerados) {
+        int l = k.lado, chao = piso(r);
+        if (Math.min(Math.abs(dx), Math.abs(dz)) <= l + 3) return false;
+        // Mercadores, carro de guarda, soldados e canhões.
+        if (dz > 11 - l && dz < 21 + l && dx > -9 - l && dx < 11 + l || Math.max(Math.abs(dx + 9), Math.abs(dz - 18)) < l + 5) return false;
+        for (int[] p : br.aquiaindacresce.gente.Populacao.postos(r)) if (Math.max(Math.abs(p[0] - dx), Math.abs(p[1] - dz)) < l + 2) return false;
+        double longe = Math.min(r.raio * 0.42, 24);
+        int canhoes = Math.max(4, r.defesas);
+        for (int i = 0; i < canhoes; i++) {
+            double a = Math.PI / 4 + i * Math.PI * 2 / canhoes;
+            if (Math.max(Math.abs(Math.cos(a) * longe - dx), Math.abs(Math.sin(a) * longe - dz)) < l + 3) return false;
+        }
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int i = -l - 1; i <= l + 1; i++) for (int j = -l - 1; j <= l + 1; j++) {
+            int x = r.x + dx + i, z = r.z + dz + j;
+            if (!n.hasChunk(x >> 4, z >> 4)) return false;
+            int y = n.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, x, z) - 1;
+            while (y > chao && mato(n.getBlockState(p.set(x, y, z)))) y--;
+            if (y != chao || !n.getBlockState(p.set(x, y, z)).isFaceSturdy(n, p, net.minecraft.core.Direction.UP)) return false;
+        }
+        for (int i = -l - 1; i <= l + 1; i++) for (int j = -l - 1; j <= l + 1; j++) {
+            int x = r.x + dx + i, z = r.z + dz + j;
+            Pedaco g = gerados.computeIfAbsent(net.minecraft.world.level.ChunkPos.asLong(x >> 4, z >> 4), c -> Gerador.gerar(x >> 4, z >> 4));
+            if (!n.getBlockState(p.set(x, chao, z)).is(GeradorDaIlha.estado(g.ler(x, chao, z)).getBlock())) return false;
+        }
+        for (LivingEntity e : n.getEntitiesOfClass(LivingEntity.class, new AABB(r.x + dx - l - 1, r.y, r.z + dz - l - 1, r.x + dx + l + 2, r.y + k.altura + 1, r.z + dz + l + 2)))
+            if (e instanceof net.minecraft.world.entity.player.Player || e instanceof br.aquiaindacresce.guerra.Maquina) return false;
+        return true;
+    }
+
+    // ---------------------------------------------------------------- os reinos fundados
 
     /** Ergue no lugar livre mais perto do trono. Devolve false quando não há lugar. */
     public static boolean erguer(ServerLevel n, Mundo m, Reino r, Vila v, ServerPlayer j) {

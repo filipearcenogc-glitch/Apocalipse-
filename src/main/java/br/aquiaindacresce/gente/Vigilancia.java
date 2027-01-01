@@ -69,6 +69,7 @@ public final class Vigilancia {
         Moradores.zerar();
         Defesa.zerar();
         Rivalidade.zerar();
+        Frente.zerar();
         Terror.zerar();
         Coroa.zerar();
         br.aquiaindacresce.obras.Crescimento.zerar();

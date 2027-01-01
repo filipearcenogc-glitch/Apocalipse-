@@ -84,6 +84,7 @@ public final class Poder {
         Populacao.segundo(n, m);
         Defesa.segundo(n, m);
         Rivalidade.segundo(n, m);
+        Frente.segundo(n, m);
         Terror.segundo(n, m);
         Coroa.segundo(n, m);
         br.aquiaindacresce.obras.Crescimento.segundo(n, m);
